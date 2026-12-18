@@ -1,0 +1,66 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.js
+
+# Variables de entorno — NUNCA se suben: contienen tokens y contraseñas
+#
+# El patrón es `.env.*` a secas, y no una lista de sufijos conocidos. La lista
+# dejaba pasar cualquier variante que a alguien se le ocurriera: un
+# `.env.respaldo-20261007`, un `.env.backup`, un `.env.viejo`. Ninguno encajaba
+# con `.env.local` ni con `.env.*.local`, así que `git add .` los habría subido
+# enteros, con el token de WhatsApp y la clave de Groq dentro. Un secreto que
+# entra al historial de git ya no se quita rotándolo el repositorio: hay que
+# rotar la credencial.
+.env
+.env.*
+!.env.example
+
+# Compilados
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Registros y temporales
+*.log
+npm-debug.log*
+yarn-error.log*
+.cache/
+.turbo/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Pruebas
+coverage/
+playwright-report/
+test-results/
+
+# Carpeta donde la app de escritorio deja copias de los archivos que genera.
+# Las versiones buenas viven en docs/; estas son duplicados de trabajo.
+Claude outputs/
+
+# Carpeta de descarte: archivos que hay que borrar a mano.
+_to_delete/
+
+# Datos reales de pacientes.
+#
+# Los volcados de carga llevan nombres, cédulas, teléfonos y notas clínicas.
+# Eso no va a un repositorio: una vez commiteado queda en el historial para
+# siempre, aunque después se borre el archivo. Viven fuera del proyecto.
+carga-pacientes.sql
+carga-citas.sql
+datos-pacientes/

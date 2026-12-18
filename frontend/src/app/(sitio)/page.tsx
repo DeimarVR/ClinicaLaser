@@ -1,0 +1,94 @@
+import type { Metadata } from 'next';
+import { Hero } from '@/components/sections/Hero';
+import { Treatments } from '@/components/sections/Treatments';
+import { About } from '@/components/sections/About';
+import { Process } from '@/components/sections/Process';
+import { TrackingTeaser } from '@/components/sections/TrackingTeaser';
+import { FUNCIONES } from '@/lib/config';
+import { Results } from '@/components/sections/Results';
+import { InstagramFeed } from '@/components/sections/InstagramFeed';
+import { Testimonials } from '@/components/sections/Testimonials';
+import { CallToAction } from '@/components/sections/CallToAction';
+import { Section } from '@/components/ui/Section';
+import { Accordion } from '@/components/ui/Accordion';
+import { FAQS, RESULTADOS, SITE } from '@/lib/config';
+import {
+  comoScript,
+  compartir,
+  datosDeLaClinica,
+  datosDeLasPreguntas,
+  datosDelSitio,
+} from '@/lib/seo';
+import {
+  getClinic,
+  getHorario,
+  getImagenesDelSitio,
+  getInstagramFeed,
+  getServices,
+  getTestimonials,
+} from '@/lib/api';
+
+/**
+ * La dirección OFICIAL de la portada. Sin esto, con www y sin www —y la web
+ * vieja— competían como si fueran páginas distintas. Ver `lib/seo.ts`.
+ */
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+  openGraph: compartir('/', {
+    title: `${SITE.name} · ${SITE.tagline} en ${SITE.city}`,
+    description: SITE.description,
+  }),
+};
+
+/** La landing se regenera cada 5 minutos; el feed de Instagram tiene su propio ciclo. */
+export const revalidate = 300;
+
+export default async function HomePage() {
+  const [clinic, services, feed, testimonials, imagenes, horario] = await Promise.all([
+    getClinic(),
+    getServices(),
+    getInstagramFeed(8),
+    getTestimonials(),
+    getImagenesDelSitio(),
+    getHorario(),
+  ]);
+
+  // Lo que leen Google, Bing y las IA que buscan por ellos: ver `lib/seo.ts`.
+  const datos = [
+    datosDeLaClinica(clinic, services, horario, imagenes.hero),
+    datosDelSitio(),
+    // Sin preguntas confirmadas no se publica un FAQ vacío para Google.
+    ...(FAQS.length ? [datosDeLasPreguntas()] : []),
+  ];
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={comoScript(datos)} />
+
+      {/* Sin imagen propia cada sección cae en su marcador, igual que antes. */}
+      <Hero whatsappLink={clinic.whatsappLink} imageUrl={imagenes.hero ?? undefined} />
+      <Treatments services={services} />
+      <About imageUrl={imagenes.nosotros ?? undefined} />
+      <Process />
+      {FUNCIONES.seguimientoPaciente && <TrackingTeaser />}
+      <Results cases={RESULTADOS} limit={3} />
+      <InstagramFeed feed={feed} />
+      <Testimonials testimonials={testimonials} />
+
+      {FAQS.length > 0 && (
+      <Section
+        id="preguntas"
+        eyebrow="Antes de venir"
+        title="Preguntas que nos hacen siempre"
+        intro="Si la tuya no está aquí, escríbenos por WhatsApp y te respondemos."
+      >
+        <div className="mx-auto max-w-3xl">
+          <Accordion items={FAQS} />
+        </div>
+      </Section>
+      )}
+
+      <CallToAction whatsappLink={clinic.whatsappLink} address={clinic.address} />
+    </>
+  );
+}

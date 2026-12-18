@@ -1,0 +1,575 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   PALETA DE MARCA — el único lugar donde se definen los colores
+   --------------------------------------------------------------------------
+   Los valores están en formato "R G B" (sin comas y sin `rgb()`), porque así
+   Tailwind puede aplicarles opacidad: `bg-brand-600/80`.
+
+   La paleta sale de la maqueta "Landing Clinilaser v2":
+
+       turquesa  #14B8AD   →  brand-400   (relleno vivo)
+       verde     #A4C956   →  leaf-400
+       naranja   #E8912A   →  accent-500
+       profundo  #123C39   →  brand-900   (fondo de las secciones oscuras)
+       crema     #FDFCF9   →  cream       (fondo de página)
+
+   Regla que sostiene la paleta: los colores vivos son RELLENO, no texto.
+   Ninguno alcanza 4,5:1 sobre blanco, y el blanco sobre ellos tampoco:
+
+       texto blanco sobre #14B8AD  →  2,47:1   ✗
+       texto blanco sobre #E8912A  →  2,46:1   ✗
+       #0E8C84 sobre crema         →  4,01:1   ✗ (sirve solo en texto grande)
+
+   Por eso cada escala tiene pasos oscuros del mismo tono. El texto y los
+   botones con letra blanca usan `brand-700` en adelante; sobre los rellenos
+   vivos la letra va en `brand-900`. Los pares están auditados: ver el
+   comentario al final del archivo.
+   ========================================================================== */
+
+:root {
+  /* --- Tipografías ---------------------------------------------------------
+     Autoalojadas vía @fontsource (se importan en `layout.tsx`). No se cargan
+     desde Google: el frontend no habla con dominios de terceros. */
+  --font-sans: 'Barlow';
+  --font-display: 'Barlow Condensed';
+
+  /* --- Turquesa — color principal de la marca -----------------------------
+     El paso 400 es el turquesa de la maqueta (#14B8AD): relleno, nunca texto.
+     El 700 es el primer paso que aguanta letra blanca (5,19:1). El 900 es el
+     verde profundo sobre el que se montan las secciones oscuras. */
+  --brand-50: 242 251 250;
+  --brand-100: 230 247 245; /* #E6F7F5 — fondo de etiquetas y pastillas */
+  --brand-200: 198 241 236; /* #C6F1EC — bordes suaves y ::selection */
+  --brand-300: 122 217 209;
+  --brand-400: 20 184 173; /* #14B8AD — turquesa de la maqueta */
+  --brand-500: 16 160 150;
+  --brand-600: 14 140 132; /* #0E8C84 — títulos y etiquetas (texto grande) */
+  --brand-700: 11 122 115; /* #0B7A73 — botones y enlaces (5,19:1) */
+  --brand-800: 10 107 101; /* #0A6B65 — hover (6,36:1) */
+  --brand-900: 18 60 57; /* #123C39 — fondo de secciones oscuras */
+
+  /* --- Naranja — acentos y la especialidad de piel ------------------------- */
+  --accent-100: 253 241 222; /* #FDF1DE */
+  --accent-300: 247 201 138;
+  --accent-400: 242 160 61; /* #F2A03D — decorativo */
+  --accent-500: 232 145 42; /* #E8912A — relleno con letra oscura */
+  --accent-700: 161 95 18; /* #A15F12 — texto (4,92:1 sobre crema, 4,52:1 sobre accent-100) */
+
+  /* --- Verde lima — tercer color de la marca ------------------------------- */
+  --leaf-100: 242 248 226; /* #F2F8E2 */
+  --leaf-300: 201 227 128; /* #C9E380 — texto sobre el verde profundo */
+  --leaf-400: 164 201 86; /* #A4C956 — relleno y bordes */
+  --leaf-600: 138 171 46; /* #8AAB2E */
+  --leaf-700: 94 115 39; /* #5E7327 — texto (5,31:1) */
+
+  /* --- Neutros --- */
+  --ink: 28 36 34; /* #1C2422 — texto principal */
+  --muted: 78 90 86; /* #4E5A56 — texto secundario (7,02:1 sobre crema) */
+  --cream: 253 252 249; /* #FDFCF9 — fondo de página */
+  --surface: 255 255 255; /* tarjetas */
+  --line: 231 234 233; /* bordes */
+
+  /* --- Texto sobre el verde profundo --------------------------------------
+     `on-deep` es el blanco roto del pie; `on-deep-muted` da 5,76:1 sobre
+     #123C39, así que sirve para párrafos, no solo para adornar. */
+  --on-deep: 232 240 238; /* #E8F0EE */
+  --on-deep-muted: 159 184 179; /* #9FB8B3 */
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Compensa el header fijo al saltar a un ancla. */
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-brand-900;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-700 ring-offset-2 ring-offset-cream;
+  }
+}
+
+@layer components {
+  /* Contenedor estándar del sitio. */
+  .shell {
+    @apply mx-auto w-full max-w-[76rem] px-5 sm:px-8;
+  }
+
+  /*
+   * Etiqueta pequeña que abre cada sección. En la maqueta es una pastilla con
+   * fondo tintado, no una línea: hay tres variantes, una por color de marca.
+   */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-1.5 text-[0.72rem]
+           font-bold uppercase tracking-[0.09em] text-brand-700;
+  }
+
+  .eyebrow-leaf {
+    @apply eyebrow bg-leaf-100 text-leaf-700;
+  }
+
+  .eyebrow-accent {
+    @apply eyebrow bg-accent-100 text-accent-700;
+  }
+
+  /* Sobre una banda tintada la pastilla pasa a fondo blanco. */
+  .eyebrow-tint {
+    @apply eyebrow bg-surface text-brand-700;
+  }
+
+  /* Sobre el verde profundo la pastilla se invierte. */
+  .eyebrow-deep {
+    @apply eyebrow bg-leaf-400/20 text-leaf-300;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold
+           transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /*
+   * Botón principal. La maqueta lo pinta en el turquesa vivo con letra blanca,
+   * pero ese par da 2,47:1. Se conserva la familia de color bajando al paso
+   * 700, que con blanco da 5,19:1 y a simple vista sigue siendo el mismo
+   * turquesa.
+   */
+  .btn-primary {
+    @apply btn bg-brand-700 text-white shadow-soft hover:-translate-y-0.5 hover:bg-brand-800
+           hover:shadow-lift active:translate-y-0;
+  }
+
+  /* Turquesa vivo de la maqueta, con letra oscura: 4,90:1. */
+  .btn-brand-vivid {
+    @apply btn bg-brand-400 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-brand-500
+           hover:shadow-lift active:translate-y-0;
+  }
+
+  .btn-accent {
+    @apply btn bg-accent-500 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-accent-400
+           hover:shadow-lift active:translate-y-0;
+  }
+
+  /* Lima de relleno con letra oscura: 6,39:1. */
+  .btn-leaf {
+    @apply btn bg-leaf-400 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-leaf-600
+           hover:text-white hover:shadow-lift active:translate-y-0;
+  }
+
+  /* Botón secundario del hero: borde lima que se rellena al pasar por encima. */
+  .btn-outline {
+    @apply btn border-2 border-leaf-400 bg-surface text-ink hover:-translate-y-0.5
+           hover:bg-leaf-400 hover:text-brand-900 active:translate-y-0;
+  }
+
+  .btn-ghost {
+    @apply btn text-brand-800 hover:bg-brand-50;
+  }
+
+  /* Botón claro sobre fondo oscuro o sobre el degradado del CTA. */
+  .btn-on-dark {
+    @apply btn bg-white text-brand-800 shadow-lift hover:-translate-y-0.5 hover:bg-brand-50
+           active:translate-y-0;
+  }
+
+  .card {
+    @apply rounded-3xl border border-line bg-surface shadow-soft;
+  }
+
+  /* Tarjeta que se levanta al pasar el cursor (tratamientos, casos, testimonios). */
+  .card-lift {
+    @apply card transition-all duration-300 hover:-translate-y-2 hover:shadow-lift;
+  }
+
+  /**
+   * Entrada del aviso de cookies. Sube desde abajo una sola vez.
+   *
+   * Bajo `prefers-reduced-motion` aparece sin desplazarse: para quien el
+   * movimiento le produce mareo o migraña, un elemento que salta a la vista
+   * no es un detalle simpático.
+   */
+  .animar-aviso {
+    animation: subir-aviso 260ms ease-out both;
+  }
+
+  @keyframes subir-aviso {
+    from { opacity: 0; transform: translateY(0.75rem); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animar-aviso { animation: none; }
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+
+  .field {
+    @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-[0.95rem] text-ink
+           placeholder:text-muted/60 transition-colors
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+  }
+
+  /**
+   * Campo con error. Se aplica ADEMÁS de `.field`, no en su lugar.
+   *
+   * El color rojo del borde no puede ser lo único que marque el error: quien
+   * no distingue el rojo vería el campo igual que los demás. Por eso siempre
+   * va acompañado del mensaje de `.field-error` debajo, y del foco puesto en
+   * el campo.
+   */
+  .field-invalid {
+    @apply border-red-400 bg-red-50/50
+           focus:border-red-500 focus:ring-red-500/25;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-sm text-red-600;
+  }
+
+  /*
+   * Entrada animada de `<Reveal>`.
+   *
+   * El estado oculto cuelga de `html.js`, que solo existe cuando el navegador
+   * ejecuta JavaScript. Así, sin JS el contenido se muestra normalmente en vez
+   * de quedar invisible por un opacity-0 que nadie va a revertir.
+   */
+  /*
+   * El estado final es `transform: none`, no `translateY(0)`: un transform,
+   * aunque sea de cero, convierte al elemento en bloque contenedor y romperia
+   * cualquier `position: fixed` que viva dentro.
+   */
+  .reveal {
+    @apply transition-[opacity,transform] duration-[950ms] ease-[cubic-bezier(0.16,1,0.3,1)];
+  }
+
+  .js .reveal[data-revealed='false'] {
+    opacity: 0;
+  }
+
+  .js .reveal[data-variant='up'][data-revealed='false'] {
+    transform: translateY(3rem) scale(0.985);
+  }
+
+  .js .reveal[data-variant='left'][data-revealed='false'] {
+    transform: translateX(-3.25rem);
+  }
+
+  .js .reveal[data-variant='right'][data-revealed='false'] {
+    transform: translateX(3.25rem);
+  }
+
+  .js .reveal[data-variant='scale'][data-revealed='false'] {
+    transform: scale(0.92);
+  }
+
+  .reveal[data-revealed='true'] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /*
+   * Entrada de pagina al navegar entre secciones del sitio. El ultimo
+   * fotograma deja `transform: none` por la misma razon: `fill-mode: both`
+   * conserva el valor final, y un translateY(0) retenido dejaria el
+   * contenedor bloqueando los elementos fijos de dentro.
+   */
+  .page-enter {
+    animation: page-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Barra de avance de lectura, pegada al borde inferior de la cabecera. */
+  .scroll-progress {
+    @apply pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left
+           bg-gradient-to-r from-brand-500 via-leaf-400 to-accent-400;
+    transform: scaleX(var(--progreso, 0));
+    transition: transform 90ms linear;
+  }
+
+  /* Textura sutil de fondo para las secciones oscuras. */
+  .grain {
+    position: relative;
+  }
+
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Oculta la barra de desplazamiento sin perder el scroll. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Manchas que flotan detrás del hero. Son decorativas y `aria-hidden`; la
+   consulta de movimiento reducido del final las congela.
+   -------------------------------------------------------------------------- */
+/* Botón de WhatsApp: flota despacio y late un aro detrás. */
+@keyframes wa-flotar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+/*
+ * El botón del asistente: flota apenas, lo justo para que se lea como algo
+ * que está por encima de la pantalla y no pegado a ella. La consulta de
+ * movimiento reducido del final lo congela, como a todo lo demás.
+ */
+@keyframes asistente-flotar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes wa-aro {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  75% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes float-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(24px, -18px) scale(1.08);
+  }
+}
+
+@keyframes float-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-20px, 16px) scale(1.05);
+  }
+}
+
+@keyframes float-c {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(14px, 20px) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /*
+   * Movimiento reducido no significa "sin nada": significa sin desplazamiento
+   * ni escala. El contenido sigue apareciendo al llegar a el, pero con un
+   * fundido corto, que es movimiento nulo. Antes esta regla lo dejaba todo
+   * visible de golpe y la pagina se sentia muerta para quien tiene los efectos
+   * de animacion apagados en su sistema.
+   */
+  .reveal {
+    transition-property: opacity !important;
+    transition-duration: 420ms !important;
+    transform: none !important;
+  }
+
+  .page-enter {
+    animation: page-fade 420ms ease both !important;
+  }
+}
+
+/* ==========================================================================
+   Auditoría de contraste (WCAG 2.1 AA · 4,5:1 texto normal · 3:1 texto grande)
+   --------------------------------------------------------------------------
+   ink            sobre cream        15,45:1   texto principal
+   muted          sobre cream         7,01:1   párrafos secundarios
+   brand-700      sobre cream         5,06:1   enlaces
+   brand-600      sobre cream         4,01:1   SOLO títulos y etiquetas grandes
+   accent-700     sobre cream         4,92:1   texto naranja
+   leaf-700       sobre cream         5,17:1   texto verde
+   brand-700      sobre brand-100     4,69:1   pastillas turquesa
+   accent-700     sobre accent-100    4,52:1   pastillas naranja
+   leaf-700       sobre leaf-100      4,88:1   pastillas verdes
+   white          sobre brand-700     5,19:1   botón principal
+   white          sobre brand-800     6,36:1   botón principal en hover
+   brand-900      sobre brand-400     4,90:1   botón turquesa vivo
+   brand-900      sobre accent-500    4,92:1   botón naranja
+   brand-900      sobre leaf-400      6,39:1   botón lima
+   white          sobre brand-900    12,13:1   títulos de sección oscura
+   on-deep        sobre brand-900    10,47:1   texto del pie
+   on-deep-muted  sobre brand-900     5,77:1   párrafos del pie
+   leaf-300       sobre brand-900     8,54:1   etiquetas sobre fondo oscuro
+
+   Medidos con la fórmula de luminancia relativa de WCAG 2.1. El único par por
+   debajo de 4,5:1 es brand-600 sobre crema, y está reservado a texto de 24px
+   o más, donde el mínimo es 3:1.
+   ========================================================================== */
+
+/* ==========================================================================
+   Impresión de facturas y cotizaciones
+   ==========================================================================
+   El panel completo —barra lateral, botones, encabezados— no tiene por qué
+   gastar tinta. Al imprimir solo sobrevive `.hoja`, que es el documento.
+
+   Se usa `visibility` y no `display:none` a propósito: ocultar los ancestros
+   con `display` sacaría la hoja del flujo junto con ellos. Con `visibility`
+   los contenedores siguen existiendo, invisibles, y la hoja se reposiciona
+   encima. Es el truco de siempre para imprimir un fragmento de una página.
+   ========================================================================== */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .hoja,
+  .hoja * {
+    visibility: visible;
+  }
+
+  .hoja {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .no-imprimir {
+    display: none !important;
+  }
+
+  /* Los fondos grises de las cabeceras de tabla se pierden si el navegador
+     decide no imprimir colores de fondo; esto se lo pide explícitamente. */
+  .hoja * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Una factura cabe en una hoja: si se desborda, que no parta una fila de
+     conceptos por la mitad. */
+  .hoja tr,
+  .hoja table {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+/* ==========================================================================
+   Safari en iPhone y el zoom al enfocar
+   ==========================================================================
+   iOS hace zoom automático sobre cualquier campo cuya letra mida menos de
+   16 px, y al salir del campo NO deshace el zoom: la página se queda corrida,
+   se puede arrastrar de lado y parece que la maqueta está rota. No es un fallo
+   de la maqueta, es esta regla de Safari.
+
+   La solución que se suele ver por ahí —`maximum-scale=1` en el viewport—
+   impide al usuario ampliar la pantalla con los dedos, que es una función de
+   accesibilidad y no algo que se pueda quitar por comodidad. Además iOS la
+   ignora desde hace años.
+
+   Lo correcto es lo de abajo: en pantallas de teléfono, ningún campo baja de
+   16 px. Solo afecta a lo que se escribe; los rótulos y el resto del texto
+   conservan su tamaño. `@screen sm` está en el máximo, así que de tablet para
+   arriba las medidas del diseño vuelven intactas.
+   ========================================================================== */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@page {
+  size: letter portrait;
+  margin: 12mm;
+}

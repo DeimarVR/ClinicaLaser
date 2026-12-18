@@ -1,0 +1,74 @@
+# LAS PRUEBAS DEL SISTEMA, solas, en cada push.
+#
+# Corre los tipos, el lint y las ~60 pruebas de `frontend/pruebas` contra una
+# base Postgres de PRUEBA que GitHub crea y borra en cada corrida (nunca toca
+# la de producción). Si algo falla, el push sale en rojo en GitHub y te llega
+# un correo. Nació el 20/10: «no quiero que parezca que todo funciona cuando no».
+name: Pruebas
+
+on:
+  push:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/pruebas.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clinilaser
+          POSTGRES_DB: clinilaser
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U clinilaser"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # La base de PRUEBA de arriba. Las pruebas borran datos: jamás la de producción.
+      PRUEBAS_DATABASE_URL: postgresql://clinilaser@127.0.0.1:5433/clinilaser
+      DATABASE_URL: postgresql://clinilaser@127.0.0.1:5433/clinilaser
+      TZ: UTC
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/pruebas/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tipos y verificaciones del proyecto
+        run: npm run check
+
+      - name: Lint
+        run: npx eslint src
+
+      - name: Crear las tablas en la base de prueba
+        run: npx prisma db push --skip-generate --accept-data-loss
+
+      - name: Instalar lo de las pruebas
+        working-directory: frontend/pruebas
+        run: npm ci
+
+      - name: Pruebas
+        working-directory: frontend/pruebas
+        run: npm run pruebas

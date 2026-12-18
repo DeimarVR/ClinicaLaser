@@ -1,0 +1,33 @@
+import { Role } from '@prisma/client';
+import { body, requireAuth, requireRole, route } from '@/server/http';
+import { actualizar, anular, obtener } from '@/server/modules/invoices/invoices.service';
+import { documentoSchema, fechaDesdeClave } from '../esquema';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+type Ctx = { params: { id: string } };
+
+export const GET = route<Ctx>(async (req, { params }) => {
+  requireAuth(req);
+  return obtener(params.id);
+});
+
+export const PUT = route<Ctx>(async (req, { params }) => {
+  requireAuth(req);
+  const datos = await body(req, documentoSchema);
+
+  return actualizar(params.id, { ...datos, issueDate: fechaDesdeClave(datos.issueDate) });
+});
+
+/**
+ * Anular. No borra: el consecutivo tiene que seguir siendo continuo.
+ *
+ * Se exige rol ADMIN porque anular es la única acción de este módulo que
+ * cierra un documento de forma definitiva.
+ */
+export const DELETE = route<Ctx>(async (req, { params }) => {
+  requireRole(req, Role.ADMIN);
+  await anular(params.id);
+  return { message: 'Documento anulado' };
+});

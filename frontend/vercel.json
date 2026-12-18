@@ -1,0 +1,81 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/diario",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/1",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/2",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/3",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/4",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/5",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/6",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/7",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/8",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/9",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/10",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/11",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/12",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/13",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/14",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/15",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/16",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/17",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/calendario/18",
+      "schedule": "0 4 * * *"
+    }
+  ]
+}

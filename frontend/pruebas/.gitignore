@@ -1,0 +1,4 @@
+node_modules/
+.cliente/
+.salida/
+.schema.prisma

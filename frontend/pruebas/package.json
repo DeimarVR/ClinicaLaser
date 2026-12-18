@@ -1,0 +1,15 @@
+{
+  "name": "clinilaser-pruebas",
+  "private": true,
+  "type": "module",
+  "description": "Las pruebas del sistema contra una base de prueba. Ver correr.mjs.",
+  "scripts": {
+    "generar": "node generar-cliente.mjs",
+    "pruebas": "node generar-cliente.mjs && node correr.mjs"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "6.19.3",
+    "esbuild": "0.25.11",
+    "pg": "8.16.3"
+  }
+}
