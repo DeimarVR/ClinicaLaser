@@ -8,75 +8,63 @@
    Los valores están en formato "R G B" (sin comas y sin `rgb()`), porque así
    Tailwind puede aplicarles opacidad: `bg-brand-600/80`.
 
-   La paleta sale de la maqueta "Landing Clinilaser v2":
+   La paleta sale del logo de Clinilaser:
 
-       turquesa  #14B8AD   →  brand-400   (relleno vivo)
-       verde     #A4C956   →  leaf-400
-       naranja   #E8912A   →  accent-500
-       profundo  #123C39   →  brand-900   (fondo de las secciones oscuras)
-       crema     #FDFCF9   →  cream       (fondo de página)
+       azul del logo    #1E4A74  →  brand-700  (botones, enlaces, textos fuertes)
+       azul claro       #0091D8  →  brand-400 / accent-500  (detalles, nunca texto pequeño)
+       azul profundo    #0E2238  →  brand-900  (pie y secciones oscuras)
+       niebla           #E5ECF3  →  brand-100  (bandas suaves)
+       fondo            #F4F7FA  →  cream      (fondo de página)
 
-   Regla que sostiene la paleta: los colores vivos son RELLENO, no texto.
-   Ninguno alcanza 4,5:1 sobre blanco, y el blanco sobre ellos tampoco:
-
-       texto blanco sobre #14B8AD  →  2,47:1   ✗
-       texto blanco sobre #E8912A  →  2,46:1   ✗
-       #0E8C84 sobre crema         →  4,01:1   ✗ (sirve solo en texto grande)
-
-   Por eso cada escala tiene pasos oscuros del mismo tono. El texto y los
-   botones con letra blanca usan `brand-700` en adelante; sobre los rellenos
-   vivos la letra va en `brand-900`. Los pares están auditados: ver el
-   comentario al final del archivo.
+   Los nombres `accent` y `leaf` vienen del sistema del que partió este sitio.
+   Se conservan para no tocar cada componente, pero ahora son tonos del mismo
+   azul: `accent` es el azul claro del logo y `leaf` un azul intermedio.
    ========================================================================== */
 
 :root {
   /* --- Tipografías ---------------------------------------------------------
-     Autoalojadas vía @fontsource (se importan en `layout.tsx`). No se cargan
-     desde Google: el frontend no habla con dominios de terceros. */
-  --font-sans: 'Barlow';
-  --font-display: 'Barlow Condensed';
+     Red Hat Display para títulos y Red Hat Text para el resto. Autoalojadas
+     vía @fontsource (se importan en `layout.tsx`): el frontend no habla con
+     dominios de terceros. */
+  --font-sans: 'Red Hat Text';
+  --font-display: 'Red Hat Display';
 
-  /* --- Turquesa — color principal de la marca -----------------------------
-     El paso 400 es el turquesa de la maqueta (#14B8AD): relleno, nunca texto.
-     El 700 es el primer paso que aguanta letra blanca (5,19:1). El 900 es el
-     verde profundo sobre el que se montan las secciones oscuras. */
-  --brand-50: 242 251 250;
-  --brand-100: 230 247 245; /* #E6F7F5 — fondo de etiquetas y pastillas */
-  --brand-200: 198 241 236; /* #C6F1EC — bordes suaves y ::selection */
-  --brand-300: 122 217 209;
-  --brand-400: 20 184 173; /* #14B8AD — turquesa de la maqueta */
-  --brand-500: 16 160 150;
-  --brand-600: 14 140 132; /* #0E8C84 — títulos y etiquetas (texto grande) */
-  --brand-700: 11 122 115; /* #0B7A73 — botones y enlaces (5,19:1) */
-  --brand-800: 10 107 101; /* #0A6B65 — hover (6,36:1) */
-  --brand-900: 18 60 57; /* #123C39 — fondo de secciones oscuras */
+  /* --- Azul — color principal de la marca --------------------------------- */
+  --brand-50: 244 247 250; /* #F4F7FA */
+  --brand-100: 229 236 243; /* #E5ECF3 — bandas y pastillas */
+  --brand-200: 203 217 231; /* #CBD9E7 — bordes suaves y ::selection */
+  --brand-300: 143 172 201; /* #8FACC9 */
+  --brand-400: 0 145 216; /* #0091D8 — azul claro del logo: relleno, no texto */
+  --brand-500: 0 120 184; /* #0078B8 */
+  --brand-600: 30 96 150; /* #1E6096 — títulos y etiquetas (6,16:1) */
+  --brand-700: 30 74 116; /* #1E4A74 — azul del logo: botones y enlaces (8,54:1) */
+  --brand-800: 21 56 90; /* #15385A — hover */
+  --brand-900: 14 34 56; /* #0E2238 — pie y secciones oscuras */
 
-  /* --- Naranja — acentos y la especialidad de piel ------------------------- */
-  --accent-100: 253 241 222; /* #FDF1DE */
-  --accent-300: 247 201 138;
-  --accent-400: 242 160 61; /* #F2A03D — decorativo */
-  --accent-500: 232 145 42; /* #E8912A — relleno con letra oscura */
-  --accent-700: 161 95 18; /* #A15F12 — texto (4,92:1 sobre crema, 4,52:1 sobre accent-100) */
+  /* --- Azul claro del logo — detalles ------------------------------------- */
+  --accent-100: 224 242 251; /* #E0F2FB */
+  --accent-300: 138 207 240; /* #8ACFF0 — texto sobre el azul profundo */
+  --accent-400: 51 169 227; /* #33A9E3 — decorativo */
+  --accent-500: 0 145 216; /* #0091D8 — relleno con letra oscura */
+  --accent-700: 0 102 154; /* #00669A — texto (5,80:1 sobre el fondo) */
 
-  /* --- Verde lima — tercer color de la marca ------------------------------- */
-  --leaf-100: 242 248 226; /* #F2F8E2 */
-  --leaf-300: 201 227 128; /* #C9E380 — texto sobre el verde profundo */
-  --leaf-400: 164 201 86; /* #A4C956 — relleno y bordes */
-  --leaf-600: 138 171 46; /* #8AAB2E */
-  --leaf-700: 94 115 39; /* #5E7327 — texto (5,31:1) */
+  /* --- Azul intermedio ---------------------------------------------------- */
+  --leaf-100: 229 236 243; /* #E5ECF3 */
+  --leaf-300: 159 211 240; /* #9FD3F0 — texto sobre el azul profundo */
+  --leaf-400: 91 184 232; /* #5BB8E8 — relleno y bordes */
+  --leaf-600: 30 96 150; /* #1E6096 */
+  --leaf-700: 30 74 116; /* #1E4A74 — texto */
 
   /* --- Neutros --- */
-  --ink: 28 36 34; /* #1C2422 — texto principal */
-  --muted: 78 90 86; /* #4E5A56 — texto secundario (7,02:1 sobre crema) */
-  --cream: 253 252 249; /* #FDFCF9 — fondo de página */
+  --ink: 14 34 56; /* #0E2238 — texto principal */
+  --muted: 74 93 113; /* #4A5D71 — texto secundario (6,31:1 sobre el fondo) */
+  --cream: 244 247 250; /* #F4F7FA — fondo de página */
   --surface: 255 255 255; /* tarjetas */
-  --line: 231 234 233; /* bordes */
+  --line: 215 224 233; /* #D7E0E9 — bordes */
 
-  /* --- Texto sobre el verde profundo --------------------------------------
-     `on-deep` es el blanco roto del pie; `on-deep-muted` da 5,76:1 sobre
-     #123C39, así que sirve para párrafos, no solo para adornar. */
-  --on-deep: 232 240 238; /* #E8F0EE */
-  --on-deep-muted: 159 184 179; /* #9FB8B3 */
+  /* --- Texto sobre el azul profundo --------------------------------------- */
+  --on-deep: 229 236 243; /* #E5ECF3 */
+  --on-deep-muted: 159 178 198; /* #9FB2C6 — 7,40:1 sobre #0E2238 */
 }
 
 @layer base {
@@ -98,7 +86,8 @@
   h1,
   h2,
   h3 {
-    @apply font-display tracking-tight;
+    @apply font-display font-medium;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
@@ -122,88 +111,110 @@
   }
 
   /*
-   * Etiqueta pequeña que abre cada sección. En la maqueta es una pastilla con
-   * fondo tintado, no una línea: hay tres variantes, una por color de marca.
+   * Etiqueta pequeña que abre una sección: texto normal (sin mayúsculas
+   * sostenidas) con una raya corta del azul claro del logo delante.
+   * Las variantes existen porque el sistema de origen tenía una por color;
+   * ahora todas son la misma familia de azul.
    */
   .eyebrow {
-    @apply inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-1.5 text-[0.72rem]
-           font-bold uppercase tracking-[0.09em] text-brand-700;
+    @apply inline-flex items-center gap-2.5 text-[0.9rem] font-semibold text-brand-600;
+  }
+
+  .eyebrow::before {
+    content: '';
+    @apply h-0.5 w-6 shrink-0 rounded-full bg-accent-500;
   }
 
   .eyebrow-leaf {
-    @apply eyebrow bg-leaf-100 text-leaf-700;
+    @apply eyebrow;
   }
 
   .eyebrow-accent {
-    @apply eyebrow bg-accent-100 text-accent-700;
+    @apply eyebrow;
   }
 
-  /* Sobre una banda tintada la pastilla pasa a fondo blanco. */
   .eyebrow-tint {
-    @apply eyebrow bg-surface text-brand-700;
+    @apply eyebrow;
   }
 
-  /* Sobre el verde profundo la pastilla se invierte. */
+  /* Sobre el azul profundo. */
   .eyebrow-deep {
-    @apply eyebrow bg-leaf-400/20 text-leaf-300;
+    @apply eyebrow text-accent-300;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold
-           transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[0.95rem] font-semibold
+           transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /*
-   * Botón principal. La maqueta lo pinta en el turquesa vivo con letra blanca,
-   * pero ese par da 2,47:1. Se conserva la familia de color bajando al paso
-   * 700, que con blanco da 5,19:1 y a simple vista sigue siendo el mismo
-   * turquesa.
-   */
+  /* Botón principal: el azul del logo con letra blanca (9,18:1). */
   .btn-primary {
-    @apply btn bg-brand-700 text-white shadow-soft hover:-translate-y-0.5 hover:bg-brand-800
-           hover:shadow-lift active:translate-y-0;
+    @apply btn bg-brand-700 text-white hover:bg-brand-800;
   }
 
-  /* Turquesa vivo de la maqueta, con letra oscura: 4,90:1. */
+  /* Azul claro del logo, con letra oscura (4,63:1). */
   .btn-brand-vivid {
-    @apply btn bg-brand-400 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-brand-500
-           hover:shadow-lift active:translate-y-0;
+    @apply btn bg-brand-400 text-brand-900 hover:bg-accent-400;
   }
 
   .btn-accent {
-    @apply btn bg-accent-500 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-accent-400
-           hover:shadow-lift active:translate-y-0;
+    @apply btn bg-accent-500 text-brand-900 hover:bg-accent-400;
   }
 
-  /* Lima de relleno con letra oscura: 6,39:1. */
   .btn-leaf {
-    @apply btn bg-leaf-400 text-brand-900 shadow-soft hover:-translate-y-0.5 hover:bg-leaf-600
-           hover:text-white hover:shadow-lift active:translate-y-0;
+    @apply btn bg-brand-700 text-white hover:bg-brand-800;
   }
 
-  /* Botón secundario del hero: borde lima que se rellena al pasar por encima. */
+  /* Botón secundario: blanco con borde fino. */
   .btn-outline {
-    @apply btn border-2 border-leaf-400 bg-surface text-ink hover:-translate-y-0.5
-           hover:bg-leaf-400 hover:text-brand-900 active:translate-y-0;
+    @apply btn border border-line bg-surface text-brand-700 hover:border-brand-300 hover:bg-brand-50;
   }
 
   .btn-ghost {
-    @apply btn text-brand-800 hover:bg-brand-50;
+    @apply btn text-brand-700 hover:bg-brand-100;
   }
 
-  /* Botón claro sobre fondo oscuro o sobre el degradado del CTA. */
+  /* Botón claro sobre fondo oscuro. */
   .btn-on-dark {
-    @apply btn bg-white text-brand-800 shadow-lift hover:-translate-y-0.5 hover:bg-brand-50
-           active:translate-y-0;
+    @apply btn bg-white text-brand-700 hover:bg-brand-100;
+  }
+
+  /* Botón de borde claro sobre fondo oscuro o sobre la foto del inicio. */
+  .btn-line-light {
+    @apply btn border border-white/55 text-white hover:border-white hover:bg-white/10;
+  }
+
+  /* Círculo con una flecha: acompaña a los enlaces de texto. */
+  .circle-arrow {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-brand-700
+           transition-colors duration-200;
   }
 
   .card {
-    @apply rounded-3xl border border-line bg-surface shadow-soft;
+    @apply rounded-[1.375rem] border border-line bg-surface;
   }
 
-  /* Tarjeta que se levanta al pasar el cursor (tratamientos, casos, testimonios). */
+  /* Tarjeta que reacciona al cursor (tratamientos, casos, testimonios). */
   .card-lift {
-    @apply card transition-all duration-300 hover:-translate-y-2 hover:shadow-lift;
+    @apply card transition-[border-color,box-shadow] duration-300 hover:border-brand-200 hover:shadow-soft;
+  }
+
+  /*
+   * Recuadro de la marca donde todavía no hay foto: el azul de la clínica con
+   * los anillos del emblema del logo. Se ve terminado, no como un hueco.
+   */
+  .marca-tile {
+    @apply relative overflow-hidden bg-brand-700;
+    background-image:
+      radial-gradient(circle at 78% 82%, transparent 0 22%, rgb(255 255 255 / 0.09) 22.2% 22.6%, transparent 22.8% 36%, rgb(255 255 255 / 0.08) 36.2% 36.6%, transparent 36.8% 50%, rgb(255 255 255 / 0.07) 50.2% 50.6%, transparent 50.8% 64%, rgb(255 255 255 / 0.06) 64.2% 64.6%, transparent 64.8%),
+      linear-gradient(150deg, rgb(var(--brand-600)), rgb(var(--brand-900)));
+  }
+
+  .marca-tile-claro {
+    @apply relative overflow-hidden bg-brand-100;
+    background-image:
+      radial-gradient(circle at 78% 82%, transparent 0 22%, rgb(var(--brand-700) / 0.10) 22.2% 22.6%, transparent 22.8% 36%, rgb(var(--brand-700) / 0.09) 36.2% 36.6%, transparent 36.8% 50%, rgb(var(--brand-700) / 0.08) 50.2% 50.6%, transparent 50.8% 64%, rgb(var(--brand-700) / 0.07) 64.2% 64.6%, transparent 64.8%),
+      linear-gradient(160deg, rgb(var(--brand-100)), rgb(var(--brand-200)));
   }
 
   /**
@@ -233,7 +244,7 @@
   .field {
     @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-[0.95rem] text-ink
            placeholder:text-muted/60 transition-colors
-           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-400/20;
   }
 
   /**
@@ -307,7 +318,7 @@
   /* Barra de avance de lectura, pegada al borde inferior de la cabecera. */
   .scroll-progress {
     @apply pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left
-           bg-gradient-to-r from-brand-500 via-leaf-400 to-accent-400;
+           bg-gradient-to-r from-brand-700 to-accent-500;
     transform: scaleX(var(--progreso, 0));
     transition: transform 90ms linear;
   }
@@ -469,28 +480,23 @@
 /* ==========================================================================
    Auditoría de contraste (WCAG 2.1 AA · 4,5:1 texto normal · 3:1 texto grande)
    --------------------------------------------------------------------------
-   ink            sobre cream        15,45:1   texto principal
-   muted          sobre cream         7,01:1   párrafos secundarios
-   brand-700      sobre cream         5,06:1   enlaces
-   brand-600      sobre cream         4,01:1   SOLO títulos y etiquetas grandes
-   accent-700     sobre cream         4,92:1   texto naranja
-   leaf-700       sobre cream         5,17:1   texto verde
-   brand-700      sobre brand-100     4,69:1   pastillas turquesa
-   accent-700     sobre accent-100    4,52:1   pastillas naranja
-   leaf-700       sobre leaf-100      4,88:1   pastillas verdes
-   white          sobre brand-700     5,19:1   botón principal
-   white          sobre brand-800     6,36:1   botón principal en hover
-   brand-900      sobre brand-400     4,90:1   botón turquesa vivo
-   brand-900      sobre accent-500    4,92:1   botón naranja
-   brand-900      sobre leaf-400      6,39:1   botón lima
-   white          sobre brand-900    12,13:1   títulos de sección oscura
-   on-deep        sobre brand-900    10,47:1   texto del pie
-   on-deep-muted  sobre brand-900     5,77:1   párrafos del pie
-   leaf-300       sobre brand-900     8,54:1   etiquetas sobre fondo oscuro
+   ink            sobre cream        14,97:1   texto principal
+   muted          sobre cream         6,31:1   párrafos secundarios
+   brand-700      sobre cream         8,54:1   enlaces y botones de borde
+   brand-600      sobre cream         6,16:1   etiquetas
+   accent-700     sobre cream         5,80:1   texto en azul claro
+   brand-700      sobre brand-100     7,71:1   pastillas
+   accent-700     sobre accent-100    5,42:1   pastillas azul claro
+   white          sobre brand-700     9,18:1   botón principal
+   white          sobre brand-800    12,03:1   botón principal en hover
+   brand-900      sobre brand-400     4,63:1   botón azul claro
+   white          sobre brand-900    16,10:1   títulos sobre fondo oscuro
+   on-deep        sobre brand-900    13,51:1   texto del pie
+   on-deep-muted  sobre brand-900     7,40:1   párrafos del pie
+   accent-300     sobre brand-900     9,40:1   etiquetas sobre fondo oscuro
 
-   Medidos con la fórmula de luminancia relativa de WCAG 2.1. El único par por
-   debajo de 4,5:1 es brand-600 sobre crema, y está reservado a texto de 24px
-   o más, donde el mínimo es 3:1.
+   El azul claro del logo (#0091D8) con letra blanca da 3,48:1: solo sirve
+   para rellenos y detalles, nunca para texto blanco encima.
    ========================================================================== */
 
 /* ==========================================================================

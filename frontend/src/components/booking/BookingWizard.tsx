@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +23,9 @@ interface BookingWizardProps {
   whatsappLink: string;
   /** Slug preseleccionado cuando se llega desde la ficha de un tratamiento. */
   initialServiceSlug?: string;
+  /** Día (AAAA-MM-DD) y hora (`startsAt`) elegidos en la tarjeta del inicio. */
+  initialDate?: string;
+  initialSlot?: string;
 }
 
 type Step = 'servicio' | 'fecha' | 'datos' | 'listo';
@@ -112,6 +115,8 @@ export function BookingWizard({
   services,
   whatsappLink,
   initialServiceSlug,
+  initialDate,
+  initialSlot,
 }: BookingWizardProps) {
   const [step, setStep] = useState<Step>('servicio');
   const [service, setService] = useState<Service | null>(
@@ -132,6 +137,14 @@ export function BookingWizard({
   const [dayOffset, setDayOffset] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  /**
+   * El día y la hora que vienen de la tarjeta del inicio se usan una sola vez,
+   * en la primera carga de la agenda. Si ya no están libres, se ignoran y
+   * queda el primer día con cupo, como siempre.
+   */
+  const preseleccion = useRef<{ fecha?: string; hora?: string } | null>(
+    initialDate || initialSlot ? { fecha: initialDate, hora: initialSlot } : null,
+  );
 
   const [form, setForm] = useState({
     contactName: '',
@@ -175,12 +188,22 @@ export function BookingWizard({
       );
       setAvailability(data);
 
-      // Preselecciona el primer día con cupo para ahorrarle clics al paciente.
-      const firstOpen = data.days.find((day) => day.availableCount > 0);
+      // Preselecciona el día que se eligió en el inicio, si sigue con cupo; si
+      // no, el primer día con cupo, para ahorrarle clics al paciente.
+      const pedido = preseleccion.current;
+      preseleccion.current = null;
+      const diaPedido = pedido?.fecha
+        ? data.days.find((day) => day.date === pedido.fecha && day.availableCount > 0)
+        : undefined;
+      const firstOpen = diaPedido ?? data.days.find((day) => day.availableCount > 0);
       if (firstOpen) {
         setSelectedDate(firstOpen.date);
         const index = data.days.findIndex((day) => day.date === firstOpen.date);
         setDayOffset(Math.floor(index / DAYS_PER_PAGE) * DAYS_PER_PAGE);
+        if (diaPedido && pedido?.hora) {
+          const libre = diaPedido.slots.find((slot) => slot.available && slot.startsAt === pedido.hora);
+          if (libre) setSelectedSlot(libre.startsAt);
+        }
       }
     } catch (error) {
       setSlotsError(
@@ -441,7 +464,7 @@ export function BookingWizard({
         <div>
           <h2 className="text-2xl sm:text-3xl">¿Qué necesitas?</h2>
           <p className="mt-3 text-muted">
-            Si no estás seguro, elige el diagnóstico tricológico: ahí definimos juntos el resto.
+            Si no estás seguro, elige la valoración capilar: ahí definimos juntos el resto.
           </p>
 
           <div className="mt-8 grid gap-3">

@@ -1,105 +1,95 @@
 import Link from 'next/link';
-import { MapPin, MessageCircle, Clock } from 'lucide-react';
+import { Clock, MapPin, MessageCircle } from 'lucide-react';
 import { Logo } from './Logo';
 import { SocialLinks } from './SocialLinks';
 import { LEGAL, SITE, legalCompleto } from '@/lib/config';
 import { formatPhone } from '@/lib/format';
+import { lineasDelHorario } from '@/lib/horario';
+import type { HorarioDelCentro } from '@/lib/api';
 import type { Clinic, Service } from '@/lib/types';
 import { hayCuidadosPublicados } from '@/lib/cuidados';
 
 interface FooterProps {
   clinic: Clinic;
   services: Service[];
+  /** El horario de la agenda. Sin él, el bloque de horario no se pinta. */
+  horario: HorarioDelCentro | null;
 }
 
-const SCHEDULE = [
-  { days: 'Lunes a viernes', hours: '3:30 – 8:30 p. m.' },
-  { days: 'Sábados', hours: '8:00 a. m. – 8:00 p. m.' },
-  { days: 'Domingos', hours: '7:00 a. m. – 12:00 m.' },
-];
+const enlace = 'text-on-deep-muted transition-colors hover:text-white';
 
-export function Footer({ clinic, services }: FooterProps) {
+export function Footer({ clinic, services, horario }: FooterProps) {
   const year = new Date().getFullYear();
+  const lineas = lineasDelHorario(horario);
 
   return (
-    <footer className="grain relative overflow-hidden bg-brand-900 text-brand-100">
-      <div className="shell relative z-10 py-20">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+    <footer className="bg-brand-900 text-on-deep">
+      <div className="shell py-16 sm:py-20">
+        <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
           <div>
-            <Logo variant="light" height={56} />
-            <p className="mt-6 max-w-xs text-sm leading-relaxed text-brand-200">
-              Rehabilitación e implante capilar en Pasto. Tecnología láser, terapias avanzadas y
-              resultados reales.
+            <Logo variant="light" height={46} />
+            <p className="mt-6 max-w-xs text-sm leading-relaxed text-on-deep-muted">
+              Rehabilitación, prevención y fortalecimiento del cabello, e implante capilar en Pasto.
             </p>
             <SocialLinks className="mt-7" tone="dark" whatsappLink={clinic.whatsappLink} />
           </div>
 
-          <nav aria-labelledby="footer-tratamientos">
-            <h2
-              id="footer-tratamientos"
-              className="font-display text-sm uppercase tracking-[0.16em] text-accent-300"
-            >
-              Tratamientos
-            </h2>
-            <ul className="mt-5 space-y-3 text-sm">
-              {services.slice(0, 6).map((service) => (
-                <li key={service.id}>
-                  <Link
-                    href={`/servicios/${service.slug}`}
-                    className="text-brand-200 transition-colors hover:text-white"
-                  >
-                    {service.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {services.length > 0 && (
+            <nav aria-labelledby="footer-tratamientos">
+              <h2 id="footer-tratamientos" className="text-sm font-semibold text-accent-300">
+                Tratamientos
+              </h2>
+              <ul className="mt-5 space-y-3 text-sm">
+                {services.slice(0, 6).map((service) => (
+                  <li key={service.id}>
+                    <Link href={`/servicios/${service.slug}`} className={enlace}>
+                      {service.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
 
           <nav aria-labelledby="footer-navegacion">
-            <h2
-              id="footer-navegacion"
-              className="font-display text-sm uppercase tracking-[0.16em] text-accent-300"
-            >
+            <h2 id="footer-navegacion" className="text-sm font-semibold text-accent-300">
               El centro
             </h2>
             <ul className="mt-5 space-y-3 text-sm">
               <li>
-                <Link href="/resultados" className="text-brand-200 transition-colors hover:text-white">
+                <Link href="/resultados" className={enlace}>
                   Antes y después
                 </Link>
               </li>
               {hayCuidadosPublicados() && (
                 <li>
-                  <Link href="/cuidados" className="text-brand-200 transition-colors hover:text-white">
+                  <Link href="/cuidados" className={enlace}>
                     Cuidados en casa
                   </Link>
                 </li>
               )}
               <li>
-                <Link href="/reservar" className="text-brand-200 transition-colors hover:text-white">
-                  Reservar cita
+                <Link href="/reservar" className={enlace}>
+                  Agendar valoración
                 </Link>
               </li>
               <li>
-                <Link href="/contacto" className="text-brand-200 transition-colors hover:text-white">
+                <Link href="/contacto" className={enlace}>
                   Contacto
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/politica-de-datos"
-                  className="text-brand-200 transition-colors hover:text-white"
-                >
+                <Link href="/politica-de-datos" className={enlace}>
                   Tratamiento de datos
                 </Link>
               </li>
               <li>
-                <Link href="/terminos" className="text-brand-200 transition-colors hover:text-white">
+                <Link href="/terminos" className={enlace}>
                   Términos y condiciones
                 </Link>
               </li>
               <li>
-                <Link href="/cookies" className="text-brand-200 transition-colors hover:text-white">
+                <Link href="/cookies" className={enlace}>
                   Política de cookies
                 </Link>
               </li>
@@ -107,36 +97,36 @@ export function Footer({ clinic, services }: FooterProps) {
           </nav>
 
           <div>
-            <h2 className="font-display text-sm uppercase tracking-[0.16em] text-accent-300">
-              Visítanos
-            </h2>
-            <ul className="mt-5 space-y-4 text-sm text-brand-200">
+            <h2 className="text-sm font-semibold text-accent-300">Visítanos</h2>
+            <ul className="mt-5 space-y-4 text-sm text-on-deep-muted">
               <li className="flex gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" strokeWidth={1.8} />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" strokeWidth={1.8} aria-hidden />
                 <span>{clinic.address}</span>
               </li>
               <li className="flex gap-3">
-                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" strokeWidth={1.8} />
+                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" strokeWidth={1.8} aria-hidden />
                 <a href={clinic.whatsappLink} className="transition-colors hover:text-white">
                   {formatPhone(clinic.whatsapp)}
                 </a>
               </li>
-              <li className="flex gap-3">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" strokeWidth={1.8} />
-                <div className="space-y-1.5">
-                  {SCHEDULE.map((entry) => (
-                    <p key={entry.days}>
-                      <span className="block text-brand-100">{entry.days}</span>
-                      <span className="text-brand-300/90">{entry.hours}</span>
-                    </p>
-                  ))}
-                </div>
-              </li>
+              {lineas.length > 0 && (
+                <li className="flex gap-3">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-300" strokeWidth={1.8} aria-hidden />
+                  <div className="space-y-1.5">
+                    {lineas.map((linea) => (
+                      <p key={linea.dias}>
+                        <span className="block text-on-deep">{linea.dias}</span>
+                        <span>{linea.horas}</span>
+                      </p>
+                    ))}
+                  </div>
+                </li>
+              )}
             </ul>
           </div>
         </div>
 
-        <div className="mt-16 flex flex-col gap-4 border-t border-brand-800 pt-8 text-xs text-brand-300 sm:flex-row sm:items-start sm:justify-between">
+        <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-8 text-xs text-on-deep-muted sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1.5">
             <p>
               © {year} {SITE.name}. Todos los derechos reservados.
@@ -144,8 +134,7 @@ export function Footer({ clinic, services }: FooterProps) {
             {/*
               La identificación jurídica: el nombre comercial no dice a quién le
               reclama un paciente. Si todavía no está cargada en `LEGAL`, aquí
-              no se dibuja nada — el recordatorio va en config.ts, que es donde
-              lo lee quien puede arreglarlo, no en la cara del visitante.
+              no se dibuja nada.
             */}
             {legalCompleto && (
               <p>

@@ -70,7 +70,7 @@ export default async function ResultadosPage() {
               Consultar por WhatsApp
             </a>
             <Link href="/reservar" className="btn-outline">
-              Agendar diagnóstico
+              Agendar valoración
             </Link>
           </div>
         </div>

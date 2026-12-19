@@ -3,23 +3,26 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Menu, MessageCircle, X } from 'lucide-react';
 import { Logo } from './Logo';
 import { ScrollProgress } from './ScrollProgress';
 import { SocialLinks } from './SocialLinks';
 import { NAV_LINKS } from '@/lib/config';
+import { hayCuidadosPublicados } from '@/lib/cuidados';
 
 interface HeaderProps {
   whatsappLink: string;
 }
 
-/** Fondo del enlace de navegación al pasar el cursor, por color de marca. */
-const NAV_TONE = {
-  brand: 'hover:bg-brand-100 hover:text-brand-700',
-  leaf: 'hover:bg-leaf-100 hover:text-leaf-700',
-  accent: 'hover:bg-accent-100 hover:text-accent-700',
-} as const;
+/** Sin hojas de cuidados publicadas, el enlace llevaría a una página vacía. */
+const ENLACES = NAV_LINKS.filter((enlace) => !enlace.soloConCuidados || hayCuidadosPublicados());
 
+/**
+ * Cabecera del sitio.
+ *
+ * En la portada va encima de la foto del inicio: transparente, con letra
+ * blanca y el logo claro. Al bajar (o en cualquier otra página) pasa a fondo
+ * claro con el logo normal, para que siempre se lea.
+ */
 export function Header({ whatsappLink }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -43,90 +46,88 @@ export function Header({ whatsappLink }: HeaderProps) {
     };
   }, [menuOpen]);
 
+  const sobreLaFoto = pathname === '/' && !scrolled && !menuOpen;
+
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled || menuOpen
-          ? 'border-b border-line bg-cream/85 backdrop-blur-lg'
-          : 'border-b border-transparent'
+      className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+        sobreLaFoto ? 'text-white' : 'border-b border-line bg-cream/90 text-ink backdrop-blur-lg'
       }`}
     >
       <ScrollProgress />
 
-      <div className="shell flex h-20 items-center justify-between gap-6">
-        <Link href="/" aria-label="Clinilaser, inicio">
-          <Logo priority height={54} />
+      <div
+        className={`shell flex h-20 items-center justify-between gap-4 ${
+          sobreLaFoto ? 'border-b border-white/20' : ''
+        }`}
+      >
+        <Link href="/" aria-label="Clinilaser, inicio" className="shrink-0">
+          <Logo priority height={40} variant={sobreLaFoto ? 'light' : 'dark'} />
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegación principal">
-          {NAV_LINKS.map((link) => (
+        <nav className="hidden items-center gap-8 lg:flex" aria-label="Navegación principal">
+          {ENLACES.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-full px-4 py-2 text-[0.95rem] font-semibold text-ink transition-colors ${NAV_TONE[link.tone]}`}
+              className={`border-b border-transparent py-1 text-[0.95rem] font-medium transition-colors ${
+                sobreLaFoto ? 'hover:border-white/70' : 'hover:border-brand-700 hover:text-brand-700'
+              }`}
             >
               {link.label}
             </Link>
           ))}
+          <Link href="/reservar" className={sobreLaFoto ? 'btn-on-dark px-5 py-2.5' : 'btn-primary px-5 py-2.5'}>
+            Agendar valoración
+          </Link>
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <a
-            href={whatsappLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Escribir por WhatsApp"
-            title="Escribir por WhatsApp"
-            className="grid h-11 w-11 place-items-center rounded-full text-brand-700 transition-colors hover:bg-brand-100"
+        <div className="flex items-center gap-2 lg:hidden">
+          <Link
+            href="/reservar"
+            className={sobreLaFoto ? 'btn-on-dark px-4 py-2.5 text-sm' : 'btn-primary px-4 py-2.5 text-sm'}
           >
-            <MessageCircle className="h-5 w-5" strokeWidth={1.8} aria-hidden />
-          </a>
-          <Link href="/reservar" className="btn-primary px-6">
-            Agendar cita
+            Agendar
           </Link>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="menu-movil"
+            className={`rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              sobreLaFoto ? 'border-white/40 bg-white/10 text-white' : 'border-line bg-surface text-ink'
+            }`}
+          >
+            {menuOpen ? 'Cerrar' : 'Menú'}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-expanded={menuOpen}
-          aria-controls="menu-movil"
-          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-          className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface lg:hidden"
-        >
-          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
       </div>
 
-      <div
-        id="menu-movil"
-        hidden={!menuOpen}
-        className="border-t border-line bg-cream lg:hidden"
-      >
+      <div id="menu-movil" hidden={!menuOpen} className="h-[calc(100dvh-5rem)] overflow-y-auto bg-cream lg:hidden">
         <nav className="shell flex flex-col py-6" aria-label="Navegación principal móvil">
-          {NAV_LINKS.map((link) => (
+          {ENLACES.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setMenuOpen(false)}
-              className="border-b border-line/70 py-4 font-display text-xl text-ink"
+              className="border-b border-line py-4 font-display text-2xl font-medium tracking-tight text-ink"
             >
               {link.label}
             </Link>
           ))}
-          <div className="mt-6 flex flex-col gap-3">
-            <Link href="/reservar" className="btn-primary w-full">
-              Agendar cita
+          <div className="mt-8 flex flex-col gap-3">
+            <Link href="/reservar" className="btn-primary w-full py-3.5">
+              Agendar valoración
             </Link>
             <a
               href={whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-outline w-full"
+              className="btn-outline w-full py-3.5"
             >
               Escribir por WhatsApp
             </a>
-            <SocialLinks className="justify-center pt-2" />
+            <SocialLinks className="justify-center pt-3" />
           </div>
         </nav>
       </div>

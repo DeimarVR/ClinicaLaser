@@ -73,7 +73,7 @@ export function BeforeAfterSlider({
   return (
     <div
       ref={containerRef}
-      className={`relative aspect-[4/5] select-none overflow-hidden rounded-3xl bg-brand-900 ${className}`}
+      className={`relative aspect-[4/3] select-none overflow-hidden rounded-[1.375rem] bg-brand-100 ${className}`}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         setDragging(true);
@@ -110,15 +110,15 @@ export function BeforeAfterSlider({
         />
       </div>
 
-      <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-brand-900/75 px-3 py-1 text-[0.7rem] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
+      <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-ink">
         Antes
       </span>
-      <span className="pointer-events-none absolute right-4 top-4 rounded-full bg-accent-500/95 px-3 py-1 text-[0.7rem] font-semibold uppercase tracking-wider text-brand-900">
+      <span className="pointer-events-none absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-ink">
         Después
       </span>
 
       <div
-        className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90 shadow-[0_0_12px_rgba(0,0,0,0.35)]"
+        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_12px_rgba(0,0,0,0.25)]"
         style={{ left: `${position}%` }}
       />
 
@@ -131,7 +131,7 @@ export function BeforeAfterSlider({
         aria-valuenow={Math.round(position)}
         aria-valuetext={`${Math.round(position)}% de la imagen "antes" visible`}
         onKeyDown={handleKeyDown}
-        className="absolute top-1/2 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-white/95 text-brand-800 shadow-lift transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-accent-500"
+        className="absolute top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-brand-700 shadow-lift transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-accent-500"
         style={{ left: `${position}%` }}
       >
         <MoveHorizontal className="h-5 w-5" strokeWidth={2} aria-hidden />

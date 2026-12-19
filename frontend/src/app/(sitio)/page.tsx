@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import { Hero } from '@/components/sections/Hero';
 import { Treatments } from '@/components/sections/Treatments';
 import { About } from '@/components/sections/About';
+import { Presentacion } from '@/components/sections/Presentacion';
+import { Visitanos } from '@/components/sections/Visitanos';
 import { Process } from '@/components/sections/Process';
 import { TrackingTeaser } from '@/components/sections/TrackingTeaser';
-import { FUNCIONES } from '@/lib/config';
+import { FUNCIONES, hayEspecialista } from '@/lib/config';
 import { Results } from '@/components/sections/Results';
 import { InstagramFeed } from '@/components/sections/InstagramFeed';
 import { Testimonials } from '@/components/sections/Testimonials';
@@ -65,21 +67,26 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={comoScript(datos)} />
 
-      {/* Sin imagen propia cada sección cae en su marcador, igual que antes. */}
-      <Hero whatsappLink={clinic.whatsappLink} imageUrl={imagenes.hero ?? undefined} />
-      <Treatments services={services} />
-      <About imageUrl={imagenes.nosotros ?? undefined} />
-      <Process />
+      {/* Sin foto propia, cada sección lleva el recuadro azul de la marca. */}
+      <Hero
+        whatsappLink={clinic.whatsappLink}
+        imageUrl={imagenes.hero ?? undefined}
+        services={services}
+      />
+      <Presentacion />
+      <Treatments services={services} whatsappLink={clinic.whatsappLink} />
+      <Process imageUrl={imagenes.nosotros ?? undefined} />
+      {hayEspecialista && <About imageUrl={imagenes.nosotros ?? undefined} />}
       {FUNCIONES.seguimientoPaciente && <TrackingTeaser />}
-      <Results cases={RESULTADOS} limit={3} />
+      {/* Sin casos autorizados todavía, la portada no muestra una galería vacía. */}
+      {RESULTADOS.length > 0 && <Results cases={RESULTADOS} limit={2} />}
       <InstagramFeed feed={feed} />
       <Testimonials testimonials={testimonials} />
 
       {FAQS.length > 0 && (
       <Section
         id="preguntas"
-        eyebrow="Antes de venir"
-        title="Preguntas que nos hacen siempre"
+        title="Preguntas frecuentes"
         intro="Si la tuya no está aquí, escríbenos por WhatsApp y te respondemos."
       >
         <div className="mx-auto max-w-3xl">
@@ -88,7 +95,8 @@ export default async function HomePage() {
       </Section>
       )}
 
-      <CallToAction whatsappLink={clinic.whatsappLink} address={clinic.address} />
+      <CallToAction whatsappLink={clinic.whatsappLink} />
+      <Visitanos clinic={clinic} horario={horario} />
     </>
   );
 }

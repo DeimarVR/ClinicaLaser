@@ -185,8 +185,8 @@ export default async function ServicioPage({ params }: PageProps) {
                 </a>
 
                 <p className="mt-6 border-t border-line pt-5 text-xs leading-relaxed text-muted">
-                  Todo tratamiento requiere diagnóstico previo. Si aún no te has valorado, agenda
-                  primero el diagnóstico tricológico: su valor se descuenta de esta sesión.
+                  Todo tratamiento empieza con una valoración. Si aún no te has valorado, agenda
+                  primero tu valoración capilar.
                 </p>
               </div>
             </aside>

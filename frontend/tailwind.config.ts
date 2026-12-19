@@ -23,7 +23,7 @@ const config: Config = {
           800: 'rgb(var(--brand-800) / <alpha-value>)',
           900: 'rgb(var(--brand-900) / <alpha-value>)',
         },
-        /* Naranja de la maqueta (#E8912A en el paso 500). */
+        /* Azul claro del logo (#0091D8 en el paso 500). */
         accent: {
           100: 'rgb(var(--accent-100) / <alpha-value>)',
           300: 'rgb(var(--accent-300) / <alpha-value>)',
@@ -31,7 +31,7 @@ const config: Config = {
           500: 'rgb(var(--accent-500) / <alpha-value>)',
           700: 'rgb(var(--accent-700) / <alpha-value>)',
         },
-        /* Verde lima de la maqueta (#A4C956 en el paso 400). */
+        /* Azul intermedio (antes era el verde del sistema de origen). */
         leaf: {
           100: 'rgb(var(--leaf-100) / <alpha-value>)',
           300: 'rgb(var(--leaf-300) / <alpha-value>)',
@@ -44,12 +44,12 @@ const config: Config = {
         cream: 'rgb(var(--cream) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         line: 'rgb(var(--line) / <alpha-value>)',
-        /* Texto legible sobre el verde profundo (brand-900). */
+        /* Texto legible sobre el azul profundo (brand-900). */
         'on-deep': 'rgb(var(--on-deep) / <alpha-value>)',
         'on-deep-muted': 'rgb(var(--on-deep-muted) / <alpha-value>)',
       },
       fontFamily: {
-        display: ['var(--font-display)', 'Barlow', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       borderRadius: {

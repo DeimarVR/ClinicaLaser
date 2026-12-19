@@ -5,7 +5,7 @@ import { getClinic, getServices } from '@/lib/api';
 
 const TITULO = 'Reservar cita';
 const DESCRIPCION =
-  'Agenda tu diagnóstico tricológico o tu sesión de tratamiento capilar en Clinilaser Pasto. Elige día y hora en línea.';
+  'Agenda tu valoración capilar o tu sesión de tratamiento en Clinilaser Pasto. Elige día y hora en línea.';
 
 export const metadata: Metadata = {
   title: TITULO,
@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 export default async function ReservarPage({
   searchParams,
 }: {
-  searchParams: { tratamiento?: string };
+  searchParams: { tratamiento?: string; fecha?: string; hora?: string };
 }) {
   const [services, clinic] = await Promise.all([getServices(), getClinic()]);
 
@@ -56,6 +56,8 @@ export default async function ReservarPage({
             services={services}
             whatsappLink={clinic.whatsappLink}
             initialServiceSlug={searchParams.tratamiento}
+            initialDate={/^\d{4}-\d{2}-\d{2}$/.test(searchParams.fecha ?? '') ? searchParams.fecha : undefined}
+            initialSlot={searchParams.hora}
           />
         )}
       </div>

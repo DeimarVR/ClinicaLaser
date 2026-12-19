@@ -3296,7 +3296,7 @@ function fraseParaElMostrador(causa: ErrorDeIA['causa'] | 'desconocida'): string
 /** La dirección pública del sitio, para los enlaces que manda el bot. */
 function urlDelSitio(): string {
   const url = (SITE.url || '').replace(/\/+$/, '');
-  return !url || /localhost|127\.0\.0\.1/.test(url) ? 'https://clinilaser.vercel.app' : url;
+  return !url || /localhost|127\.0\.0\.1/.test(url) ? 'https://clinicalaser.vercel.app' : url;
 }
 
 /**

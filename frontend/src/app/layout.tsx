@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 /**
- * Barlow Condensed para titulares y Barlow para el resto, como en la maqueta.
+ * Red Hat Display para titulares y Red Hat Text para el resto.
  *
  * Se sirven desde el propio dominio (paquetes @fontsource) en vez de pedirlas
  * a Google. Es la misma regla que rige el resto del proyecto: el navegador no
@@ -10,12 +10,14 @@ import type { Metadata, Viewport } from 'next';
  * Los nombres de familia se declaran en `globals.css` (--font-sans y
  * --font-display) y Tailwind los consume desde `fontFamily`.
  */
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/red-hat-text/400.css';
+import '@fontsource/red-hat-text/500.css';
+import '@fontsource/red-hat-text/600.css';
+import '@fontsource/red-hat-text/700.css';
+import '@fontsource/red-hat-display/400.css';
+import '@fontsource/red-hat-display/500.css';
+import '@fontsource/red-hat-display/600.css';
+import '@fontsource/red-hat-display/700.css';
 import './globals.css';
 import { SITE } from '@/lib/config';
 import { IMAGEN_PARA_COMPARTIR } from '@/lib/seo';
@@ -68,7 +70,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#123C39',
+  themeColor: '#1E4A74',
   width: 'device-width',
   initialScale: 1,
 };

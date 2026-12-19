@@ -1,130 +1,127 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import { ArrowDownRight, Microscope, Sprout, Zap } from 'lucide-react';
 import { Reveal } from '@/components/ui/Reveal';
-import { SPECIALTIES } from '@/lib/config';
+import { CATEGORIAS_PORTADA } from '@/lib/config';
+import { formatDuration } from '@/lib/format';
 import type { Service } from '@/lib/types';
 
 interface TreatmentsProps {
   services: Service[];
+  whatsappLink: string;
 }
 
-/**
- * Clases por color de especialidad. Tailwind necesita el nombre completo en el
- * código, así que no se pueden construir con plantillas.
- */
-const TONE = {
-  brand: {
-    edge: 'border-t-brand-400',
-    pill: 'bg-brand-100 text-brand-700',
-    arrow: 'text-brand-700',
-    button: 'btn-primary',
-  },
-  accent: {
-    edge: 'border-t-accent-500',
-    pill: 'bg-accent-100 text-accent-700',
-    arrow: 'text-accent-700',
-    button: 'btn-accent',
-  },
-  leaf: {
-    edge: 'border-t-leaf-400',
-    pill: 'bg-leaf-100 text-leaf-700',
-    arrow: 'text-leaf-700',
-    button: 'btn-leaf',
-  },
-} as const;
-
-const PRESENTACION_POR_DEFECTO = {
-  kicker: 'Especialidad',
-  description: 'Protocolos personalizados con diagnóstico previo.',
-  tone: 'brand',
-} as const;
+const ICONOS = { sprout: Sprout, microscope: Microscope, zap: Zap } as const;
 
 /**
- * Catálogo agrupado por especialidad.
+ * Tratamientos.
  *
- * Los tratamientos siguen viniendo de la API: aquí solo se agrupan por su
- * campo `category` y cada grupo se presenta con el color y la cabecera que le
- * corresponde. Añadir una categoría nueva en el panel crea una tarjeta más sin
- * tocar el código; si esa categoría no está descrita en `SPECIALTIES`, se pinta
- * con los valores por defecto en lugar de romper.
+ * Arriba, las tres áreas de la clínica en tarjetas grandes (ver
+ * `CATEGORIAS_PORTADA`). Debajo, todos los tratamientos que se cargan en el
+ * panel, cada uno con su duración, su página y su botón para agendar.
  */
-export function Treatments({ services }: TreatmentsProps) {
-  const porCategoria = new Map<string, Service[]>();
-  for (const service of services) {
-    const lista = porCategoria.get(service.category) ?? [];
-    lista.push(service);
-    porCategoria.set(service.category, lista);
-  }
-
-  // Si la API no responde, se muestran las especialidades descritas, sin lista.
-  const categorias =
-    porCategoria.size > 0
-      ? [...porCategoria.entries()]
-      : Object.keys(SPECIALTIES).map((nombre) => [nombre, [] as Service[]] as const);
-
+export function Treatments({ services, whatsappLink }: TreatmentsProps) {
   return (
-    <section id="tratamientos" className="rounded-t-[3rem] bg-brand-900 py-20 sm:py-24">
-      <div className="shell">
-        <Reveal className="mb-12 block text-center sm:mb-14">
-          <div>
-          <p className="eyebrow-deep mb-4">Tratamientos</p>
-          <h2 className="text-3xl text-white sm:text-4xl lg:text-[2.9rem]">
-            {categorias.length > 1
-              ? 'Dos especialidades, un mismo rigor médico'
-              : 'Tratamientos con rigor médico'}
-          </h2>
-          </div>
-        </Reveal>
+    <section id="tratamientos" className="shell pb-24 sm:pb-32">
+      <Reveal className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <h2 className="text-[2.4rem] leading-[1.02] sm:text-5xl lg:text-[3.6rem]">Tratamientos</h2>
+        <p className="max-w-[30em] leading-relaxed text-muted">
+          Cada plan se arma después de la valoración, según el estado de tu cabello y de tu cuero
+          cabelludo.
+        </p>
+      </Reveal>
 
-        <div
-          className={`grid gap-7 ${categorias.length > 1 ? 'lg:grid-cols-2' : 'mx-auto max-w-2xl'}`}
-        >
-          {categorias.map(([categoria, lista], index) => {
-            const presentacion = SPECIALTIES[categoria] ?? {
-              ...PRESENTACION_POR_DEFECTO,
-              title: categoria,
-            };
-            const tono = TONE[presentacion.tone];
-
-            return (
-              <Reveal key={categoria} delay={index * 90}>
-                <article
-                  className={`flex h-full flex-col gap-4 rounded-[1.75rem] border-t-[6px] bg-surface p-8 transition-transform duration-300 hover:-translate-y-2 sm:p-9 ${tono.edge}`}
-                >
-                  <p
-                    className={`self-start rounded-full px-4 py-1.5 text-[0.72rem] font-bold uppercase tracking-[0.08em] ${tono.pill}`}
-                  >
-                    {presentacion.kicker}
-                  </p>
-                  <h3 className="text-2xl sm:text-[2rem]">{presentacion.title}</h3>
-                  <p className="leading-relaxed text-muted">{presentacion.description}</p>
-
-                  {lista.length > 0 && (
-                    <ul className="mt-1 flex-1 space-y-3">
-                      {lista.map((service) => (
-                        <li key={service.id} className="flex items-baseline gap-3">
-                          <span aria-hidden className={`font-bold ${tono.arrow}`}>
-                            →
-                          </span>
-                          <Link
-                            href={`/servicios/${service.slug}`}
-                            className="text-[0.98rem] underline-offset-4 hover:underline"
-                          >
-                            {service.name}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+      <div className="grid gap-6 md:grid-cols-3 lg:gap-7">
+        {CATEGORIAS_PORTADA.map((categoria, index) => {
+          const Icono = ICONOS[categoria.icono];
+          return (
+            <Reveal key={categoria.titulo} delay={index * 80}>
+              <a href="#todos-los-tratamientos" className="group block">
+                <div className="relative mb-5 aspect-[16/10] overflow-hidden rounded-[1.375rem] md:aspect-[4/5]">
+                  {categoria.imagen ? (
+                    <Image
+                      src={categoria.imagen}
+                      alt=""
+                      fill
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="marca-tile-claro absolute inset-0">
+                      <Icono
+                        className="absolute left-7 top-7 h-9 w-9 text-brand-700"
+                        strokeWidth={1.4}
+                        aria-hidden
+                      />
+                    </div>
                   )}
-
-                  <Link href="/reservar" className={`${tono.button} mt-3 self-start`}>
-                    Agendar valoración
-                  </Link>
-                </article>
-              </Reveal>
-            );
-          })}
-        </div>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-[1.6rem] leading-tight">{categoria.titulo}</h3>
+                    <p className="mt-2 leading-relaxed text-muted">{categoria.descripcion}</p>
+                  </div>
+                  <span className="circle-arrow group-hover:border-brand-700">
+                    <ArrowDownRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </span>
+                </div>
+              </a>
+            </Reveal>
+          );
+        })}
       </div>
+
+      <h3 id="todos-los-tratamientos" className="mb-5 mt-20 scroll-mt-28 text-[1.75rem] sm:mt-28">
+        Todos los tratamientos
+      </h3>
+
+      {services.length === 0 ? (
+        <div className="card flex flex-col gap-5 p-7 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-[40em] leading-relaxed text-muted">
+            Pronto vas a ver aquí cada tratamiento con su duración. Mientras tanto, agenda tu
+            valoración o escríbenos y te contamos.
+          </p>
+          <div className="flex shrink-0 flex-wrap gap-2.5">
+            <Link href="/reservar" className="btn-primary">
+              Agendar valoración
+            </Link>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="btn-outline">
+              Escribir por WhatsApp
+            </a>
+          </div>
+        </div>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {services.map((service) => (
+            <li
+              key={service.id}
+              className="card-lift grid grid-cols-[1fr_auto] items-center gap-4 px-6 py-5 sm:grid-cols-[1fr_auto_auto]"
+            >
+              <div className="min-w-0">
+                <Link
+                  href={`/servicios/${service.slug}`}
+                  className="font-display text-[1.2rem] font-medium leading-snug tracking-tight hover:text-brand-700"
+                >
+                  {service.name}
+                </Link>
+                {service.shortDesc && (
+                  <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{service.shortDesc}</p>
+                )}
+              </div>
+              <span className="hidden whitespace-nowrap rounded-full bg-brand-100 px-3 py-1.5 text-[0.8rem] font-medium text-muted sm:inline">
+                {formatDuration(service.durationMin)}
+              </span>
+              <Link
+                href={`/reservar?tratamiento=${service.slug}`}
+                className="btn-outline px-4 py-2.5 text-sm"
+                aria-label={`Agendar ${service.name}`}
+              >
+                Agendar
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -107,13 +107,13 @@ export default async function TerminosPage() {
               usar el enlace que llega en el mensaje de confirmación.
             </p>
             <p className="mt-3">
-              Se agradece avisar con al menos <strong>cuatro horas</strong> de anticipación: ese
-              espacio se le puede ofrecer a otro paciente que está esperando turno.
+              Se agradece avisar con la mayor anticipación posible: ese espacio se le puede ofrecer a
+              otro paciente que está esperando turno.
             </p>
             <p className="mt-3">
-              Quien llegue con más de <strong>quince minutos</strong> de retraso puede encontrar que
-              su cita ya no alcanza a realizarse completa, porque detrás hay otro paciente citado. En
-              ese caso se atiende lo que el tiempo permita o se reprograma.
+              Quien llegue tarde puede encontrar que su cita ya no alcanza a realizarse completa,
+              porque detrás hay otro paciente citado. En ese caso se atiende lo que el tiempo permita
+              o se reprograma.
             </p>
           </section>
 

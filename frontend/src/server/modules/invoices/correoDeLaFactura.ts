@@ -14,10 +14,10 @@ import { MEMBRETE, TITULOS, claveFecha, numeroFormateado, partesFecha, pesos } f
  * nombre del centro en su lugar.
  */
 
-const VERDE = '#0B7A73';
-const TINTA = '#1C2422';
-const SUAVE = '#5B6764';
-const FONDO = '#F6F4EF';
+const VERDE = '#1E4A74';
+const TINTA = '#0E2238';
+const SUAVE = '#4A5D71';
+const FONDO = '#F4F7FA';
 
 function escapar(t: string): string {
   return t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
@@ -25,7 +25,7 @@ function escapar(t: string): string {
 
 function urlDelSitio(): string {
   const url = (SITE.url || '').replace(/\/+$/, '');
-  return !url || /localhost|127\.0\.0\.1/.test(url) ? 'https://clinilaser.vercel.app' : url;
+  return !url || /localhost|127\.0\.0\.1/.test(url) ? 'https://clinicalaser.vercel.app' : url;
 }
 
 export interface DatosDelCorreo {
@@ -67,8 +67,8 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
   const filasHtml = filas
     .map(
       ([rotulo, valor, fuerte]) =>
-        `<tr><td style="padding:9px 0;border-bottom:1px solid #E6E2DA;color:${SUAVE};font-size:14px;">${rotulo}</td>` +
-        `<td align="right" style="padding:9px 0;border-bottom:1px solid #E6E2DA;color:${fuerte ? VERDE : TINTA};font-size:${fuerte ? 16 : 14}px;font-weight:${fuerte ? 700 : 500};">${escapar(valor)}</td></tr>`,
+        `<tr><td style="padding:9px 0;border-bottom:1px solid #D7E0E9;color:${SUAVE};font-size:14px;">${rotulo}</td>` +
+        `<td align="right" style="padding:9px 0;border-bottom:1px solid #D7E0E9;color:${fuerte ? VERDE : TINTA};font-size:${fuerte ? 16 : 14}px;font-weight:${fuerte ? 700 : 500};">${escapar(valor)}</td></tr>`,
     )
     .join('');
 
@@ -88,7 +88,7 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
     `</td></tr>` +
     /* Tarjeta con los datos */
     `<tr><td style="padding:20px 32px 8px;">` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F8F7;border-radius:12px;padding:6px 18px;">${filasHtml}</table>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F8;border-radius:12px;padding:6px 18px;">${filasHtml}</table>` +
     `</td></tr>` +
     /* Ayuda */
     `<tr><td style="padding:20px 32px 28px;">` +
@@ -96,10 +96,10 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
     `<a href="${whatsapp}" style="display:inline-block;background:${VERDE};color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:700;padding:12px 22px;border-radius:999px;">Escribir por WhatsApp</a>` +
     `</td></tr>` +
     /* Pie */
-    `<tr><td style="padding:18px 32px 24px;background:#FAFAF7;border-top:1px solid #ECE8E0;font-size:12px;line-height:1.6;color:${SUAVE};">` +
+    `<tr><td style="padding:18px 32px 24px;background:#F8FAFC;border-top:1px solid #E2E9F0;font-size:12px;line-height:1.6;color:${SUAVE};">` +
     `<strong style="color:${TINTA};">Clinilaser</strong> · ${escapar(MEMBRETE.eslogan)}<br>` +
     `${escapar(MEMBRETE.direccion)}, Pasto<br>` +
-    `Tel. y WhatsApp ${MEMBRETE.telefono} · <a href="${sitio}" style="color:${VERDE};text-decoration:none;">clinilaser.vercel.app</a> · ${escapar(MEMBRETE.redes)}` +
+    `Tel. y WhatsApp ${MEMBRETE.telefono} · <a href="${sitio}" style="color:${VERDE};text-decoration:none;">${escapar(new URL(sitio).host)}</a> · ${escapar(MEMBRETE.redes)}` +
     `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 

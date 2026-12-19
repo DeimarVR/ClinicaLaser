@@ -64,7 +64,7 @@ export default async function PoliticaPage() {
               </li>
               <li>
                 <strong>Datos sensibles de salud:</strong> antecedentes clínicos, diagnóstico
-                tricológico, mediciones capilares, tratamientos aplicados y registro fotográfico del
+                capilar, mediciones capilares, tratamientos aplicados y registro fotográfico del
                 cuero cabelludo. Estos datos son de naturaleza sensible y solo se tratan con tu
                 autorización previa, expresa e informada.
               </li>

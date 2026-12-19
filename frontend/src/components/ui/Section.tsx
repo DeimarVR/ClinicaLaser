@@ -2,17 +2,16 @@ import type { ReactNode } from 'react';
 import { Reveal } from './Reveal';
 
 /**
- * Fondo de la sección. La página alterna crema, banda tintada y verde
- * profundo para que no haya tramos largos del mismo color; cada tono trae
- * su propia pastilla y sus colores de texto.
+ * Fondo de la sección: el fondo claro de la página, una banda en la niebla
+ * azul o el azul profundo. Cada tono trae su etiqueta y sus colores de texto.
  */
 type Tone = 'light' | 'tint' | 'dark';
 
 const TONES: Record<Tone, { wrapper: string; eyebrow: string; title: string; intro: string }> = {
   light: { wrapper: '', eyebrow: 'eyebrow', title: '', intro: 'text-muted' },
-  tint: { wrapper: 'rounded-[3rem] bg-brand-100', eyebrow: 'eyebrow-tint', title: '', intro: 'text-muted' },
+  tint: { wrapper: 'bg-brand-100', eyebrow: 'eyebrow-tint', title: '', intro: 'text-muted' },
   dark: {
-    wrapper: 'rounded-[3rem] bg-brand-900',
+    wrapper: 'bg-brand-900',
     eyebrow: 'eyebrow-deep',
     title: 'text-white',
     intro: 'text-on-deep-muted',
@@ -30,7 +29,7 @@ interface SectionProps {
   className?: string;
   /** Contenido opcional a la derecha de la cabecera (un botón, un enlace). */
   aside?: ReactNode;
-  /** Fondo de la sección: crema (por defecto), banda tintada o verde profundo. */
+  /** Fondo de la sección: claro (por defecto), banda en niebla azul o azul profundo. */
   tone?: Tone;
 }
 
@@ -66,7 +65,7 @@ export function Section({
             <div className={centered ? 'max-w-2xl' : 'max-w-2xl'}>
               {eyebrow && <p className={`${tones.eyebrow} mb-4`}>{eyebrow}</p>}
               {title && (
-                <h2 className={`text-3xl leading-[1.15] sm:text-4xl lg:text-[2.75rem] ${tones.title}`}>
+                <h2 className={`text-[2.4rem] leading-[1.02] sm:text-5xl lg:text-[3.6rem] ${tones.title}`}>
                   {title}
                 </h2>
               )}

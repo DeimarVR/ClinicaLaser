@@ -33,10 +33,10 @@ const ANCHO = 595.28;
 const ALTO = 841.89;
 const MARGEN = 32;
 
-const VERDE = rgb(11 / 255, 122 / 255, 115 / 255);
-const VERDE_SUAVE = rgb(0.55, 0.76, 0.74);
-const TINTA = rgb(28 / 255, 36 / 255, 34 / 255);
-const TINTA_SUAVE = rgb(0.35, 0.4, 0.39);
+const VERDE = rgb(30 / 255, 74 / 255, 116 / 255); // azul del logo de Clinilaser
+const VERDE_SUAVE = rgb(0.62, 0.74, 0.85);
+const TINTA = rgb(14 / 255, 34 / 255, 56 / 255);
+const TINTA_SUAVE = rgb(0.29, 0.36, 0.44);
 const ROJO = rgb(220 / 255, 38 / 255, 38 / 255);
 const BLANCO = rgb(1, 1, 1);
 

@@ -99,25 +99,22 @@ export const SOCIAL = [
 ] as const;
 
 /**
- * Navegación principal. El color del `hover` rota entre los tres de la marca,
- * como en la maqueta; `tone` dice cuál le toca a cada enlace.
+ * Navegación principal, en el orden de la portada. `soloConCuidados` marca el
+ * enlace que se esconde mientras no haya hojas de cuidados publicadas (lo
+ * filtra la cabecera, ver `hayCuidadosPublicados`).
  */
-const TODOS_LOS_ENLACES = [
-  { href: '/#tratamientos', label: 'Tratamientos', tone: 'brand' },
-  { href: '/#nosotros', label: 'Nosotros', tone: 'leaf' },
-  { href: '/resultados', label: 'Resultados', tone: 'accent' },
-  { href: '/cuidados', label: 'Cuidados', tone: 'brand' },
-  { href: '/#seguimiento', label: 'Seguimiento', tone: 'brand' },
-  { href: '/contacto', label: 'Contacto', tone: 'leaf' },
-] as const;
-
-/**
- * El enlace de Seguimiento se cae solo si la función está apagada: llevaría a
- * una sección que ya no se pinta.
- */
-export const NAV_LINKS = TODOS_LOS_ENLACES.filter(
-  (enlace) => FUNCIONES.seguimientoPaciente || enlace.href !== '/#seguimiento',
-);
+export const NAV_LINKS: ReadonlyArray<{
+  href: string;
+  label: string;
+  soloConCuidados?: boolean;
+}> = [
+  { href: '/#tratamientos', label: 'Tratamientos' },
+  { href: '/resultados', label: 'Resultados' },
+  { href: '/#como-funciona', label: 'Cómo funciona' },
+  { href: '/cuidados', label: 'Cuidados', soloConCuidados: true },
+  { href: '/contacto', label: 'Contacto' },
+  ...(FUNCIONES.seguimientoPaciente ? [{ href: '/#seguimiento', label: 'Seguimiento' }] : []),
+];
 
 /**
  * Las cifras del hero.
@@ -142,19 +139,20 @@ export const HERO_STATS: ReadonlyArray<{
  *
  * PENDIENTE: pedirle a la clínica el nombre, los cargos y la presentación del
  * especialista, escritos por él o ella. Aquí no se inventa una trayectoria:
- * mientras no llegue, la sección muestra este texto de relleno.
+ * mientras no llegue, la sección no se muestra.
  */
 export const ESPECIALISTA: {
   nombre: string;
   cargos: readonly string[];
   presentacion: readonly string[];
 } = {
-  nombre: 'Nombre del especialista (por confirmar)',
-  cargos: ['Cargo por confirmar'],
-  presentacion: [
-    'Aquí va la presentación de quien dirige la clínica: formación, experiencia y forma de trabajar. Pendiente de que Clinilaser la envíe.',
-  ],
+  nombre: '',
+  cargos: [],
+  presentacion: [],
 };
+
+/** La sección del especialista solo sale cuando hay nombre y presentación. */
+export const hayEspecialista = Boolean(ESPECIALISTA.nombre && ESPECIALISTA.presentacion.length);
 
 export const DIFFERENTIATORS = [
   { n: '01', tone: 'brand', text: 'Valoración antes de cualquier tratamiento' },
@@ -232,34 +230,61 @@ export interface CasoResultado {
 
 export const RESULTADOS: CasoResultado[] = [];
 
-/** Etapas del método que se muestran en la sección "Cómo trabajamos". */
+/**
+ * Los pasos de "Cómo funciona". Describen lo que hace el sistema (agenda,
+ * confirmación y recordatorio por WhatsApp, seguimiento), así que valen sin
+ * esperar datos de la clínica.
+ */
 export const PROCESS_STEPS = [
-  // PENDIENTE: confirmar con la clínica cómo es su proceso y cuánto dura cada paso.
   {
-    number: '01',
+    title: 'Agenda en línea o por WhatsApp',
+    description: 'Eliges el tratamiento, el día y la hora que te queden bien.',
+  },
+  {
+    title: 'Confirmación y recordatorio',
+    description: 'Te llega la confirmación por WhatsApp y un recordatorio antes de tu cita.',
+  },
+  {
     title: 'Valoración',
-    description: 'Revisamos tu caso y te explicamos qué opciones tienes.',
-    duration: 'Por confirmar',
+    description: 'El especialista revisa tu caso y define tu plan contigo.',
   },
   {
-    number: '02',
-    title: 'Plan de tratamiento',
-    description: 'Definimos el tratamiento, las sesiones y cada cuánto.',
-    duration: 'Por confirmar',
-  },
-  {
-    number: '03',
-    title: 'Sesiones',
-    description: 'Hacemos las sesiones y dejamos registro de cada una.',
-    duration: 'Por confirmar',
-  },
-  {
-    number: '04',
     title: 'Seguimiento',
-    description: 'Revisamos el avance y ajustamos lo que haga falta.',
-    duration: 'Por confirmar',
+    description: 'Tus controles y tu evolución quedan registrados.',
   },
 ] as const;
+
+/**
+ * Las tres tarjetas grandes de "Tratamientos" en la portada. Salen de lo que
+ * Clinilaser publica de sí misma (rehabilitación, prevención y fortalecimiento
+ * del cabello, láser e implante). Los tratamientos concretos, con duración y
+ * botón para agendar, vienen del panel y se listan debajo.
+ *
+ * `imagen`: ruta dentro de `public/` cuando la clínica mande fotos. Sin ella,
+ * la tarjeta lleva el recuadro azul de la marca.
+ */
+export const CATEGORIAS_PORTADA: ReadonlyArray<{
+  titulo: string;
+  descripcion: string;
+  icono: 'sprout' | 'microscope' | 'zap';
+  imagen?: string;
+}> = [
+  {
+    titulo: 'Rehabilitación capilar',
+    descripcion: 'Prevención y fortalecimiento del cabello, con un plan hecho para ti.',
+    icono: 'sprout',
+  },
+  {
+    titulo: 'Implante capilar',
+    descripcion: 'El especialista estudia tu caso y te explica si el implante es para ti.',
+    icono: 'microscope',
+  },
+  {
+    titulo: 'Tecnología láser',
+    descripcion: 'Láser y terapias avanzadas para el cuero cabelludo, con indicación profesional.',
+    icono: 'zap',
+  },
+];
 
 /** Datos que sostienen la sección de confianza. */
 export const TRUST_STATS: ReadonlyArray<{ value: string; label: string }> = [];

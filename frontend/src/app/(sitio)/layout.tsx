@@ -3,14 +3,14 @@ import { Footer } from '@/components/site/Footer';
 import { WhatsAppFab } from '@/components/site/WhatsAppFab';
 import { AvisoCookies } from '@/components/site/AvisoCookies';
 import { PageTransition } from '@/components/ui/PageTransition';
-import { getClinic, getServices } from '@/lib/api';
+import { getClinic, getHorario, getServices } from '@/lib/api';
 
 /**
  * Envoltura de todas las páginas públicas: cabecera, pie y botón de WhatsApp.
  * El panel (/admin) usa su propio layout y no incluye nada de esto.
  */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [clinic, services] = await Promise.all([getClinic(), getServices()]);
+  const [clinic, services, horario] = await Promise.all([getClinic(), getServices(), getHorario()]);
 
   return (
     <>
@@ -18,7 +18,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="contenido">
         <PageTransition>{children}</PageTransition>
       </main>
-      <Footer clinic={clinic} services={services} />
+      <Footer clinic={clinic} services={services} horario={horario} />
       <WhatsAppFab href={clinic.whatsappLink} />
       <AvisoCookies />
     </>

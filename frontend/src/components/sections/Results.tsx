@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { Section } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { BeforeAfterSlider } from '@/components/ui/BeforeAfterSlider';
@@ -16,29 +17,29 @@ export function Results({ cases, limit, showHeader = true }: ResultsProps) {
 
   const body =
     visible.length === 0 ? (
-      <div className="rounded-3xl border border-dashed border-line bg-surface px-8 py-16 text-center">
-        <p className="font-display text-xl text-ink">Estamos preparando esta galería</p>
+      <div className="card px-8 py-16 text-center">
+        <p className="font-display text-xl font-medium text-ink">Estamos preparando esta galería</p>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
           Solo publicamos casos de pacientes que firmaron su autorización. Mientras tanto, puedes
           ver avances reales en nuestro Instagram o pedirnos casos parecidos al tuyo por WhatsApp.
         </p>
       </div>
     ) : (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 sm:grid-cols-2">
         {visible.map((item, index) => (
           <Reveal key={item.id} delay={index * 70} className="h-full">
-            <figure className="card-lift group flex h-full flex-col p-4">
+            <figure className="group flex h-full flex-col">
               <BeforeAfterSlider
                 beforeUrl={item.beforeUrl}
                 afterUrl={item.afterUrl}
                 beforeAlt={item.beforeAlt ?? 'Antes del tratamiento'}
                 afterAlt={item.afterAlt ?? 'Después del tratamiento'}
               />
-              <figcaption className="px-2 pb-1 pt-4">
+              <figcaption className="pt-4">
                 <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-display text-lg leading-snug">{item.title}</h3>
+                  <h3 className="text-[1.35rem] leading-snug">{item.title}</h3>
                   {item.service && (
-                    <span className="mt-0.5 shrink-0 rounded-full bg-brand-50 px-3 py-1 text-[0.65rem] font-medium uppercase tracking-wider text-brand-700">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-700">
                       {item.service.name}
                     </span>
                   )}
@@ -62,13 +63,14 @@ export function Results({ cases, limit, showHeader = true }: ResultsProps) {
   return (
     <Section
       id="resultados"
-      tone="dark"
-      eyebrow="Antes y después"
-      title="Resultados de pacientes reales"
-      intro="Misma persona, mismo ángulo, misma iluminación. Arrastra el control para comparar. Publicados con autorización firmada."
+      title="Resultados"
+      intro="Misma persona, mismo ángulo, misma luz. Arrastra el control para comparar. Publicados con autorización."
       aside={
-        <Link href="/resultados" className="btn-outline">
-          Ver todos los casos
+        <Link href="/resultados" className="group inline-flex items-center gap-3 font-semibold text-brand-700">
+          Ver todos
+          <span className="circle-arrow group-hover:border-brand-700">
+            <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+          </span>
         </Link>
       }
     >

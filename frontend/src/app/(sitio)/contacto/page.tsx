@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { Clock, MapPin, MessageCircle } from 'lucide-react';
 import { SocialList } from '@/components/site/SocialLinks';
 import { ContactForm } from '@/components/site/ContactForm';
-import { getClinic } from '@/lib/api';
+import { getClinic, getHorario } from '@/lib/api';
 import { formatPhone } from '@/lib/format';
+import { lineasDelHorario } from '@/lib/horario';
+import { enlaceAlMapa } from '@/components/sections/Visitanos';
 
 const TITULO = 'Contacto';
 const DESCRIPCION =
@@ -18,14 +20,9 @@ export const metadata: Metadata = {
   openGraph: compartir('/contacto', { title: `${TITULO} · Clinilaser`, description: DESCRIPCION }),
 };
 
-const SCHEDULE = [
-  { days: 'Lunes a viernes', hours: '3:30 – 8:30 p. m.' },
-  { days: 'Sábados', hours: '8:00 a. m. – 8:00 p. m.' },
-  { days: 'Domingos', hours: '7:00 a. m. – 12:00 m.' },
-];
-
 export default async function ContactoPage() {
-  const clinic = await getClinic();
+  const [clinic, horario] = await Promise.all([getClinic(), getHorario()]);
+  const lineas = lineasDelHorario(horario);
 
   return (
     <div className="pb-24 pt-32 sm:pt-40">
@@ -45,29 +42,27 @@ export default async function ContactoPage() {
               href={clinic.whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-5 rounded-3xl bg-brand-900 p-7 text-white transition-transform hover:-translate-y-0.5"
+              className="group flex items-center gap-5 rounded-[1.375rem] bg-brand-700 p-7 text-white transition-colors hover:bg-brand-800"
             >
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#25D366] text-white">
                 <MessageCircle className="h-6 w-6" strokeWidth={1.8} aria-hidden />
               </span>
               <span>
                 <span className="block font-display text-lg">WhatsApp</span>
-                <span className="mt-1 block text-sm text-brand-200">
-                  {formatPhone(clinic.whatsapp)} · respuesta en minutos
+                <span className="mt-1 block text-sm text-[#C9D8E7]">
+                  {formatPhone(clinic.whatsapp)}
                 </span>
               </span>
             </a>
 
-            <div className="rounded-3xl border border-line bg-surface p-7">
+            <div className="card p-7">
               <h2 className="flex items-center gap-2.5 font-display text-lg">
                 <MapPin className="h-4 w-4 text-brand-600" strokeWidth={1.8} aria-hidden />
                 Dónde estamos
               </h2>
               <p className="mt-3 leading-relaxed text-muted">{clinic.address}</p>
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  `${clinic.name} ${clinic.address}`,
-                )}`}
+                href={enlaceAlMapa(clinic)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-4 inline-block text-sm font-medium text-brand-700 underline underline-offset-4"
@@ -76,22 +71,24 @@ export default async function ContactoPage() {
               </a>
             </div>
 
-            <div className="rounded-3xl border border-line bg-surface p-7">
-              <h2 className="flex items-center gap-2.5 font-display text-lg">
-                <Clock className="h-4 w-4 text-brand-600" strokeWidth={1.8} aria-hidden />
-                Horario de atención
-              </h2>
-              <dl className="mt-4 space-y-3 text-sm">
-                {SCHEDULE.map((entry) => (
-                  <div key={entry.days}>
-                    <dt className="font-medium text-ink">{entry.days}</dt>
-                    <dd className="mt-0.5 text-muted">{entry.hours}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            {lineas.length > 0 && (
+              <div className="card p-7">
+                <h2 className="flex items-center gap-2.5 font-display text-lg">
+                  <Clock className="h-4 w-4 text-brand-600" strokeWidth={1.8} aria-hidden />
+                  Horario de atención
+                </h2>
+                <dl className="mt-4 space-y-3 text-sm">
+                  {lineas.map((linea) => (
+                    <div key={linea.dias}>
+                      <dt className="font-medium text-ink">{linea.dias}</dt>
+                      <dd className="mt-0.5 text-muted">{linea.horas}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
-            <div className="rounded-3xl border border-line bg-surface p-7">
+            <div className="card p-7">
               <h2 className="font-display text-lg">Síguenos</h2>
               <p className="mb-4 mt-1 text-sm text-muted">
                 Casos, consejos de cuidado y el día a día del centro.
