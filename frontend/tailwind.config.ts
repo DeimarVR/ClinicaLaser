@@ -23,7 +23,7 @@ const config: Config = {
           800: 'rgb(var(--brand-800) / <alpha-value>)',
           900: 'rgb(var(--brand-900) / <alpha-value>)',
         },
-        /* Azul claro del logo (#0091D8 en el paso 500). */
+        /* Azul de la guía (#2C6FD6 en el paso 500). */
         accent: {
           100: 'rgb(var(--accent-100) / <alpha-value>)',
           300: 'rgb(var(--accent-300) / <alpha-value>)',
@@ -50,6 +50,7 @@ const config: Config = {
       },
       fontFamily: {
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
+        sub: ['var(--font-sub)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       borderRadius: {

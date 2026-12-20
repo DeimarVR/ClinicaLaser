@@ -27,7 +27,7 @@ export function Footer({ clinic, services, horario }: FooterProps) {
       <div className="shell py-16 sm:py-20">
         <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
           <div>
-            <Logo variant="light" height={46} />
+            <Logo variant="light" height={58} />
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-on-deep-muted">
               Rehabilitación, prevención y fortalecimiento del cabello, e implante capilar en Pasto.
             </p>

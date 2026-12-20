@@ -8,63 +8,64 @@
    Los valores están en formato "R G B" (sin comas y sin `rgb()`), porque así
    Tailwind puede aplicarles opacidad: `bg-brand-600/80`.
 
-   La paleta sale del logo de Clinilaser:
+   Sale de la guía de estilo visual de Clinilaser:
 
-       azul del logo    #1E4A74  →  brand-700  (botones, enlaces, textos fuertes)
-       azul claro       #0091D8  →  brand-400 / accent-500  (detalles, nunca texto pequeño)
-       azul profundo    #0E2238  →  brand-900  (pie y secciones oscuras)
-       niebla           #E5ECF3  →  brand-100  (bandas suaves)
-       fondo            #F4F7FA  →  cream      (fondo de página)
+       azul marino   #00325A  →  brand-700  (títulos, enlaces, fondos oscuros)
+       azul          #2C6FD6  →  brand-400 / accent-500  (botones y detalles)
+       blanco        #FFFFFF  →  surface
+       gris claro    #F3F5F8  →  cream  (fondo de página)
+       casi negro    #18181B  →  ink    (texto)
 
    Los nombres `accent` y `leaf` vienen del sistema del que partió este sitio.
    Se conservan para no tocar cada componente, pero ahora son tonos del mismo
-   azul: `accent` es el azul claro del logo y `leaf` un azul intermedio.
+   azul de la guía.
    ========================================================================== */
 
 :root {
-  /* --- Tipografías ---------------------------------------------------------
-     Red Hat Display para títulos y Red Hat Text para el resto. Autoalojadas
-     vía @fontsource (se importan en `layout.tsx`): el frontend no habla con
-     dominios de terceros. */
-  --font-sans: 'Red Hat Text';
-  --font-display: 'Red Hat Display';
+  /* --- Tipografías (guía de estilo) ---------------------------------------
+     Títulos H1 y H2: Montserrat. Subtítulos H3 y H4 y botones: Raleway.
+     Párrafos: Noto Sans. Autoalojadas vía @fontsource (se importan en
+     `layout.tsx`): el frontend no habla con dominios de terceros. */
+  --font-sans: 'Noto Sans';
+  --font-display: 'Montserrat';
+  --font-sub: 'Raleway';
 
   /* --- Azul — color principal de la marca --------------------------------- */
-  --brand-50: 244 247 250; /* #F4F7FA */
-  --brand-100: 229 236 243; /* #E5ECF3 — bandas y pastillas */
-  --brand-200: 203 217 231; /* #CBD9E7 — bordes suaves y ::selection */
-  --brand-300: 143 172 201; /* #8FACC9 */
-  --brand-400: 0 145 216; /* #0091D8 — azul claro del logo: relleno, no texto */
-  --brand-500: 0 120 184; /* #0078B8 */
-  --brand-600: 30 96 150; /* #1E6096 — títulos y etiquetas (6,16:1) */
-  --brand-700: 30 74 116; /* #1E4A74 — azul del logo: botones y enlaces (8,54:1) */
-  --brand-800: 21 56 90; /* #15385A — hover */
-  --brand-900: 14 34 56; /* #0E2238 — pie y secciones oscuras */
+  --brand-50: 248 250 252; /* #F8FAFC */
+  --brand-100: 232 240 251; /* #E8F0FB — bandas y pastillas */
+  --brand-200: 201 218 245; /* #C9DAF5 — bordes suaves y ::selection */
+  --brand-300: 143 178 234; /* #8FB2EA */
+  --brand-400: 44 111 214; /* #2C6FD6 — azul de la guía: botones (blanco encima 4,83:1) */
+  --brand-500: 37 95 190; /* #255FBE — hover de los botones */
+  --brand-600: 29 79 158; /* #1D4F9E — texto en azul (7,22:1) */
+  --brand-700: 0 50 90; /* #00325A — azul marino de la guía (11,99:1) */
+  --brand-800: 0 39 70; /* #002746 — hover sobre el marino */
+  --brand-900: 0 33 61; /* #00213D — pie y secciones oscuras */
 
-  /* --- Azul claro del logo — detalles ------------------------------------- */
-  --accent-100: 224 242 251; /* #E0F2FB */
-  --accent-300: 138 207 240; /* #8ACFF0 — texto sobre el azul profundo */
-  --accent-400: 51 169 227; /* #33A9E3 — decorativo */
-  --accent-500: 0 145 216; /* #0091D8 — relleno con letra oscura */
-  --accent-700: 0 102 154; /* #00669A — texto (5,80:1 sobre el fondo) */
+  /* --- Azul de detalles --------------------------------------------------- */
+  --accent-100: 232 240 251; /* #E8F0FB */
+  --accent-300: 157 191 240; /* #9DBFF0 — texto sobre el azul profundo */
+  --accent-400: 90 143 224; /* #5A8FE0 — decorativo */
+  --accent-500: 44 111 214; /* #2C6FD6 — rellenos y rayas */
+  --accent-700: 29 79 158; /* #1D4F9E — texto (7,22:1 sobre el fondo) */
 
   /* --- Azul intermedio ---------------------------------------------------- */
-  --leaf-100: 229 236 243; /* #E5ECF3 */
-  --leaf-300: 159 211 240; /* #9FD3F0 — texto sobre el azul profundo */
-  --leaf-400: 91 184 232; /* #5BB8E8 — relleno y bordes */
-  --leaf-600: 30 96 150; /* #1E6096 */
-  --leaf-700: 30 74 116; /* #1E4A74 — texto */
+  --leaf-100: 232 240 251; /* #E8F0FB */
+  --leaf-300: 157 191 240; /* #9DBFF0 */
+  --leaf-400: 90 143 224; /* #5A8FE0 */
+  --leaf-600: 29 79 158; /* #1D4F9E */
+  --leaf-700: 0 50 90; /* #00325A */
 
   /* --- Neutros --- */
-  --ink: 14 34 56; /* #0E2238 — texto principal */
-  --muted: 74 93 113; /* #4A5D71 — texto secundario (6,31:1 sobre el fondo) */
-  --cream: 244 247 250; /* #F4F7FA — fondo de página */
+  --ink: 24 24 27; /* #18181B — texto principal */
+  --muted: 82 82 91; /* #52525B — texto secundario (7,08:1 sobre el fondo) */
+  --cream: 243 245 248; /* #F3F5F8 — fondo de página */
   --surface: 255 255 255; /* tarjetas */
-  --line: 215 224 233; /* #D7E0E9 — bordes */
+  --line: 225 229 235; /* #E1E5EB — bordes */
 
   /* --- Texto sobre el azul profundo --------------------------------------- */
-  --on-deep: 229 236 243; /* #E5ECF3 */
-  --on-deep-muted: 159 178 198; /* #9FB2C6 — 7,40:1 sobre #0E2238 */
+  --on-deep: 232 238 245; /* #E8EEF5 */
+  --on-deep-muted: 169 188 208; /* #A9BCD0 */
 }
 
 @layer base {
@@ -84,10 +85,26 @@
   }
 
   h1,
-  h2,
-  h3 {
-    @apply font-display font-medium;
-    letter-spacing: -0.03em;
+  h2 {
+    @apply font-display font-semibold;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  /*
+   * En el sitio público los títulos van en el azul marino de la guía. Sobre
+   * fondos oscuros cada título lleva su propio color (text-white, etc.), que
+   * gana por ser una utilidad.
+   */
+  .sitio :where(h1, h2) {
+    color: rgb(var(--brand-700));
+  }
+
+  /* Subtítulos: Raleway, como pide la guía de estilo. */
+  h3,
+  h4 {
+    @apply font-sub font-bold;
+    letter-spacing: -0.005em;
     text-wrap: balance;
   }
 
@@ -142,25 +159,26 @@
     @apply eyebrow text-accent-300;
   }
 
+  /* Llamados a la acción: Raleway Bold, como pide la guía de estilo. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[0.95rem] font-semibold
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 font-sub text-[0.95rem] font-bold
            transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /* Botón principal: el azul del logo con letra blanca (9,18:1). */
+  /* Botón principal: el azul de la guía con letra blanca (4,83:1). */
   .btn-primary {
-    @apply btn bg-brand-700 text-white hover:bg-brand-800;
+    @apply btn bg-brand-400 text-white hover:bg-brand-500;
   }
 
-  /* Azul claro del logo, con letra oscura (4,63:1). */
   .btn-brand-vivid {
-    @apply btn bg-brand-400 text-brand-900 hover:bg-accent-400;
+    @apply btn bg-brand-400 text-white hover:bg-brand-500;
   }
 
   .btn-accent {
-    @apply btn bg-accent-500 text-brand-900 hover:bg-accent-400;
+    @apply btn bg-accent-500 text-white hover:bg-brand-500;
   }
 
+  /* Botón en azul marino, para cuando el azul ya está alrededor. */
   .btn-leaf {
     @apply btn bg-brand-700 text-white hover:bg-brand-800;
   }
@@ -480,23 +498,20 @@
 /* ==========================================================================
    Auditoría de contraste (WCAG 2.1 AA · 4,5:1 texto normal · 3:1 texto grande)
    --------------------------------------------------------------------------
-   ink            sobre cream        14,97:1   texto principal
-   muted          sobre cream         6,31:1   párrafos secundarios
-   brand-700      sobre cream         8,54:1   enlaces y botones de borde
-   brand-600      sobre cream         6,16:1   etiquetas
-   accent-700     sobre cream         5,80:1   texto en azul claro
-   brand-700      sobre brand-100     7,71:1   pastillas
-   accent-700     sobre accent-100    5,42:1   pastillas azul claro
-   white          sobre brand-700     9,18:1   botón principal
-   white          sobre brand-800    12,03:1   botón principal en hover
-   brand-900      sobre brand-400     4,63:1   botón azul claro
-   white          sobre brand-900    16,10:1   títulos sobre fondo oscuro
-   on-deep        sobre brand-900    13,51:1   texto del pie
-   on-deep-muted  sobre brand-900     7,40:1   párrafos del pie
-   accent-300     sobre brand-900     9,40:1   etiquetas sobre fondo oscuro
+   ink            sobre cream        16,22:1   texto principal
+   muted          sobre cream         7,08:1   párrafos secundarios
+   brand-700      sobre cream        11,99:1   títulos y enlaces
+   brand-600      sobre cream         7,22:1   texto en azul
+   brand-700      sobre brand-100    11,40:1   pastillas
+   white          sobre brand-400     4,83:1   botón principal
+   white          sobre brand-500     6,10:1   botón principal en hover
+   white          sobre brand-700    13,09:1   fondos marinos
+   on-deep        sobre brand-900    12,82:1   texto del pie
+   on-deep-muted  sobre brand-900     7,69:1   párrafos del pie
+   accent-300     sobre brand-900     7,95:1   etiquetas sobre fondo oscuro
 
-   El azul claro del logo (#0091D8) con letra blanca da 3,48:1: solo sirve
-   para rellenos y detalles, nunca para texto blanco encima.
+   El azul de la guía (#2C6FD6) como texto sobre el fondo da 4,42:1: para
+   texto en azul se usa brand-600.
    ========================================================================== */
 
 /* ==========================================================================

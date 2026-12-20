@@ -62,7 +62,7 @@ export function Header({ whatsappLink }: HeaderProps) {
         }`}
       >
         <Link href="/" aria-label="Clinilaser, inicio" className="shrink-0">
-          <Logo priority height={40} variant={sobreLaFoto ? 'light' : 'dark'} />
+          <Logo priority height={56} variant={sobreLaFoto ? 'light' : 'dark'} />
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex" aria-label="Navegación principal">

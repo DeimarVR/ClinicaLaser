@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 /**
- * Red Hat Display para titulares y Red Hat Text para el resto.
+ * Tipografías de la guía de estilo de Clinilaser: Montserrat para los
+ * títulos, Raleway para subtítulos y botones, y Noto Sans para el texto.
  *
  * Se sirven desde el propio dominio (paquetes @fontsource) en vez de pedirlas
  * a Google. Es la misma regla que rige el resto del proyecto: el navegador no
@@ -10,14 +11,16 @@ import type { Metadata, Viewport } from 'next';
  * Los nombres de familia se declaran en `globals.css` (--font-sans y
  * --font-display) y Tailwind los consume desde `fontFamily`.
  */
-import '@fontsource/red-hat-text/400.css';
-import '@fontsource/red-hat-text/500.css';
-import '@fontsource/red-hat-text/600.css';
-import '@fontsource/red-hat-text/700.css';
-import '@fontsource/red-hat-display/400.css';
-import '@fontsource/red-hat-display/500.css';
-import '@fontsource/red-hat-display/600.css';
-import '@fontsource/red-hat-display/700.css';
+import '@fontsource/noto-sans/400.css';
+import '@fontsource/noto-sans/500.css';
+import '@fontsource/noto-sans/600.css';
+import '@fontsource/noto-sans/700.css';
+import '@fontsource/montserrat/500.css';
+import '@fontsource/montserrat/600.css';
+import '@fontsource/montserrat/700.css';
+import '@fontsource/raleway/500.css';
+import '@fontsource/raleway/600.css';
+import '@fontsource/raleway/700.css';
 import './globals.css';
 import { SITE } from '@/lib/config';
 import { IMAGEN_PARA_COMPARTIR } from '@/lib/seo';
@@ -70,7 +73,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#1E4A74',
+  themeColor: '#00325A',
   width: 'device-width',
   initialScale: 1,
 };

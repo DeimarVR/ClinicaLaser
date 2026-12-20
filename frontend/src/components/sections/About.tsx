@@ -68,7 +68,7 @@ export function About({ imageUrl = PLACEHOLDERS.team }: AboutProps) {
           <Reveal variant="right">
             <p className="eyebrow-accent mb-4">Sobre nosotros</p>
 
-            <h2 className="text-balance text-[2rem] leading-[1.06] sm:text-[2.6rem] lg:text-[2.9rem]">
+            <h2 className="text-balance text-[2rem] leading-[1.06] text-white sm:text-[2.6rem] lg:text-[2.9rem]">
               {ESPECIALISTA.nombre}
             </h2>
 

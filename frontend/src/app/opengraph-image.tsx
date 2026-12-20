@@ -24,9 +24,9 @@ const fuente = (paquete: string, archivo: string) =>
 export default async function Image() {
   const [logo, texto, textoSemi, titulo] = await Promise.all([
     readFile(path.join(raiz, 'public', 'logo-claro.png')),
-    fuente('red-hat-text', 'red-hat-text-latin-400-normal.woff'),
-    fuente('red-hat-text', 'red-hat-text-latin-600-normal.woff'),
-    fuente('red-hat-display', 'red-hat-display-latin-500-normal.woff'),
+    fuente('noto-sans', 'noto-sans-latin-400-normal.woff'),
+    fuente('noto-sans', 'noto-sans-latin-600-normal.woff'),
+    fuente('montserrat', 'montserrat-latin-600-normal.woff'),
   ]);
   const logoSrc = `data:image/png;base64,${logo.toString('base64')}`;
 
@@ -39,21 +39,21 @@ export default async function Image() {
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: '72px 80px',
-        background: 'linear-gradient(135deg, #1E4A74 0%, #0E2238 100%)',
+        background: 'linear-gradient(135deg, #00325A 0%, #00213D 100%)',
         color: '#FFFFFF',
-        fontFamily: 'Red Hat Text',
+        fontFamily: 'Noto Sans',
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={logoSrc} width={444} height={120} alt="" />
+      <img src={logoSrc} width={480} height={161} alt="" />
 
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div
           style={{
-            fontFamily: 'Red Hat Display',
-            fontSize: 72,
-            lineHeight: 1.05,
-            letterSpacing: '-0.03em',
+            fontFamily: 'Montserrat',
+            fontSize: 64,
+            lineHeight: 1.08,
+            letterSpacing: '-0.02em',
           }}
         >
           Rehabilitación e implante capilar
@@ -62,7 +62,7 @@ export default async function Image() {
           style={{
             marginTop: 20,
             fontSize: 32,
-            color: '#8ACFF0',
+            color: '#9DBFF0',
             fontWeight: 600,
           }}
         >
@@ -86,9 +86,9 @@ export default async function Image() {
     {
       ...size,
       fonts: [
-        { name: 'Red Hat Text', data: texto, weight: 400, style: 'normal' },
-        { name: 'Red Hat Text', data: textoSemi, weight: 600, style: 'normal' },
-        { name: 'Red Hat Display', data: titulo, weight: 500, style: 'normal' },
+        { name: 'Noto Sans', data: texto, weight: 400, style: 'normal' },
+        { name: 'Noto Sans', data: textoSemi, weight: 600, style: 'normal' },
+        { name: 'Montserrat', data: titulo, weight: 600, style: 'normal' },
       ],
     },
   );

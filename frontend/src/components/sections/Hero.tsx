@@ -39,7 +39,7 @@ export function Hero({ whatsappLink, imageUrl, services }: HeroProps) {
 
       <div className="shell relative grid gap-10 pb-0 pt-40 lg:min-h-[min(94vh,54rem)] lg:grid-cols-[1fr_auto] lg:items-end lg:gap-12 lg:pb-20 lg:pt-44">
         <div className="text-white">
-          <h1 className="max-w-[11ch] text-[3.1rem] leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[6.2rem]">
+          <h1 className="max-w-[11ch] text-[3.1rem] text-white leading-[0.98] tracking-[-0.035em] sm:text-7xl lg:text-[6.2rem]">
             Tu cabello, en manos de especialistas
           </h1>
           <p className="mt-6 max-w-[34em] text-lg leading-relaxed text-on-deep sm:text-[1.2rem]">

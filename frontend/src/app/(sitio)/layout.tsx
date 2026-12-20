@@ -15,7 +15,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   return (
     <>
       <Header whatsappLink={clinic.whatsappLink} />
-      <main id="contenido">
+      <main id="contenido" className="sitio">
         <PageTransition>{children}</PageTransition>
       </main>
       <Footer clinic={clinic} services={services} horario={horario} />

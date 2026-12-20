@@ -21,8 +21,8 @@ interface LogoProps {
  * original es negro y desaparecería.
  */
 
-/** Proporción real de `public/logo.png` (818 × 221). */
-const ASPECT_RATIO = 818 / 221;
+/** Proporción real de `public/logo.png` (690 × 231). */
+const ASPECT_RATIO = 690 / 231;
 
 export function Logo({
   className = '',
