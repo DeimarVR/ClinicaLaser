@@ -669,6 +669,16 @@ console.log('\n═══ G) El saludo de la hora, y «no puedo ir» ofrece mover
   ok(conElSaludoDeLaHora('Buenas tardes. Cuénteme.', 5) === 'Buenos días. Cuénteme.', 'a las 5 a. m. es «buenos días»');
   ok(conElSaludoDeLaHora('Hola, buenos días.', 15) === 'Hola, buenas tardes.', 'a las 3 p. m. es «buenas tardes»');
   ok(conElSaludoDeLaHora('Buenas noches', 21) === 'Buenas noches', 'y a las 9 p. m. se queda');
+  ok(
+    conElSaludoDeLaHora('Hola, buen día. ¿En qué le puedo ayudar?', 23) === 'Hola, buenas noches. ¿En qué le puedo ayudar?',
+    '«Hola, buen día» a las 11 p. m. pasa a «buenas noches»',
+  );
+  ok(conElSaludoDeLaHora('Buen día, cuénteme.', 15) === 'Buenas tardes, cuénteme.', '«Buen día» al abrir, a las 3 p. m.');
+  ok(conElSaludoDeLaHora('Hola, buen día.', 9) === 'Hola, buen día.', 'en la mañana «buen día» se queda');
+  ok(
+    conElSaludoDeLaHora('Con gusto. Que tenga un buen día.', 22) === 'Con gusto. Que tenga un buen día.',
+    'el «buen día» de la despedida no se toca',
+  );
 
   await limpiar();
   await citaDesde({ enDias: 3, nombre: 'Dorado Horacio Baluna Ramón', telefono: '573009100026', deEsteChat: BSUID });

@@ -52,6 +52,7 @@ import {
   sumarDias,
   type HorarioSemanal,
 } from '@/lib/semanaDeCitas';
+import { cierreAlTocarElFondo } from '@/lib/cierreAlTocarElFondo';
 
 /** Lo que responde /api/appointments/importar-calendario. */
 interface ResumenImportacion {
@@ -473,7 +474,8 @@ function DetalleCita({
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-brand-900/40 p-5 backdrop-blur-sm"
-      onClick={(e) => e.target === e.currentTarget && onCerrar()}
+      // Solo cierra si el clic empieza y termina en el fondo (no al soltar una selección o un trazo fuera).
+      {...cierreAlTocarElFondo(onCerrar)}
     >
       <div role="dialog" aria-modal="true" aria-label={`Cita de ${cita.contactName}`} className="w-full max-w-sm rounded-3xl bg-surface p-6 shadow-lift">
         <div className="flex items-start justify-between gap-4">

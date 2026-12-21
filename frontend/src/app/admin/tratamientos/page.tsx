@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Plus, Power, Sparkles } from 'lucide-react';
 import { api, ApiError } from '@/lib/apiClient';
-import { formatCop, formatDuration } from '@/lib/format';
+import { conPuntosDeMiles, formatCop, formatDuration, soloDigitos } from '@/lib/format';
+import { cierreAlTocarElFondo } from '@/lib/cierreAlTocarElFondo';
 import { MigaConfiguracion } from '@/components/admin/MigaConfiguracion';
 import type { Service } from '@/lib/types';
 
@@ -14,7 +15,6 @@ interface ServicioAdmin extends Service {
 /** Los campos que se editan aquí, en el orden del formulario. */
 const VACIO = {
   name: '',
-  slug: '',
   shortDesc: '',
   description: '',
   durationMin: '60',
@@ -208,7 +208,6 @@ function DialogoServicio({
     servicio
       ? {
           name: servicio.name,
-          slug: servicio.slug,
           shortDesc: servicio.shortDesc,
           description: servicio.description,
           durationMin: String(servicio.durationMin),
@@ -281,7 +280,6 @@ function DialogoServicio({
 
     const cuerpo = {
       name: form.name.trim(),
-      slug: form.slug.trim(),
       shortDesc: form.shortDesc.trim(),
       description: form.description.trim(),
       durationMin: aNumero(form.durationMin) ?? 60,
@@ -320,9 +318,7 @@ function DialogoServicio({
       aria-modal="true"
       aria-label={servicio ? 'Editar tratamiento' : 'Nuevo tratamiento'}
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4"
-      onClick={(evento) => {
-        if (evento.target === evento.currentTarget) onCerrar();
-      }}
+      {...cierreAlTocarElFondo(onCerrar)}
     >
       <div className="my-8 w-full max-w-2xl rounded-2xl bg-surface p-6 shadow-lift">
         <h3 className="font-display text-xl">
@@ -337,19 +333,15 @@ function DialogoServicio({
         )}
 
         <div className="mt-6 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="s-name" className="mb-1.5 block text-sm font-medium">Nombre</label>
-              <input id="s-name" value={form.name} onChange={(e) => campo('name', e.target.value)} className={clase('name')} aria-invalid={Boolean(fallos.name)} />
-              {motivo('name')}
-            </div>
-            <div>
-              <label htmlFor="s-slug" className="mb-1.5 block text-sm font-medium">
-                Slug <span className="font-normal text-muted">(la dirección en la web)</span>
-              </label>
-              <input id="s-slug" value={form.slug} onChange={(e) => campo('slug', e.target.value)} className={clase('slug')} aria-invalid={Boolean(fallos.slug)} placeholder="valoracion-capilar" />
-              {motivo('slug')}
-            </div>
+          <div>
+            <label htmlFor="s-name" className="mb-1.5 block text-sm font-medium">Nombre</label>
+            <input id="s-name" value={form.name} onChange={(e) => campo('name', e.target.value)} className={clase('name')} aria-invalid={Boolean(fallos.name)} />
+            {motivo('name')}
+            {/* La dirección en la web sale sola del nombre: ya no se escribe. */}
+            <p className="mt-1.5 break-all text-xs text-muted">
+              Dirección en la web: /servicios/
+              <span className="font-medium text-ink">{aSlugVisible(form.name) || 'nombre-del-tratamiento'}</span>
+            </p>
           </div>
 
           <div>
@@ -378,7 +370,7 @@ function DialogoServicio({
             </div>
             <div>
               <label htmlFor="s-price" className="mb-1.5 block text-sm font-medium">Precio</label>
-              <input id="s-price" inputMode="numeric" value={form.priceCop} onChange={(e) => campo('priceCop', e.target.value)} className={clase('priceCop')} aria-invalid={Boolean(fallos.priceCop)} placeholder="Consultar" />
+              <input id="s-price" inputMode="numeric" value={conPuntosDeMiles(form.priceCop)} onChange={(e) => campo('priceCop', soloDigitos(e.target.value))} className={`${clase('priceCop')} tabular-nums`} aria-invalid={Boolean(fallos.priceCop)} placeholder="Consultar" />
               {motivo('priceCop')}
             </div>
             <div>
@@ -427,4 +419,19 @@ function DialogoServicio({
       </div>
     </div>
   );
+}
+
+/**
+ * Cómo va a quedar la dirección en la web, mientras se escribe el nombre. Es
+ * la misma regla del servidor (`aSlug`); si ya existe otro con ese nombre, el
+ * servidor le añade «-2».
+ */
+function aSlugVisible(nombre: string): string {
+  return nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
 }

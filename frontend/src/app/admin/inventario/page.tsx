@@ -19,7 +19,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { api } from '@/lib/apiClient';
-import { formatCop, formatDateShort, hoyEnClinica } from '@/lib/format';
+import { conPuntosDeMiles, formatCop, formatDateShort, hoyEnClinica } from '@/lib/format';
 import { siDice, texto, useParametrosDeLaUrl } from '@/lib/parametrosDeLaUrl';
 import type { AdminUser } from '@/lib/types';
 import { BuscadorPaciente } from '@/components/admin/BuscadorPaciente';
@@ -1207,7 +1207,7 @@ function ProductoDialog({
             <input
               id="prod-venta"
               inputMode="numeric"
-              value={form.salePrice}
+              value={conPuntosDeMiles(form.salePrice)}
               onChange={(evento) =>
                 setForm({ ...form, salePrice: evento.target.value.replace(/[^\d]/g, '') })
               }
@@ -1538,7 +1538,7 @@ function MovimientoDialog({
                 <input
                   id="mov-costo"
                   inputMode="numeric"
-                  value={form.unitCost}
+                  value={conPuntosDeMiles(form.unitCost)}
                   onChange={(evento) =>
                     setForm({ ...form, unitCost: evento.target.value.replace(/[^\d]/g, '') })
                   }

@@ -910,13 +910,25 @@ export function elSiContestaAlRecordatorio(
  */
 const SALUDO_DE_HORA = /\b(buen[oa]s)\s+(d[ií]as|tardes|noches)\b/gi;
 
+/**
+ * «Hola, buen día» a las 11:56 p. m. (20/12, primera prueba de Clinilaser): el
+ * saludo en singular se escapaba del de arriba. Solo se corrige cuando ABRE el
+ * mensaje, sola o detrás de «Hola»: el «Que tenga un buen día» de las
+ * despedidas es un deseo, no un saludo, y se deja quieto.
+ */
+const BUEN_DIA_AL_SALUDAR = /^(\s*¡?(?:hola)?[,!.]?\s*)(buen\s+d[ií]a)\b/i;
+
 export function conElSaludoDeLaHora(texto: string, hora: number): string {
   const correcto =
     /* Desde las 6 p. m. ya es «buenas noches» en Pasto (5/12, J C.: «bns noches» a las 6:24 y el bot «buenas tardes»). */
     hora >= 5 && hora < 12 ? 'buenos días' : hora >= 12 && hora < 18 ? 'buenas tardes' : 'buenas noches';
-  return texto.replace(SALUDO_DE_HORA, (entero) =>
-    entero.charAt(0) === entero.charAt(0).toUpperCase()
+  const conMayuscula = (original: string) =>
+    original.charAt(0) === original.charAt(0).toUpperCase()
       ? correcto.charAt(0).toUpperCase() + correcto.slice(1)
-      : correcto,
-  );
+      : correcto;
+  return texto
+    .replace(BUEN_DIA_AL_SALUDAR, (_entero, antes: string, saludo: string) =>
+      hora >= 5 && hora < 12 ? antes + saludo : antes + conMayuscula(saludo),
+    )
+    .replace(SALUDO_DE_HORA, (entero) => conMayuscula(entero));
 }

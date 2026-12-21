@@ -2,38 +2,11 @@ import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
 import { body, requireRole, route } from '@/server/http';
+import { aSlug, slugLibre } from '@/server/lib/tratamientos';
 import { servicioRapidoSchema } from '../esquema';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/**
- * Convierte "Mesoterapia capilar" en "mesoterapia-capilar".
- *
- * Se quitan las tildes con `normalize('NFD')`, que separa la letra de su
- * acento, y luego se borran los acentos sueltos. Sin eso, "armonización"
- * quedaría como "armonizacin".
- */
-function aSlug(nombre: string): string {
-  return nombre
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
-
-/** Añade -2, -3… hasta encontrar uno libre. El slug es único en la base. */
-async function slugLibre(base: string): Promise<string> {
-  const raiz = base || 'tratamiento';
-  for (let intento = 0; intento < 50; intento += 1) {
-    const candidato = intento === 0 ? raiz : `${raiz}-${intento + 1}`;
-    const existe = await prisma.service.findUnique({ where: { slug: candidato } });
-    if (!existe) return candidato;
-  }
-  return `${raiz}-${Date.now()}`;
-}
 
 /**
  * Alta rápida de un tratamiento, desde cualquier sitio donde se elija uno.

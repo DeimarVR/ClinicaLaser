@@ -58,7 +58,10 @@ ok(!sobraElRecordatorio({ status: 'CONFIRMADA', whatsappConfirmationSentAt: new 
 ok(!sobraElRecordatorio({ status: 'CONFIRMADA', whatsappConfirmationSentAt: null }, ZONA, ahora), 'sin confirmación enviada: sí se manda');
 
 console.log('\n2) La tarea del recordatorio');
-const hace1h = new Date(Date.now() - 3600_000);
+// «Hace una hora», pero sin salirse de HOY en Pasto: corrida entre las 12 y
+// la 1 de la mañana, hace una hora era ayer y la prueba fallaba sin motivo.
+const inicioDeHoy = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())}T05:00:00Z`);
+const hace1h = new Date(Math.max(Date.now() - 3600_000, inicioDeHoy.getTime()));
 const mery = await citaDeManana(TELS[0], 'CONFIRMADA', hace1h);
 const sinContestar = await citaDeManana(TELS[1], 'PENDIENTE', hace1h);
 const deAyer = await citaDeManana(TELS[2], 'CONFIRMADA', new Date(Date.now() - 2 * DIA));

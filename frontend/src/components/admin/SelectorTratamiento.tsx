@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/apiClient';
 import type { Service } from '@/lib/types';
+import { cierreAlTocarElFondo } from '@/lib/cierreAlTocarElFondo';
+import { conPuntosDeMiles, soloDigitos } from '@/lib/format';
 
 /**
  * Selector de tratamiento con alta rápida.
@@ -157,9 +159,8 @@ function DialogoTratamiento({
       aria-modal="true"
       aria-label="Nuevo tratamiento"
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
-      onClick={(evento) => {
-        if (evento.target === evento.currentTarget) onCerrar();
-      }}
+      // Solo cierra si el clic empieza y termina en el fondo (no al soltar una selección o un trazo fuera).
+      {...cierreAlTocarElFondo(onCerrar)}
     >
       <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-lift">
         <div className="mb-4 flex items-start justify-between gap-4">
@@ -220,8 +221,8 @@ function DialogoTratamiento({
               <input
                 id="trat-precio"
                 inputMode="numeric"
-                value={precio}
-                onChange={(evento) => setPrecio(evento.target.value)}
+                value={conPuntosDeMiles(precio)}
+                onChange={(evento) => setPrecio(soloDigitos(evento.target.value))}
                 className={casilla}
                 placeholder="100000"
               />

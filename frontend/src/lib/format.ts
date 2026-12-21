@@ -246,3 +246,22 @@ export function telefonoLocal(telefono: string | null | undefined): string {
   if (digitos.startsWith('57') && digitos.length === 12) return digitos.slice(2);
   return digitos;
 }
+
+/**
+ * «100000» → «100.000», para los campos donde se escribe un precio.
+ *
+ * Los pesos sin separador se leen mal: «1000000» obliga a contar ceros. El
+ * campo guarda solo los dígitos y lo que se ve lleva los puntos de miles, como
+ * en el resto del panel. Vacío si no hay ningún dígito.
+ */
+export function conPuntosDeMiles(valor: string | number | null | undefined): string {
+  const digitos = String(valor ?? '')
+    .replace(/\D/g, '')
+    .replace(/^0+(?=\d)/, '');
+  return digitos ? digitos.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+}
+
+/** Solo los dígitos de lo que se escribió: «100.000» → «100000». */
+export function soloDigitos(valor: string): string {
+  return valor.replace(/\D/g, '');
+}

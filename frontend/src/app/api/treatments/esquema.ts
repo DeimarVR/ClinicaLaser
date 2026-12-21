@@ -15,11 +15,12 @@ const DURACION_MAXIMA = 2880;
  * inglés y dicen «Number must be greater than or equal to 15», que en el
  * mostrador no le sirve a nadie.
  */
+/**
+ * El slug no está aquí a propósito: no se escribe a mano, el servidor lo saca
+ * del nombre (ver `aSlug` en `server/lib/tratamientos.ts`). Si alguien lo
+ * manda, zod lo descarta como cualquier campo desconocido.
+ */
 export const serviceSchema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9-]+$/, 'El slug solo admite minúsculas, números y guiones'),
   name: z.string().trim().min(3, 'El nombre del tratamiento es muy corto'),
   shortDesc: z
     .string()

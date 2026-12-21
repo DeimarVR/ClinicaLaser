@@ -14,7 +14,7 @@ import {
 import { VistaPreviaFactura } from '@/components/admin/VistaPreviaFactura';
 import { CampoQueCrece } from '@/components/ui/CampoQueCrece';
 import { api } from '@/lib/apiClient';
-import { formatCop, formatDateTime, hoyEnClinica, fechaLarga } from '@/lib/format';
+import { conPuntosDeMiles, fechaLarga, formatCop, formatDateTime, hoyEnClinica } from '@/lib/format';
 // `fecha` se renombra porque dentro de la pantalla ese nombre ya es el estado.
 import { fecha as fechaDeLaUrl, texto, useParametrosDeLaUrl } from '@/lib/parametrosDeLaUrl';
 import { PERIODOS, desplazar, type Periodo } from '@/lib/periodos';
@@ -465,7 +465,7 @@ export default function CajaPage() {
                       <input
                         id="contado"
                         inputMode="numeric"
-                        value={contado}
+                        value={conPuntosDeMiles(contado)}
                         onChange={(evento) =>
                           setContado(evento.target.value.replace(/[^\d]/g, ''))
                         }

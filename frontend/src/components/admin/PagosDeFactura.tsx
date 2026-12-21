@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { FirmaPad } from './FirmaPad';
 import { api } from '@/lib/apiClient';
-import { formatCop, formatDateShort, hoyEnClinica } from '@/lib/format';
+import { conPuntosDeMiles, formatCop, formatDateShort, hoyEnClinica } from '@/lib/format';
 import { METODOS_PAGO, etiquetaMetodo, type Documento, type MetodoPago } from '@/lib/facturacion';
 import { confirmar } from '@/components/admin/Dialogo';
 
@@ -218,7 +218,7 @@ export function PagosDeFactura({ documento, esAdmin, onCambio }: Props) {
                 <input
                   id="pago-monto"
                   inputMode="numeric"
-                  value={form.amount}
+                  value={conPuntosDeMiles(form.amount)}
                   onChange={(evento) =>
                     setForm({ ...form, amount: evento.target.value.replace(/[^\d]/g, '') })
                   }

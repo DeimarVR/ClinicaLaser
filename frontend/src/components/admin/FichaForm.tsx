@@ -20,6 +20,7 @@ import {
 import type { Service } from '@/lib/types';
 import { signosDe, tieneSignos, type SignosVitales } from '@/lib/signosVitales';
 import { confirmar } from '@/components/admin/Dialogo';
+import { cierreAlTocarElFondo } from '@/lib/cierreAlTocarElFondo';
 
 /**
  * Fila nueva, con lo que el sistema ya sabe.
@@ -645,10 +646,8 @@ export function FichaForm({
           aria-modal="true"
           aria-label="Capturar firma"
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
-          onClick={(evento) => {
-            // Solo cierra al tocar el fondo, no al soltar el trazo dentro.
-            if (evento.target === evento.currentTarget) setFirmaAbierta(null);
-          }}
+          // Solo cierra si el clic empieza y termina en el fondo (no al soltar una selección o un trazo fuera).
+          {...cierreAlTocarElFondo(() => setFirmaAbierta(null))}
         >
           <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-lift">
             <div className="mb-4 flex items-center justify-between">
