@@ -109,6 +109,7 @@ import {
   sinMuletillaDeApertura,
   sinRepetirElTurnoAnterior,
 } from './tono';
+import { atenderNoEscribir } from '../pacientesAnteriores/campana.service';
 
 const log = createLogger('bot');
 
@@ -1242,6 +1243,19 @@ export async function responder(entrada: Entrada): Promise<Salida> {
   if (entrada.canal === 'whatsapp') {
     const deLaHora = getZonedParts(new Date(), env.CLINIC_TIMEZONE).hour;
     const queTenga = deLaHora < 12 ? 'un buen día' : deLaHora < 18 ? 'una buena tarde' : 'una buena noche';
+    /*
+     * «NO» AL SALUDO A LOS PACIENTES ANTERIORES (21/12). El saludo termina con
+     * «si prefiere no recibir más mensajes, responda NO». Se respeta sin pasar
+     * por el modelo y sin escalar: se marca y se le dice que no se le escribe más.
+     */
+    const claveDelChat = entrada.telefono || entrada.claveDeLaConversacion;
+    if (claveDelChat && (await atenderNoEscribir(claveDelChat, texto))) {
+      return {
+        respuesta: `Entendido, no le volveremos a escribir. Si más adelante necesita algo, puede escribirnos por aquí. Que tenga ${queTenga}.`,
+        escalar: false,
+        origen: 'politica',
+      };
+    }
     if (seEquivocoDeChat(texto) && !/[?¿]/.test(texto)) {
       return { respuesta: `No se preocupe. Que tenga ${queTenga}.`, escalar: false, origen: 'politica' };
     }

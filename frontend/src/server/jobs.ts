@@ -18,6 +18,7 @@ import { avisarCitasEnFestivo } from './modules/agenda/festivos';
 import { citasEnFestivoSinRecordatorio } from './modules/agenda/festivosMarcas';
 import { sobraElRecordatorio } from './modules/appointments/recordatorioDeMas';
 import { unirLasRepetidas } from './modules/patients/unir.service';
+import { tandaDelDia } from './modules/pacientesAnteriores/campana.service';
 
 const log = createLogger('cron');
 
@@ -259,6 +260,12 @@ export async function runDailyJobs(): Promise<Record<string, string>> {
     ['reenganche', runWinBack],
     /* Las fichas repetidas del mismo celular, unidas solas (24/11, ver `unirLasRepetidas`). */
     ['fichasRepetidas', async () => `unidas ${(await unirLasRepetidas(100)).unidas}`],
+    /*
+     * El saludo a los pacientes anteriores de la doctora, de últimas: es lo
+     * único de la lista que puede esperar a mañana sin que nadie pierda nada.
+     * La tarea corre a las 9 a. m. de Pasto, buena hora para que contesten.
+     */
+    ['pacientesAnteriores', tandaDelDia],
   ] as const) {
     try {
       salida[nombre] = await tarea();

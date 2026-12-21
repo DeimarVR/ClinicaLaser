@@ -9,6 +9,7 @@ import {
   ClipboardList,
   FileSignature,
   HandCoins,
+  History,
   Images,
   LayoutDashboard,
   Lock,
@@ -96,6 +97,11 @@ const NAV: Array<{ titulo: string; entradas: Entrada[] }> = [
       { href: '/admin/pacientes', label: 'Pacientes', icon: Users },
       { href: '/admin/control-pacientes', label: 'Control de pacientes', icon: ClipboardList },
       /*
+       * El saludo a la base de pacientes de la doctora (21/12). Solo ADMIN:
+       * tiene los datos de cientos de personas y decide a quién se le escribe.
+       */
+      { href: '/admin/pacientes-anteriores', label: 'Pacientes anteriores', icon: History, roles: ['ADMIN'] },
+      /*
        * Firmar se queda en la barra, y con el nombre de lo que hace. Es trabajo
        * del día —el paciente delante, con la tablet— y empieza casi siempre sin
        * la ficha abierta: desde aquí es un clic. Lo que se fue a Configuración
@@ -177,11 +183,21 @@ const CLAVE_PLEGADA = 'clinilaser:barra-plegada';
  * computador, a cambio de nada que haga falta.
  */
 
+/**
+ * ¿La ruta es de esta sección? La misma dirección o algo debajo de ella.
+ *
+ * Con un `startsWith` a secas, «/admin/pacientes-anteriores» contaba como
+ * «/admin/pacientes»: se encendían las dos entradas de la barra y, peor, la
+ * pantalla heredaba los permisos de Pacientes en vez de los suyos (21/12).
+ */
+function esDeLaSeccion(pathname: string, href: string): boolean {
+  if (href === '/admin') return pathname === '/admin';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 /** La sección a la que pertenece una ruta, para saber qué rol pide. */
 function seccionDe(pathname: string) {
-  return SECCIONES.find((item) =>
-    item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href),
-  );
+  return SECCIONES.find((item) => esDeLaSeccion(pathname, item.href));
 }
 
 /** Las iniciales sirven de retrato cuando no cabe el nombre entero. */
@@ -635,10 +651,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                     <div className="flex flex-col gap-1">
                       {grupo.entradas.map((item) => {
-                        const active =
-                          item.href === '/admin'
-                            ? pathname === '/admin'
-                            : pathname.startsWith(item.href);
+                        const active = esDeLaSeccion(pathname, item.href);
                         /* Cada bandeja enseña SU número, no el de la de al lado. */
                         const pendiente = item.avisa ? pendientes[item.avisa] : 0;
 

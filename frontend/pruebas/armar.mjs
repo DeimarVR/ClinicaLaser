@@ -47,7 +47,7 @@ export async function armar(entrada, salida) {
     banner: { js: "import{createRequire as __cr}from'module';const require=__cr(import.meta.url);" },
     outfile: salida,
     plugins: [dobles],
-    external: ['@prisma/adapter-pg', 'pg', 'write-excel-file'],
+    external: ['@prisma/adapter-pg', 'pg', 'write-excel-file', 'read-excel-file'],
     resolveExtensions: ['.ts', '.tsx', '.mjs', '.js'],
     logLevel: 'error',
   });
