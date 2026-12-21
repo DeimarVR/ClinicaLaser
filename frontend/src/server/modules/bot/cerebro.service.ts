@@ -67,6 +67,7 @@ import {
   comoSeDice,
   conElDiaCorrecto,
   conElDiaDeLaSemanaBien,
+  sinFechasPegadas,
   citaDeAhoraMismo,
   citasQueEsperanConfirmacion,
   nombreParaSaludar,
@@ -92,7 +93,12 @@ import {
   horaQueNombra,
   sinLetrasDeAdorno,
   diceQueEsNumeroEquivocado,
+  diceQueSeLaMovieron,
+  pideDatosDePago,
+  pideSusFotosOVideos,
+  seEquivocoDeChat,
   pareceUnSiDeLaPersona,
+  repiteElDiaYLaHora,
   elSiContestaAlRecordatorio,
   pideMoverOCancelar,
   diceQueViene,
@@ -681,6 +687,8 @@ const PALABRAS_DE_CORTESIA = new Set([
   'te', 'lo', 'la', 'los', 'bendiga', 'bendigan', 'bendice', 'acompane', 'igual',
   // «Muy ambable» (9/12, DM): con la letra de más también es cortesía.
   'ambable', 'amables', 'gentil', 'atenta', 'atento',
+  // «Se lo agradecería muchísimo» (14/12, DM).
+  'se', 'muchisimo', 'muchisimas',
 ]);
 /** Y de esas, las que lo hacen acuse: sin una, «que dia» o «a usted» no lo son. */
 const NUCLEO_DE_CORTESIA = new Set([
@@ -689,6 +697,20 @@ const NUCLEO_DE_CORTESIA = new Set([
   'amable', 'igualmente', 'bendiciones', 'pague', 'feliz', 'bendiga', 'bendigan', 'bendice',
   'ambable', 'amables', 'gentil',
 ]);
+/**
+ * «GRAVIIASS» (18/12, (nombre)) contestando el recordatorio, y el bot: «¿en
+ * qué puedo ayudarle?». Las formas del «gracias» escritas rápido —con letras
+ * de más, con v, con s— y el «se lo agradecería» (14/12, DM) cuentan como
+ * «gracias». Solo palabras que empiezan por «gr» o «agradec»: juntar letras
+ * repetidas en cualquier palabra cambiaría otras («llegar»).
+ */
+function graciasBienEscrito(palabra: string): string {
+  if (/^agradec/.test(palabra)) return 'gracias';
+  if (!/^gr/.test(palabra)) return palabra;
+  const junta = palabra.replace(/(.)\1+/g, '$1');
+  return /^gr[a]?[csvxz]i?as?$|^grax$|^grcs$/.test(junta) ? 'gracias' : palabra;
+}
+
 /** Emojis que son un «ok» o un «gracias». Un 😢 o un 😡 no lo son. */
 const EMOJIS_DE_CORTESIA = /^(?:👍|👌|🙏|✅|😊|🙂|☺|🤗|❤|💙|💚|💜|😁|😀|😃|👏|🫡|💪|🙌|🌸|🌹|🏻|🏼|🏽|🏾|🏿|\u200d|\ufe0f|\s)+$/u;
 
@@ -719,7 +741,7 @@ export function esSoloUnaCortesia(texto: string): boolean {
     .replace(/\s+/g, ' ')
     .trim();
   if (!limpio) return EMOJIS_DE_CORTESIA.test(texto.trim());
-  const palabras = limpio.split(' ');
+  const palabras = limpio.split(' ').map(graciasBienEscrito);
   return (
     palabras.length <= 6 &&
     palabras.every((p) => PALABRAS_DE_CORTESIA.has(p)) &&
@@ -755,7 +777,7 @@ export function esUnAcuseDelAviso(texto: string): boolean {
   if (!limpio) return EMOJIS_DE_CORTESIA.test(texto.trim());
   /* «Gracias mi nombre es (nombre)» (29/11): presentarse no cambia que sea un acuse. */
   const sinPresentarse = limpio.replace(/\b(mi\s+nombre\s+es|me\s+llamo|le\s+habla)\s+[a-z]+(\s+[a-z]+){0,2}$/, '').trim();
-  const palabras = (sinPresentarse || limpio).split(' ');
+  const palabras = (sinPresentarse || limpio).split(' ').map(graciasBienEscrito);
   return (
     palabras.length <= 10 &&
     palabras.every((p) => PALABRAS_DEL_ACUSE.has(p)) &&
@@ -1207,6 +1229,77 @@ export async function responder(entrada: Entrada): Promise<Salida> {
   }
 
   /*
+   * CASOS DEL 18/12 que no son para la IA:
+   *  · «Perdón, este número no era» ((nombre)): se equivocó de chat. Se le dice
+   *    que no hay problema y ya; ni «dejaré de escribirle» ni aviso al equipo.
+   *  · «Regálame el número de cuenta» ((nombre)): el bot dijo que no podía darla.
+   *    Si el centro no la dejó en sus preguntas, se le pide al equipo.
+   *  · «¿Me puedes mandar los videos del progreso?» ((nombre)): el filtro tapó
+   *    la respuesta y salió «no le entendí». Eso lo manda el equipo.
+   *  · «La cita me la movieron para las 5» ((nombre)): si en el sistema está a
+   *    otra hora, no se confirma esa: se le dice cómo está y se pregunta.
+   */
+  if (entrada.canal === 'whatsapp') {
+    const deLaHora = getZonedParts(new Date(), env.CLINIC_TIMEZONE).hour;
+    const queTenga = deLaHora < 12 ? 'un buen día' : deLaHora < 18 ? 'una buena tarde' : 'una buena noche';
+    if (seEquivocoDeChat(texto) && !/[?¿]/.test(texto)) {
+      return { respuesta: `No se preocupe. Que tenga ${queTenga}.`, escalar: false, origen: 'politica' };
+    }
+    const laCuentaEstaEnLasPreguntas = ctx.conocimiento.preguntas.some((p) =>
+      /\b(cuenta|nequi|daviplata|transfer|consign|bre-?b)/i.test(`${p.pregunta} ${p.respuesta}`) && /\d{4}/.test(p.respuesta),
+    );
+    if (pideDatosDePago(texto) && !laCuentaEstaEnLasPreguntas) {
+      return {
+        respuesta: 'Con gusto. Ya le pido al equipo los datos para el pago y se los enviamos por aquí.',
+        escalar: false,
+        origen: 'politica',
+        pedirAyuda: { motivo: 'Pide los datos de la cuenta para hacer el pago', pregunta: texto },
+      };
+    }
+    if (pideSusFotosOVideos(texto) && !preguntaSiPuedeMandarFotos(texto)) {
+      const que = /\bvideo/.test(normalizar(texto)) ? 'los videos' : 'las fotos';
+      return {
+        respuesta: `Con gusto. Ya le pido al equipo ${que} de su progreso y se ${que === 'los videos' ? 'los' : 'las'} envían por aquí.`,
+        escalar: false,
+        origen: 'politica',
+        pedirAyuda: { motivo: `Pide que le envíen ${que} de su progreso`, pregunta: texto },
+      };
+    }
+    const horaDicha = diceQueSeLaMovieron(texto) ? horaDeLaFrase(texto) : null;
+    if (horaDicha !== null) {
+      const suyas = await citasProximasDe(
+        null,
+        ctx.telefono,
+        await citasDeEstaConversacion(ctx.claveDeLaConversacion).catch(() => []),
+      ).catch(() => [] as CitaDelPaciente[]);
+      const minutosDe = (c: CitaDelPaciente) => {
+        const p = getZonedParts(c.startsAt, env.CLINIC_TIMEZONE);
+        return p.hour * 60 + p.minute;
+      };
+      const cita = suyas[0];
+      if (cita && !suyas.some((c) => minutosDe(c) === horaDicha)) {
+        const h = Math.floor(horaDicha / 60);
+        const dicha = `${h % 12 || 12}:${String(horaDicha % 60).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+        log.info('dice que le movieron la cita a otra hora: se le pregunta al equipo', { canal: entrada.canal });
+        return {
+          respuesta:
+            `En el sistema su cita aparece para el ${comoSeDice(cita)}. Ya le pregunto al equipo si quedó ` +
+            `para las ${dicha} y le confirmamos por aquí.`,
+          escalar: false,
+          origen: 'politica',
+          citaId: cita.id,
+          pedirAyuda: {
+            motivo:
+              `Dice que le movieron la cita para las ${dicha}, pero en el sistema sigue el ${comoSeDice(cita)}. ` +
+              'Si es así, muévanla en el panel para que el recordatorio salga bien',
+            pregunta: texto,
+          },
+        };
+      }
+    }
+  }
+
+  /*
    * «YA VOY, ME DEMORO UN POQUITO, ME ESPERA» (3/11, (nombre)). El bot contestó
    * «Entiendo, le espero», que es prometer algo que no puede hacer, y nadie en
    * el centro se enteró. Si tiene cita HOY, se le dice que ya se avisó y se le
@@ -1369,14 +1462,27 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     }
   }
 
-  if (
-    entrada.canal !== 'panel' &&
-    /[?¿]/.test(ultimoParaElCambio) &&
-    /\b(confirm|dejamos|le\s+sirve|le\s+parece|cambio|pasar[ií]a|mover|movemos)/i.test(normalizar(ultimoParaElCambio)) &&
-    pareceUnSiDeLaPersona(texto)
-  ) {
+  /*
+   * La pregunta del cambio puede no ser lo ÚLTIMO del bot (17/12, (nombre)): le
+   * preguntó «¿le muevo su cita…?», ella preguntó otra cosa, el bot contestó
+   * sin preguntar, y luego llegó su «si por favor». Si lo último no pregunta
+   * nada, vale la pregunta de justo antes.
+   */
+  const preguntaDeCambio = (t: string) =>
+    /[?¿]/.test(t) && /\b(confirm|dejamos|le\s+sirve|le\s+parece|cambio|pasar[ií]a|mover|movemos|muevo|movi)/i.test(normalizar(t));
+  const turnosDelBot = (entrada.historial ?? []).filter((t) => t.de === 'bot').map((t) => t.texto);
+  const laPreguntaDelCambio = preguntaDeCambio(ultimoParaElCambio)
+    ? ultimoParaElCambio
+    : !/[?¿]/.test(ultimoParaElCambio) && preguntaDeCambio(turnosDelBot[turnosDelBot.length - 2] ?? '')
+      ? (turnosDelBot[turnosDelBot.length - 2] ?? '')
+      : '';
+  /* «Para el lunes 21 a las 5 pm» a esa misma propuesta también es un sí (17/12, (nombre)). */
+  const nombraUnaHora = /\d/.test(texto) && !/[?¿]/.test(texto);
+  if (entrada.canal !== 'panel' && laPreguntaDelCambio && (pareceUnSiDeLaPersona(texto) || nombraUnaHora)) {
     const claveDelCambio = ctx.claveDeLaConversacion ?? ctx.telefono;
-    const cambio = await cambioPendienteDe(claveDelCambio, VIDA_DEL_SI_TARDE_MS).catch(() => null);
+    const anotado = await cambioPendienteDe(claveDelCambio, VIDA_DEL_SI_TARDE_MS).catch(() => null);
+    const cambio =
+      anotado && (pareceUnSiDeLaPersona(texto) || repiteElDiaYLaHora(texto, anotado.fecha, anotado.hora)) ? anotado : null;
     const nueva = cambio ? parseZonedDateTime(cambio.fecha, cambio.hora, env.CLINIC_TIMEZONE) : null;
     /*
      * EL «SÍ» TARDE (30/11, (nombre)). La propuesta fue el viernes —pasar su
@@ -1421,7 +1527,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     }
     const mover = cambio && sigueViva ? herramientaLlamada('reagendar_cita') : null;
     if (cambio && mover) {
-      ctx.ultimoDelBot = ultimoParaElCambio;
+      ctx.ultimoDelBot = laPreguntaDelCambio;
       const { citaId: _cita, en: _en, ...datos } = cambio;
       void _cita;
       void _en;
@@ -2376,6 +2482,9 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
 
     /* «El lunes 28» cuando el 28 es sábado (18/11, (nombre)): ver `conElDiaDeLaSemanaBien`. */
     if (ctx.canal !== 'panel') {
+      const sinPegadas = sinFechasPegadas(textoFinal);
+      if (sinPegadas !== textoFinal) log.warn('el bot pegó dos fechas seguidas: se deja la segunda', { canal: ctx.canal });
+      textoFinal = sinPegadas;
       const bien = conElDiaDeLaSemanaBien(textoFinal);
       if (bien !== textoFinal) log.warn('el bot dijo un día de la semana que no es el de la fecha: se corrige', { canal: ctx.canal });
       textoFinal = bien;

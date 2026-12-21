@@ -1,3 +1,4 @@
+import { env } from '@/server/config/env';
 import { normalizar } from '../asistente/lenguaje';
 
 /**
@@ -627,7 +628,76 @@ export function pareceUnSiDeLaPersona(texto: string | null | undefined): boolean
     .replace(/[\u0300-\u036f]/g, '')
     .replace(QUE_SI_ENFATICO, '');
   if (!limpio || EMPIEZA_POR_NO.test(limpio)) return false;
+  /*
+   * «POR FAVOR» A SECAS (15/12, (nombre)): a «¿me confirma si la cambio para el
+   * sábado a la 1?» contestó «Por favor», y el bot volvió a preguntar. Solo
+   * cuando es TODO el mensaje: «por favor me la cambia para la mañana» pide otra
+   * cosa.
+   */
+  if (POR_FAVOR_SOLO.test(limpio)) return true;
   return EMPIEZA_POR_SI.test(limpio);
+}
+
+const POR_FAVOR_SOLO =
+  /^\s*(por\s*favor|porfa|porfi|porfis|porfavor|xfa|x\s+favor)\s*[.!🙏👍]*\s*(,?\s*(muchas\s+)?gracias)?\s*[.!🙏👍]*\s*$/iu;
+
+const NOMBRE_DEL_DIA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const NOMBRE_DEL_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/**
+ * ¿REPITE EL DÍA Y LA HORA QUE SE LE PROPUSIERON? (17/12, (nombre); 15/12, (nombre))
+ *
+ * A «¿me confirma si la pasamos para el lunes 21 de diciembre a las 5:00
+ * p. m.?» (nombre) contestó tres veces «para el día lunes 21 de diciembre a las 5
+ * pm», y (nombre) «para el sábado 1 de la tarde». Es su forma de decir que sí, y el
+ * bot lo tomaba como otra petición y volvía a preguntar.
+ *
+ * Cuenta si nombra la MISMA hora y, si nombra un día (número, día de la semana,
+ * «hoy» o «mañana»), es el mismo. Sin hora no cuenta: «el lunes» solo no basta.
+ */
+export function repiteElDiaYLaHora(
+  texto: string | null | undefined,
+  fecha: string | null | undefined,
+  hora: string | null | undefined,
+  ahora = new Date(),
+): boolean {
+  if (!texto || !fecha || !hora || /[?¿]/.test(texto)) return false;
+  const t = sinLetrasDeAdorno(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (EMPIEZA_POR_NO.test(t) || /\b(no|mejor|otra|otro|cambi\w*)\b/.test(t.replace(/^\s*(si|ok|listo|dale|confirmo)\b/, ''))) return false;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hora);
+  const f = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
+  if (!m || !f) return false;
+  const propuesta = Number(m[1]) * 60 + Number(m[2]);
+
+  /* La hora que dice: «a las 5 pm», «5:00», «1 de la tarde», «a la 1». */
+  const conMarca = /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s?m\b\.?|p\.?\s?m\b\.?|de\s+la\s+(manana|tarde|noche))/.exec(t);
+  const conLas = /\ba\s+las?\s+(\d{1,2})(?::(\d{2}))?\b/.exec(t);
+  const suelta = /\b(\d{1,2}):(\d{2})\b/.exec(t);
+  const dicha = conMarca ?? conLas ?? suelta;
+  if (!dicha) return false;
+  let h = Number(dicha[1]);
+  const min = Number(dicha[2] ?? 0);
+  if (h > 23 || min > 59) return false;
+  const marca = conMarca ? conMarca[3] : '';
+  if (/^p|tarde|noche/.test(marca) && h < 12) h += 12;
+  else if (!marca && h >= 1 && h <= 7) h += 12;
+  if (h * 60 + min !== propuesta) return false;
+
+  /* El día, si lo dice. */
+  const anio = Number(f[1]);
+  const mes = Number(f[2]);
+  const dia = Number(f[3]);
+  const diaDeLaSemana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay();
+  const sinLaHora = t.replace(dicha[0], ' ');
+  const conMes = new RegExp(`\\b(\\d{1,2})\\s+de\\s+(${NOMBRE_DEL_MES.join('|')})\\b`).exec(sinLaHora);
+  if (conMes && (Number(conMes[1]) !== dia || NOMBRE_DEL_MES.indexOf(conMes[2]) + 1 !== mes)) return false;
+  const nombrado = new RegExp(`\\b(${NOMBRE_DEL_DIA.join('|')})\\b`).exec(sinLaHora);
+  if (nombrado && NOMBRE_DEL_DIA.indexOf(nombrado[1]) !== diaDeLaSemana) return false;
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: env.CLINIC_TIMEZONE }).format(ahora);
+  const manana = new Intl.DateTimeFormat('en-CA', { timeZone: env.CLINIC_TIMEZONE }).format(new Date(ahora.getTime() + 86_400_000));
+  if (/\bhoy\b/.test(sinLaHora) && fecha !== hoy) return false;
+  if (/(?<!\b(la|en\s+la|por\s+la|de\s+la)\s)\bmanana\b/.test(sinLaHora) && fecha !== manana) return false;
+  return true;
 }
 
 /**
@@ -767,6 +837,48 @@ export function diceQueEsNumeroEquivocado(texto: string | null | undefined): boo
 }
 
 /**
+ * «PERDÓN, ESTE NÚMERO NO ERA» (14/12, (nombre)): le escribió al centro algo que
+ * era para otro chat y se disculpó. El bot le contestó «dejaré de enviarle
+ * mensajes», como si el número estuviera mal en la ficha. No es eso: él es el
+ * paciente, solo se equivocó de chat.
+ */
+const SE_EQUIVOCO_DE_CHAT =
+  /\b(este|ese)\s+(numero|chat|mensaje|whatsapp)\s+no\s+era\b|\bno\s+era\s+(para\s+)?(ustedes|aqui|aca|este\s+(numero|chat))\b|\bme\s+equivoque\s+de\s+(chat|numero|contacto|conversacion|persona)\b|\b(mensaje|eso)\s+no\s+era\s+para\s+(ustedes|aca|aqui|usted)\b|\bera\s+para\s+otr[oa]\s+(persona|numero|chat|contacto)\b/;
+
+export function seEquivocoDeChat(texto: string | null | undefined): boolean {
+  return SE_EQUIVOCO_DE_CHAT.test(normalizar(String(texto ?? '')));
+}
+
+/**
+ * «LA CITA ME LA MOVIERON PARA LAS 5» (15/12, (nombre)). En el sistema seguía a
+ * las 7:30; el bot le preguntó si confirmaba «a las 5», él dijo «sí» y le
+ * confirmó la de las 7:30. Lo movieron fuera del sistema y él no tiene cómo
+ * saberlo: eso lo tiene que mirar el equipo.
+ */
+const SE_LA_MOVIERON =
+  /\b(me\s+la|me\s+lo|se\s+la|nos\s+la|la)\s+(movieron|cambiaron|pasaron|corrieron|reprogramaron|reagendaron|adelantaron|atrasaron)\b|\bme\s+(dijeron|informaron|avisaron|confirmaron)\s+que\s+(la\s+cita\s+)?(era|es|quedo|seria|estaba)\s+(a\s+las|para\s+las)\b/;
+
+export function diceQueSeLaMovieron(texto: string | null | undefined): boolean {
+  return SE_LA_MOVIERON.test(normalizar(String(texto ?? '')));
+}
+
+/** «Regálame el número de cuenta» (15/12, (nombre)): el bot dijo «no puedo proporcionar esa información». */
+const PIDE_DATOS_DE_PAGO =
+  /\b(numero|#)\s+de\s+(la\s+)?(cuenta|nequi|daviplata)\b|\bcuenta\s+(bancaria|de\s+ahorros|corriente|para\s+(consignar|transferir|pagar))\b|\b(a\s+)?(donde|que\s+cuenta)\s+(le\s+|les\s+)?(consigno|transfiero|deposito|giro)\b|\bdatos\s+(para|de)\s+(la\s+)?(transferencia|consignacion)\b|\b(la\s+)?(llave|cuenta)\s+(de\s+)?(nequi|daviplata|bre-?b)\b/;
+
+export function pideDatosDePago(texto: string | null | undefined): boolean {
+  return PIDE_DATOS_DE_PAGO.test(normalizar(String(texto ?? '')));
+}
+
+/** «¿Me puedes mandar los videos del progreso?» (14/12, (nombre)): el filtro tapó la respuesta. */
+const PIDE_SUS_FOTOS =
+  /\b(me|nos)\s+(puede[ns]?\s+|podria[ns]?\s+|puedes\s+|podrias\s+)?(mandar|enviar|pasar|compartir|regalar)\s+(los|las|mis|el|la|unos?|unas?)?\s*(videos?|fotos?|fotografias?|imagenes?)\b|\b(mand|envi|pas|compart|regal)(e|a|en|ame|eme|enme|anme|ele|ales)\s+(los|las|mis)\s+(videos?|fotos?|fotografias?)\b|\b(videos?|fotos?|fotografias?)\s+(del|de\s+mi|de\s+su|de\s+la)\s+(progreso|avance|evolucion|proceso|tratamiento|antes|sesion)\b/;
+
+export function pideSusFotosOVideos(texto: string | null | undefined): boolean {
+  return PIDE_SUS_FOTOS.test(normalizar(String(texto ?? '')));
+}
+
+/**
  * ¿Pide mover, cancelar o cambiar la cita? Lo contrario de confirmarla.
  *
  * Sirve para no tomar como confirmación un «sí» que contesta a OTRA cosa
@@ -779,7 +891,7 @@ export function diceQueEsNumeroEquivocado(texto: string | null | undefined): boo
  * «sí, voy» y la cita del sábado 24 quedó CONFIRMADA en vez de movida.
  */
 const PIDE_MOVER =
-  /\b(cancel\w*|reagend\w*|reprogram\w*|mover\w*|muev\w*|cambi(ar|arla|arme|o|e)\b|corr(er|erla|amos)\b|apla[zs]\w*|pospon\w*|adelant(ar|arla|arlo|arme|arnos|amos|emos)\b|atras(ar|arla|arlo|emos)\b|pasar(la|lo)?\s+(para|al|a\s+el)\b|dej(ar|amos|emos)(la|lo)?\s+para\b|\b(la|lo)\s+(podemos|puede[ns]?|podria[ns]?)\s+(dejar|pasar|poner|correr)\b|otro\s+dia|otra\s+(hora|fecha)|no\s+(puedo|podre|podria|alcanzo|voy\s+a\s+poder|voy\s+a\s+alcanzar))/;
+  /\b(cancel\w*|reagend\w*|reprogram\w*|mover\w*|muev\w*|cambi(ar|arla|arme|o|e)\b|corr(er|erla|erlo|erme|ernos|amos|ala|anla)\b|apla[zs]\w*|pospon\w*|adelant(ar|arla|arlo|arme|arnos|amos|emos)\b|atras(ar|arla|arlo|emos)\b|pasar(la|lo)?\s+(para|al|a\s+el)\b|dej(ar|amos|emos)(la|lo)?\s+para\b|\b(la|lo)\s+(podemos|puede[ns]?|podria[ns]?)\s+(dejar|pasar|poner|correr)\b|otro\s+dia|otra\s+(hora|fecha)|no\s+(puedo|podre|podria|alcanzo|voy\s+a\s+poder|voy\s+a\s+alcanzar)|no\s+pude\s+(ir|asistir|llegar|venir)|(me\s+fue|me\s+es|me\s+queda|fue|es)\s+imposible)/;
 
 export function pideMoverOCancelar(texto: string | null | undefined): boolean {
   const t = String(texto ?? '')
@@ -888,7 +1000,19 @@ export function elSiContestaAlRecordatorio(
    * «Ok», y ese «Ok» confirmó su cita de enero. Contestaba a la disculpa.
    */
   if (ES_UNA_DISCULPA_DEL_BOT.test(t)) return false;
-  if (!preguntaba) return true;
+  /*
+   * «SÍ POR FAVOR» AL CAMBIO, CON OTRA RESPUESTA EN MEDIO (17/12, (nombre)): el bot
+   * le preguntó «¿le muevo su cita para el lunes 18 de enero?», ella preguntó
+   * otra cosa, el bot la contestó sin preguntar nada, y su «si por favor»
+   * confirmó la cita de mañana en vez de moverla. Si la pregunta de antes fue la
+   * de un cambio, el «sí» es al cambio.
+   */
+  if (!preguntaba) {
+    const bots = turnos.filter((x) => x.de === 'bot');
+    const anterior = (bots[bots.length - 2]?.texto ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (/[?¿]/.test(anterior) && PREGUNTA_DE_CAMBIO.test(anterior) && !PREGUNTA_POR_VENIR.test(anterior)) return false;
+    return true;
+  }
   /*
    * Si pregunta por VENIR («confirmar si podrá asistir… o reagendarla», el
    * recordatorio de siempre), un «sí» es que viene aunque ofrezca moverla. Un

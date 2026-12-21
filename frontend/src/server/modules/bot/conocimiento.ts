@@ -245,10 +245,12 @@ export function tratamientoQueDijo(
   texto: string,
   lista: Conocimiento['tratamientos'],
 ): Conocimiento['tratamientos'][number] | null {
-  const t = texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  const t = conLosOtrosNombres(
+    texto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase(),
+  );
 
   let mejor: { item: Conocimiento['tratamientos'][number]; largo: number } | null = null;
   for (const item of lista) {
@@ -268,6 +270,53 @@ export function tratamientoQueDijo(
   }
   if (mejor) return mejor.item;
   return porPalabraPropia(t, lista);
+}
+
+/**
+ * LOS OTROS NOMBRES con que la gente pide un tratamiento (18/12):
+ *  · «PDRN» es el ADN de salmón ((nombre)): el bot le buscó horas de PRP.
+ *  · «Control mensual de implante» es el control postrasplante ((nombre)): quedó
+ *    agendado como diagnóstico tricológico.
+ *  · «Piling», «pilin» o «peelin» es el peeling ((nombre)).
+ * Se AÑADE el nombre del catálogo al texto, sin quitar lo que dijo: si el centro
+ * no tiene ese tratamiento, no pasa nada.
+ */
+const OTROS_NOMBRES: Array<[RegExp, string]> = [
+  [/\bp\.?\s?d\.?\s?r\.?\s?n\b|\badn\s+(de\s+)?salmon\b|\bsalmon\b/, 'adn de salmon'],
+  [/\bcontrol\w*\b[^.?!]{0,25}\b(implante|trasplante|transplante|injerto|cirugia|operacion)\b|\bpost\s*-?\s*(trasplante|transplante|operatorio|implante)\b/, 'control postrasplante'],
+  [/\b(piling|pilin|peelin|pelling|peling)\b/, 'peeling'],
+];
+
+function conLosOtrosNombres(textoPlano: string): string {
+  const extra = OTROS_NOMBRES.filter(([patron]) => patron.test(textoPlano)).map(([, nombre]) => nombre);
+  return extra.length ? `${textoPlano} ${extra.join(' ')}` : textoPlano;
+}
+
+/**
+ * CUANDO LA PALABRA ES DE VARIOS (17/12, (nombre)): pidió «piling facial», el
+ * centro tiene dos peelings y ninguno se elegía solo, así que se le agendó un
+ * diagnóstico tricológico. Devuelve los tratamientos que puede ser (dos o
+ * más) por una palabra que comparten, para preguntarle cuál. Vacío si es uno
+ * o ninguno.
+ */
+export function tratamientosQuePuedenSer(
+  texto: string,
+  lista: Conocimiento['tratamientos'],
+): Conocimiento['tratamientos'] {
+  const t = conLosOtrosNombres(plano(texto));
+  const escritas = t.split(/[^a-z0-9]+/).filter((w) => w.length >= 5);
+  if (!escritas.length) return [];
+  const palabras = (nombre: string) =>
+    plano(nombre)
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 5 && !PALABRAS_COMPARTIDAS.has(w));
+  const encaja = (w: string, propia: string) => distancia(w, propia, propia.length >= 8 ? 2 : 1) <= (propia.length >= 8 ? 2 : 1);
+  /* La primera palabra que comparten varios: esa es la familia. */
+  for (const w of escritas) {
+    const familia = lista.filter((item) => palabras(item.nombre).some((p) => encaja(w, p)));
+    if (familia.length >= 2 && familia.length <= 8) return familia;
+  }
+  return [];
 }
 
 /**

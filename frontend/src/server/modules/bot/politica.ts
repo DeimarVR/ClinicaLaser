@@ -218,7 +218,12 @@ const CLINICO = [
    * (nombre)): «no es para diagnóstico tricológico, es para ácido en los
    * labios» se contestaba con «eso no se lo puedo decir yo».
    */
-  /\bdiagn[oó]stico\b(?!\s+tricol)/,
+  /*
+   * Ni «no es diagnóstico truco lógico, sino botox» (16/12, (nombre): así lo
+   * escribió el dictado): corregir el tratamiento de su cita no es pedir un
+   * diagnóstico, y se le pasó a la doctora como duda médica.
+   */
+  /(?<!\bno\s+(es|era)\s+(para\s+)?(un\s+|el\s+|de\s+)?)\bdiagn[oó]stico\b(?!\s+(tri|tru|tic|capil))/,
 ];
 
 /** Pedir garantías de resultado. */

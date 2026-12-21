@@ -178,6 +178,29 @@ function esUnaPresentacion(texto: string): boolean {
 }
 
 /**
+ * EL NOMBRE DICHO DENTRO DE LA FRASE (12/12, (nombre)): «De (nombre) (nombre) es
+ * para control», y el bot: «¿a nombre de quién dejo la cita?». También «a
+ * nombre de (nombre) (apellido)», «mi nombre es…» y «me llamo…». Solo si lo que queda
+ * pasa por un nombre de persona (dos a cuatro palabras), igual que la respuesta
+ * a la pregunta del nombre.
+ */
+const CORTE_DEL_NOMBRE = '(?=\\s*[,.!?]|\\s+(?:es|para|por|el|la|que|y|con|porque|pero)\\b|\\s*$)';
+const NOMBRE_EN_LA_FRASE = [
+  /^(?:la\s+cita\s+)?(?:es\s+)?de\s+(.+?)\s+(?:es\s+)?para\b/i,
+  new RegExp(`\\ba\\s+nombre\\s+de\\s+(.+?)${CORTE_DEL_NOMBRE}`, 'i'),
+  new RegExp(`\\b(?:mi\\s+nombre\\s+es|me\\s+llamo)\\s+(.+?)${CORTE_DEL_NOMBRE}`, 'i'),
+];
+
+export function nombreEnLaFrase(texto: string): string | null {
+  for (const patron of NOMBRE_EN_LA_FRASE) {
+    const m = patron.exec(texto.trim());
+    const nombre = m?.[1]?.trim().replace(/\s+/g, ' ');
+    if (nombre && nombre.split(' ').length <= 4 && esUnaPresentacion(nombre)) return nombre;
+  }
+  return null;
+}
+
+/**
  * Recorre la conversación entera y saca los cuatro datos.
  *
  * Entra la conversación COMPLETA —la que ya pasó el corte de las 24 horas y el
@@ -221,6 +244,8 @@ export function loQueYaSeSabe(
     }
     preguntoSiEs = null;
 
+    const dichoEnLaFrase = nombreEnLaFrase(turno.texto);
+    if (dichoEnLaFrase) sabido.nombre = dichoEnLaFrase;
     if (acabanDePedirElNombre && esUnaPresentacion(turno.texto)) {
       sabido.nombre = turno.texto.trim().replace(/\s+/g, ' ');
     }

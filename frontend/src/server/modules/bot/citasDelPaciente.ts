@@ -125,6 +125,16 @@ export async function citasProximasDe(
    * «es suya» aquí es tan firme como el teléfono: la cita nació de este chat.
    */
   idsDeEstaConversacion: string[] = [],
+  /**
+   * LA QUE ACABA DE PASAR, PARA MOVERLA (16/12, (nombre); 11/12, (nombre)). «Estoy
+   * en una cita médica con mi hijo, me la reagenda» a las 5:39 para su cita de
+   * las 6:00: cuando escogió la hora nueva ya eran las 6:24, su cita había
+   * «pasado» y el bot empezó a pedirle nombre y cédula para una cita nueva.
+   * Con esto, quien mueve una cita también ve la de las últimas horas que
+   * sigue pendiente o confirmada (no vino). Solo para mover: para todo lo
+   * demás, una cita que pasó no es próxima.
+   */
+  opciones: { recienPasadasHoras?: number } = {},
 ): Promise<CitaDelPaciente[]> {
   const numero = (() => {
     if (!telefono) return null;
@@ -137,7 +147,7 @@ export async function citasProximasDe(
 
   if (!patientId && !numero && !idsDeEstaConversacion.length) return [];
 
-  const desde = new Date();
+  const desde = new Date(Date.now() - (opciones.recienPasadasHoras ?? 0) * 3_600_000);
 
   const filas = await prisma.appointment.findMany({
     where: {
@@ -766,6 +776,25 @@ export function conElDiaDeLaSemanaBien(texto: string, ahora = new Date()): strin
     const nuevo = /^[A-ZÁÉÍÓÚ]/.test(dicho) ? real.charAt(0).toUpperCase() + real.slice(1) : real;
     return nuevo + entero.slice(dicho.length);
   });
+}
+
+/**
+ * DOS FECHAS PEGADAS (14/12, (nombre); 15/12, (nombre)). El modelo escribió «le puedo
+ * pasar su cita para el jueves 17 de diciembre martes, 15 de diciembre de 2026
+ * a las 6:00 p. m.» y «el sábado 16 de enero miércoles 16 de diciembre a las
+ * 5:00 p. m.»: la de su cita y la nueva, una detrás de otra, sin nada en
+ * medio. La buena es siempre la segunda —la que trae la herramienta—, así que
+ * la primera se quita. Dos fechas con algo en medio («del jueves 17 al martes
+ * 15»), o separadas por una coma (una lista de días), no se tocan.
+ */
+const UNA_FECHA =
+  '(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo),?\\s+(?:el\\s+)?\\d{1,2}\\s+de\\s+' +
+  '(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)' +
+  '(?:,?\\s+(?:de\\s+|del\\s+)?\\d{4})?';
+const FECHAS_PEGADAS = new RegExp(`(${UNA_FECHA})\\s+(?=${UNA_FECHA})`, 'gi');
+
+export function sinFechasPegadas(texto: string): string {
+  return texto.replace(FECHAS_PEGADAS, '');
 }
 
 /** Palabras que llegan como «nombre» en la cita y no lo son (2-4/12: «¡Gracias, Beunos!»). */

@@ -15,7 +15,7 @@ import {
 } from '../appointments/appointments.service';
 import { parecido } from '@/lib/parecido';
 import { festivoDe } from '@/lib/festivos';
-import { confirmaQueCancela, pareceUnSiDeLaPersona, pideMoverOCancelar } from './tono';
+import { confirmaQueCancela, pareceUnSiDeLaPersona, pideMoverOCancelar, repiteElDiaYLaHora } from './tono';
 import { comoSeLlamaElArchivo, type Adjunto } from '../whatsapp/adjuntos';
 import {
   citaDelUltimoAviso,
@@ -42,9 +42,11 @@ import {
   esSoloValoracion,
   preguntaQueDijo,
   tratamientoQueDijo,
+  tratamientosQuePuedenSer,
   valoracion,
   type Conocimiento,
 } from './conocimiento';
+import { distancia } from '@/lib/parecido';
 import type { Motivo } from './politica';
 import { marcasPorMover } from '../agenda/cierres';
 import { cierreQueContiene, cierresDelCentro, type CierreDelCentro } from '../agenda/cierresDelCentro';
@@ -673,8 +675,26 @@ async function aclararElPlasma(
   const lista = ctx.conocimiento.tratamientos;
   const esFacial = (n: string) => /plasma/i.test(n) && /facial|rostro|cara/i.test(plano(n));
   const esCapilar = (n: string) => /plasma|prp/i.test(n) && !/facial|rostro|cara/i.test(plano(n));
-  const pideFacial = /\b(facial|cara|rostro)\b/.test(dicho);
-  const pideCapilar = /\b(capilar|cabello|pelo|cuero cabelludo|caida|alopecia|calvicie|entradas)\b/.test(dicho);
+  const FACIAL = /\b(facial|cara|rostro)\b/;
+  /* «Capilla» (16/12, (nombre)): el corrector del celular. */
+  const CAPILAR = /\b(capilar|capila|capilla|capliar|cabello|pelo|cuero cabelludo|caida|alopecia|calvicie|entradas)\b/;
+  let pideFacial = FACIAL.test(dicho);
+  let pideCapilar = CAPILAR.test(dicho);
+  /*
+   * YA LO CONTESTÓ ANTES (16/12, (nombre)): dijo «capilar», el bot le pidió el
+   * nombre y la cédula, y con eso su respuesta salió de los últimos mensajes:
+   * le volvió a preguntar si era capilar o facial. Si en lo reciente no dice,
+   * vale lo que dijo en la conversación, siempre que sea una sola de las dos.
+   */
+  if (!pideFacial && !pideCapilar && ctx.todoLoQueDijo?.length) {
+    const todo = plano(ctx.todoLoQueDijo.join(' '));
+    const facialAntes = FACIAL.test(todo);
+    const capilarAntes = CAPILAR.test(todo);
+    if (facialAntes !== capilarAntes) {
+      pideFacial = facialAntes;
+      pideCapilar = capilarAntes;
+    }
+  }
 
   if (pideFacial && !pideCapilar) {
     const facial = lista.find((t) => esFacial(t.nombre));
@@ -706,6 +726,48 @@ async function aclararElPlasma(
       paraElModelo:
         'Antes de buscar horas: pregúntale si el plasma es CAPILAR (para el cabello) o FACIAL. Solo ' +
         `eso, en una frase. No le ofrezcas horas todavía: el facial se atiende ${cuandoAtiendeLaDoctora()}.`,
+    },
+  };
+}
+
+/**
+ * ¿CUÁL DE VARIOS? (17/12, (nombre)). Pidió «piling facial»; el centro tiene dos
+ * peelings, ninguno se elegía solo y la cita salió de diagnóstico tricológico.
+ * Si lo que nombró es de varios tratamientos y lo que ha dicho no decide uno,
+ * se le pregunta cuál —como con el plasma—. Si ya lo dijo («el de acné»), ese.
+ */
+function aclararCualDeVarios(
+  elegido: Conocimiento['tratamientos'][number] | null,
+  dichoPorElModelo: unknown,
+  ctx: Contexto,
+): { elegido: Conocimiento['tratamientos'][number] | null } | { pregunta: Resultado } {
+  if (elegido || ctx.canal === 'panel') return { elegido };
+  const reciente = (ctx.loQueDijoLaPersona ?? []).join(' ');
+  if (pideValoracion(dichoPorElModelo) && (ctx.todoLoQueDijo ?? ctx.loQueDijoLaPersona ?? []).some(pideValoracion)) {
+    return { elegido };
+  }
+  if ((ctx.loQueDijoLaPersona ?? []).some(pideValoracion)) return { elegido };
+  const lista = ctx.conocimiento.tratamientos;
+  const familia = tratamientosQuePuedenSer(`${typeof dichoPorElModelo === 'string' ? dichoPorElModelo : ''} ${reciente}`, lista);
+  if (familia.length < 2) return { elegido };
+
+  /* Lo que distingue a cada uno de los otros, en lo que ha dicho la persona. */
+  const plano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const palabrasDe = (n: string) => plano(n).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(de|del|la|el|los|las|con|para|por)$/.test(w));
+  const deTodos = palabrasDe(familia[0].nombre).filter((w) => familia.every((f) => palabrasDe(f.nombre).includes(w)));
+  const dicho = plano((ctx.todoLoQueDijo?.length ? ctx.todoLoQueDijo : (ctx.loQueDijoLaPersona ?? [])).join(' '))
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const loDijo = (w: string) => dicho.some((d) => (w.length >= 5 ? distancia(d, w, 1) <= 1 : d === w));
+  const elegibles = familia.filter((f) => palabrasDe(f.nombre).some((w) => !deTodos.includes(w) && loDijo(w)));
+  if (elegibles.length === 1) return { elegido: elegibles[0] };
+
+  return {
+    pregunta: {
+      paraElModelo:
+        `Antes de buscar horas: lo que pidió puede ser cualquiera de estos: ${familia.map((f) => f.nombre).join(', ')}. ` +
+        'Pregúntale cuál de ellos quiere, con los nombres tal cual. Solo eso, en una frase: no le ofrezcas horas ' +
+        'ni le agendes una valoración en su lugar.',
     },
   };
 }
@@ -1065,7 +1127,11 @@ function hayUnSiDeLaPersona(args: Record<string, unknown>, ctx: Contexto): boole
    * llega `loQueEscribio`, y ahí el comportamiento se queda como estaba.
    */
   if (ctx.loQueEscribio === undefined) return true;
-  return pareceUnSiDeLaPersona(ctx.loQueEscribio);
+  /* Repetir el día y la hora que se le propusieron también es decir que sí (17/12, (nombre)). */
+  return (
+    pareceUnSiDeLaPersona(ctx.loQueEscribio) ||
+    repiteElDiaYLaHora(ctx.loQueEscribio, enderezarFecha(args.fecha), enderezarHora(args.hora))
+  );
 }
 
 /** El recado para el modelo cuando el «sí» era suyo y no de la persona. */
@@ -1140,7 +1206,8 @@ async function susCitas(
    */
   if (!nombre && !cedulaDicha && (ctx.telefono || ctx.claveDeLaConversacion)) {
     const delChat = await citasDeEstaConversacion(ctx.claveDeLaConversacion);
-    const suyas = await citasProximasDe(null, ctx.telefono, delChat);
+    /* Al mover, también la que acaba de pasar sin que viniera (ver `citasProximasDe`). */
+    const suyas = await citasProximasDe(null, ctx.telefono, delChat, destino ? { recienPasadasHoras: HORAS_DE_LA_QUE_PASO } : {});
     if (suyas.length) {
       if (opciones.listar) return comoListaDeCitas(suyas);
       // Si el número tiene citas a nombre de varias personas (la mamá que saca
@@ -1518,6 +1585,8 @@ export interface CambioPendiente {
 }
 
 const PREFIJO_CAMBIO_PENDIENTE = 'bot:cambio-pendiente:';
+/** Cuánto atrás se mira una cita que pasó sin que viniera, para moverla. */
+const HORAS_DE_LA_QUE_PASO = 12;
 const VIDA_DEL_CAMBIO_PENDIENTE_MS = 3 * 3_600_000;
 
 async function guardarCambioPendiente(clave: string | null | undefined, cambio: CambioPendiente): Promise<void> {
@@ -1867,7 +1936,10 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
       /* «Plasma» a secas: ¿capilar o facial? Ver `aclararElPlasma`. */
       const plasma = await aclararElPlasma(elegidoAntes, ctx);
       if ('pregunta' in plasma) return plasma.pregunta;
-      const elegido = plasma.elegido;
+      /* «Piling» con dos peelings: ¿cuál? Ver `aclararCualDeVarios`. */
+      const cualDeVarios = aclararCualDeVarios(plasma.elegido, args.tratamiento, ctx);
+      if ('pregunta' in cualDeVarios) return cualDeVarios.pregunta;
+      const elegido = cualDeVarios.elegido;
 
       /*
        * Si lo que nombró es de los que no se agendan por aquí —el trasplante
@@ -2136,7 +2208,10 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
       /* «Plasma» a secas: ¿capilar o facial? Ver `aclararElPlasma`. */
       const plasma = await aclararElPlasma(elegidoAntes, ctx);
       if ('pregunta' in plasma) return plasma.pregunta;
-      const elegido = plasma.elegido;
+      /* «Piling» con dos peelings: ¿cuál? Ver `aclararCualDeVarios`. */
+      const cualDeVarios = aclararCualDeVarios(plasma.elegido, args.tratamiento, ctx);
+      if ('pregunta' in cualDeVarios) return cualDeVarios.pregunta;
+      const elegido = cualDeVarios.elegido;
       /*
        * Un tratamiento que no se agenda por aquí se convierte en VALORACIÓN, y
        * la cita NO se rechaza.
@@ -2217,15 +2292,17 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
         const primerNombre = (t: string) => plano(t).split(/\s+/)[0] ?? '';
         const quien = primerNombre(ficha?.fullName ?? nombre);
+        const dicho = ctx.todoLoQueDijo?.length ? ctx.todoLoQueDijo : (ctx.loQueDijoLaPersona ?? []);
+        const pidioMover = dicho.some((t) => pideMoverOCancelar(t));
         const suyas = (
           await citasProximasDe(
             null,
             ctx.telefono,
             await citasDeEstaConversacion(ctx.claveDeLaConversacion).catch(() => []),
+            /* Pidió moverla y ya pasó la hora (16/12, (nombre)): sigue siendo SU cita, no se saca otra. */
+            pidioMover ? { recienPasadasHoras: HORAS_DE_LA_QUE_PASO } : {},
           ).catch(() => [] as CitaDelPaciente[])
         ).filter((c) => !quien || !primerNombre(c.nombreDeLaCita) || primerNombre(c.nombreDeLaCita) === quien);
-        const dicho = ctx.todoLoQueDijo?.length ? ctx.todoLoQueDijo : (ctx.loQueDijoLaPersona ?? []);
-        const pidioMover = dicho.some((t) => pideMoverOCancelar(t));
         /*
          * «Sin tratamiento» también es cuando el modelo puso uno que la persona
          * NUNCA nombró y por eso se ignoró (3/11, (nombre)): pidió pasar su
