@@ -1,6 +1,7 @@
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
 import { env } from '../../config/env';
 import { formatLongEs } from '../../lib/datetime';
+import { esNegrita, marcaDeFirmas, sinMarcas, tieneMarcaDeFirmas, type Firmante } from '@/lib/consentimientoCampos';
 
 /**
  * El PDF del consentimiento firmado, armado entero por nosotros.
@@ -204,6 +205,19 @@ export interface DatosDocumento {
   /** PNG de la firma manuscrita. */
   signaturePng: Uint8Array;
   notes: string | null;
+  /**
+   * LAS FIRMAS DE TODOS (23/12): paciente, testigo, médico, auxiliar… Cada una
+   * con su rol tal como lo nombra el documento. Solo se usa cuando el texto
+   * dice dónde se firma (`[[FIRMAS: …]]`); si no, firma el paciente al final.
+   */
+  firmas?: FirmaDeUnaPersona[];
+}
+
+export interface FirmaDeUnaPersona {
+  rol: string;
+  nombre: string;
+  documento?: string | null;
+  png: Uint8Array;
 }
 
 /**
@@ -218,7 +232,7 @@ export interface DatosDocumento {
  * nada que se pueda escribir «mal»: en el peor caso sale como texto corrido,
  * que es exactamente lo que se escribió.
  */
-function escribirCuerpo(hoja: Lienzo, cuerpo: string) {
+function escribirCuerpo(hoja: Lienzo, cuerpo: string, dibujarFirmas?: (quienes: Firmante[]) => void) {
   /**
    * Se parte por líneas ANTES de limpiar caracteres, no después.
    *
@@ -230,12 +244,29 @@ function escribirCuerpo(hoja: Lienzo, cuerpo: string) {
   const bloques = cuerpo.replace(/\r\n?/g, '\n').split('\n');
 
   for (const crudo of bloques) {
-    const linea = crudo.trim();
+    const conMarcas = crudo.trim();
 
-    if (!linea) {
+    if (!conMarcas) {
       hoja.espacio(7);
       continue;
     }
+
+    /* Aquí firman (23/12): las firmas van donde el documento lo dice. */
+    const quienes = marcaDeFirmas(conMarcas);
+    if (quienes) {
+      dibujarFirmas?.(quienes);
+      continue;
+    }
+
+    /* Una línea entera en negrita, como en el documento de la clínica. */
+    if (esNegrita(conMarcas)) {
+      hoja.espacio(4);
+      hoja.parrafo(sinMarcas(conMarcas), { tamano: 10.5, fuente: hoja.negrita });
+      hoja.espacio(3);
+      continue;
+    }
+
+    const linea = sinMarcas(conMarcas);
 
     if (/^[-*•]\s+/.test(linea)) {
       hoja.vineta(linea.replace(/^[-*•]\s+/, ''));
@@ -243,7 +274,9 @@ function escribirCuerpo(hoja: Lienzo, cuerpo: string) {
     }
 
     const letras = linea.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
-    const esTitulo = letras.length >= 3 && letras === letras.toUpperCase() && linea.length <= 90;
+    /* «CAMPO: lo que se escribió» es un dato, no un título (23/12). */
+    const esDato = /:\s*\S/.test(linea);
+    const esTitulo = letras.length >= 3 && letras === letras.toUpperCase() && linea.length <= 90 && !esDato;
 
     if (esTitulo) {
       hoja.espacio(8);
@@ -349,6 +382,63 @@ async function escribirFirma(pdf: PDFDocument, hoja: Lienzo, datos: DatosDocumen
  * Tiene que ser al final porque «página 2 de 5» necesita saber cuántas hojas
  * salieron, y eso no se sabe hasta haber escrito la última.
  */
+/**
+ * LAS FIRMAS DONDE EL DOCUMENTO LO DICE (23/12), de dos en dos como en el
+ * papel: la firma, la raya, el nombre, la cédula y el rol. Un firmante
+ * opcional que no firmó no deja una raya vacía.
+ */
+type FirmaEmbebida = Omit<FirmaDeUnaPersona, 'png'> & { imagen: Awaited<ReturnType<PDFDocument['embedPng']>> };
+
+function dibujarFirmasEnSitio(hoja: Lienzo, quienes: Firmante[], firmas: FirmaEmbebida[]) {
+  const deEste = quienes
+    .map((q) => firmas.find((f) => f.rol.toLowerCase() === q.rol.toLowerCase()))
+    .filter((f): f is FirmaEmbebida => Boolean(f));
+  if (deEste.length === 0) return;
+
+  const columna = (hoja.anchoUtil - 30) / 2;
+  const altoImagen = 58;
+  const altoCelda = 18 + altoImagen + 8 + 14 + 13 + 12 + 6;
+
+  hoja.espacio(10);
+  for (let i = 0; i < deEste.length; i += 2) {
+    hoja.asegurar(altoCelda);
+    const arriba = hoja.y;
+    for (const [n, f] of deEste.slice(i, i + 2).entries()) {
+      const x = MARGEN + n * (columna + 30);
+      const proporcion = f.imagen.height / f.imagen.width;
+      const ancho = Math.min(columna - 10, altoImagen / proporcion);
+      const alto = Math.min(altoImagen, ancho * proporcion);
+      let y = arriba - 18;
+      hoja.pagina.drawImage(f.imagen, { x, y: y - alto, width: ancho, height: alto });
+      y -= altoImagen + 8;
+      hoja.pagina.drawLine({ start: { x, y }, end: { x: x + columna, y }, thickness: 1, color: rgb(0.6, 0.64, 0.65) });
+      y -= 14;
+      hoja.pagina.drawText(soloLatin1(f.nombre || ' '), { x, y, size: 10, font: hoja.negrita, color: TINTA });
+      y -= 13;
+      if (f.documento) {
+        hoja.pagina.drawText(soloLatin1(`C.C. ${f.documento}`), { x, y, size: 9, font: hoja.normal, color: SUAVE });
+        y -= 12;
+      }
+      hoja.pagina.drawText(soloLatin1(f.rol), { x, y, size: 9, font: hoja.normal, color: SUAVE });
+    }
+    hoja.y = arriba - altoCelda;
+  }
+  hoja.espacio(6);
+}
+
+/** Debajo de todo, la constancia: cuándo, quién atendió y las observaciones. */
+function escribirConstancia(hoja: Lienzo, datos: DatosDocumento) {
+  hoja.regla(14);
+  hoja.parrafo(`Firmado el ${formatLongEs(datos.signedAt, env.CLINIC_TIMEZONE)}`, { tamano: 9.5, color: SUAVE });
+  if (datos.professionalName) {
+    hoja.parrafo(`Atendido por ${datos.professionalName}`, { tamano: 9.5, color: SUAVE });
+  }
+  if (datos.notes) {
+    hoja.espacio(4);
+    hoja.parrafo(`Observaciones: ${datos.notes}`, { tamano: 9.5, fuente: hoja.cursiva, color: SUAVE });
+  }
+}
+
 function escribirPie(hoja: Lienzo, titulo: string) {
   const total = hoja.paginas.length;
 
@@ -408,10 +498,22 @@ export async function armarPdf(datos: DatosDocumento): Promise<Uint8Array> {
   hoja.regla(12);
 
   // --- El consentimiento --------------------------------------------------
-  escribirCuerpo(hoja, datos.body);
-
-  // --- Firma --------------------------------------------------------------
-  await escribirFirma(pdf, hoja, datos);
+  if (tieneMarcaDeFirmas(datos.body)) {
+    /* El documento dice dónde se firma: cada firma va en su sitio, tal cual (23/12). */
+    const firmas: FirmaEmbebida[] = [];
+    const todas = datos.firmas ?? [
+      { rol: 'Paciente', nombre: datos.patientName, documento: datos.patientDocument, png: datos.signaturePng },
+    ];
+    for (const f of todas) {
+      firmas.push({ rol: f.rol, nombre: f.nombre, documento: f.documento ?? null, imagen: await pdf.embedPng(f.png) });
+    }
+    escribirCuerpo(hoja, datos.body, (quienes) => dibujarFirmasEnSitio(hoja, quienes, firmas));
+    escribirConstancia(hoja, datos);
+  } else {
+    escribirCuerpo(hoja, datos.body);
+    // --- Firma ------------------------------------------------------------
+    await escribirFirma(pdf, hoja, datos);
+  }
 
   escribirPie(hoja, datos.templateName);
 

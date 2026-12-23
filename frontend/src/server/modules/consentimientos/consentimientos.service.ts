@@ -1,3 +1,11 @@
+import { firmantesDe, rellenar } from '@/lib/consentimientoCampos';
+import { medicoPorId } from '@/server/modules/medicos/medicos.service';
+
+async function dondeConsentimientoDe(medicoId: string) {
+  const medico = await medicoPorId(medicoId);
+  if (!medico) return {};
+  return medico.isDefault ? { OR: [{ professionalId: medico.id }, { professionalId: null }] } : { professionalId: medico.id };
+}
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/httpError';
 import { construirClave, guardarObjeto } from '../../storage';
@@ -40,9 +48,14 @@ export interface PlantillaEntrada {
   active?: boolean;
 }
 
-export function listarPlantillas(incluirInactivas = false) {
+/**
+ * Con un médico elegido (23/12), solo los suyos; los que no dicen de quién son
+ * van con el de por defecto (la doctora).
+ */
+export async function listarPlantillas(incluirInactivas = false, medicoId: string | null = null) {
+  const deQuien = medicoId ? await dondeConsentimientoDe(medicoId) : {};
   return prisma.consentTemplate.findMany({
-    where: incluirInactivas ? {} : { active: true },
+    where: { ...(incluirInactivas ? {} : { active: true }), ...deQuien },
     include: {
       services: { select: { id: true, name: true } },
       _count: { select: { signatures: true } },
@@ -51,9 +64,10 @@ export function listarPlantillas(incluirInactivas = false) {
   });
 }
 
-export function crearPlantilla(datos: PlantillaEntrada, createdById?: string) {
+export function crearPlantilla(datos: PlantillaEntrada, createdById?: string, professionalId: string | null = null) {
   return prisma.consentTemplate.create({
     data: {
+      professionalId,
       name: datos.name.trim(),
       description: datos.description?.trim() || null,
       body: datos.body.trim(),
@@ -156,6 +170,17 @@ export interface FirmaEntrada {
   notes?: string | null;
   /** La versión que se le mostró al paciente (ver `firmaSchema`). */
   templateVersion?: number;
+  /** Lo escrito en los espacios en blanco del documento, en orden (23/12). */
+  campos?: string[];
+  /** Las firmas de los demás que nombra el documento (23/12). */
+  otrasFirmas?: Array<{ rol: string; nombre: string; documento?: string | null; signature: string }>;
+}
+
+/** Una firma en data URL → los bytes del PNG. */
+function pngDeLaFirma(dataUrl: string): Buffer {
+  const coincide = /^data:image\/png;base64,(.+)$/.exec(dataUrl.trim());
+  if (!coincide) throw HttpError.unprocessable('Una de las firmas no llegó en el formato esperado.');
+  return Buffer.from(coincide[1], 'base64');
 }
 
 export async function firmar(datos: FirmaEntrada, usuarioId?: string) {
@@ -185,18 +210,43 @@ export async function firmar(datos: FirmaEntrada, usuarioId?: string) {
 
   const firmaPng = Buffer.from(coincide[1], 'base64');
 
+  /*
+   * LOS DOCUMENTOS TAL CUAL (23/12): los espacios en blanco se llenan con lo
+   * que se escribió, y firman todos los que el documento nombra. Los que no
+   * son opcionales tienen que firmar; los demás, si firmaron, salen.
+   */
+  const cuerpo = rellenar(plantilla.body, datos.campos ?? []);
+  const firmantes = firmantesDe(plantilla.body);
+  const otras = datos.otrasFirmas ?? [];
+  for (const f of firmantes) {
+    if (f.esPaciente || f.opcional) continue;
+    if (!otras.some((o) => o.rol.toLowerCase() === f.rol.toLowerCase())) {
+      throw HttpError.unprocessable(`Falta la firma de: ${f.rol.toLowerCase()}.`);
+    }
+  }
+  const rolDelPaciente = firmantes.find((f) => f.esPaciente)?.rol ?? 'Paciente';
+  const firmas = [
+    { rol: rolDelPaciente, nombre: paciente.fullName, documento: paciente.documentId, png: firmaPng },
+    ...otras
+      .filter((o) => firmantes.some((f) => !f.esPaciente && f.rol.toLowerCase() === o.rol.toLowerCase()))
+      .map((o) => ({ rol: o.rol, nombre: o.nombre, documento: o.documento ?? null, png: pngDeLaFirma(o.signature) })),
+  ];
+  /* Quien atendió: el profesional que firmó, si firmó alguno. */
+  const profesional = otras.find((o) => /m[eé]dic|profesional|doctor/i.test(o.rol))?.nombre;
+
   let pdfFirmado: Uint8Array;
   try {
     pdfFirmado = await armarPdf({
       templateName: plantilla.name,
       version: plantilla.version,
-      body: plantilla.body,
+      body: cuerpo,
       patientName: paciente.fullName,
       patientDocument: paciente.documentId,
-      professionalName: datos.professionalName ?? null,
+      professionalName: profesional ?? datos.professionalName ?? null,
       signedAt: datos.signedAt,
       signaturePng: firmaPng,
       notes: datos.notes ?? null,
+      firmas,
     });
   } catch (error) {
     if (error instanceof HttpError) throw error;
@@ -225,7 +275,7 @@ export async function firmar(datos: FirmaEntrada, usuarioId?: string) {
       signedAt: datos.signedAt,
       fileUrl,
       signature: datos.signature,
-      professionalName: datos.professionalName ?? null,
+      professionalName: profesional ?? datos.professionalName ?? null,
       signedById: usuarioId ?? null,
       notes: datos.notes ?? null,
     },

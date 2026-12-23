@@ -9,7 +9,7 @@ import * as service from '@/server/modules/appointments/appointments.service';
 import { body, query, requireAuth, route } from '@/server/http';
 import { marcasPorMover, type PorMover } from '@/server/modules/agenda/cierres';
 import type { PorReprogramar } from '@/lib/types';
-import { dondeServicioDe, filtroDeMedico } from '@/server/modules/medicos/medicos.service';
+import { dondeServicioDe, filtroDeMedico, medicoPorDefecto } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -167,7 +167,13 @@ export const GET = route(async (req) => {
    * marca «Por reprogramar» y no deja pedirles confirmación.
    */
   const marcas = await marcasPorMover(items.map((c) => c.id)).catch(() => new Map<string, PorMover>());
-  const conMarca = items.map((c) => {
+  /* Un tratamiento que no dice de quién es, es de la doctora (23/12): así sale con su color. */
+  const porDefecto = await medicoPorDefecto().catch(() => null);
+  const deQuien = porDefecto
+    ? { id: porDefecto.id, slug: porDefecto.slug, label: porDefecto.label, color: porDefecto.color }
+    : null;
+  const conMarca = items.map((c0) => {
+    const c = c0.service && !c0.service.professional ? { ...c0, service: { ...c0.service, professional: deQuien } } : c0;
     const m = marcas.get(c.id);
     const porReprogramar: PorReprogramar | null = m
       ? {

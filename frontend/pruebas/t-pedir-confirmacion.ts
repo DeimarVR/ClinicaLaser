@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { NextRequest } from 'next/server';
 import { prisma } from './dobles/prisma.ts';
+import { festivoDe } from '../src/lib/festivos.ts';
 import { env, ponerWhatsappConfigurado } from './dobles/env.ts';
 import { POST as pedir } from '../src/app/api/appointments/[id]/recordatorio/route.ts';
 
@@ -39,8 +40,12 @@ const servicio = await prisma.service.findFirst({ where: { active: true } });
 const TEL = '573009100028';
 await prisma.whatsappMessage.deleteMany({ where: { fromPhone: TEL } });
 await prisma.appointment.deleteMany({ where: { contactPhone: TEL } });
-const base = { serviceId: servicio!.id, contactName: 'Prueba Confirmar', contactPhone: TEL, source: 'PRESENCIAL' as const, endsAt: new Date(Date.now() + 49 * 3600_000) };
-const futura = await prisma.appointment.create({ data: { ...base, startsAt: new Date(Date.now() + 48 * 3600_000), status: 'PENDIENTE', manageToken: 'tok-pedir-1' } });
+/* Dos días o los que hagan falta para no caer en domingo ni festivo (el 23/12 caía en Navidad). */
+let horasFutura = 48;
+const diaEnBogota = (h: number) => new Date(Date.now() + h * 3600_000 - 5 * 3600_000).toISOString().slice(0, 10);
+while (festivoDe(diaEnBogota(horasFutura)) || new Date(`${diaEnBogota(horasFutura)}T12:00:00Z`).getUTCDay() === 0) horasFutura += 24;
+const base = { serviceId: servicio!.id, contactName: 'Prueba Confirmar', contactPhone: TEL, source: 'PRESENCIAL' as const, endsAt: new Date(Date.now() + (horasFutura + 1) * 3600_000) };
+const futura = await prisma.appointment.create({ data: { ...base, startsAt: new Date(Date.now() + horasFutura * 3600_000), status: 'PENDIENTE', manageToken: 'tok-pedir-1' } });
 const pasada = await prisma.appointment.create({ data: { ...base, startsAt: new Date(Date.now() - 3600_000), endsAt: new Date(), status: 'PENDIENTE', manageToken: 'tok-pedir-2' } });
 const cancelada = await prisma.appointment.create({ data: { ...base, startsAt: new Date(Date.now() + 72 * 3600_000), status: 'CANCELADA', manageToken: 'tok-pedir-3' } });
 

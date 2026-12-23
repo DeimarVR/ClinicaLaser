@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Check, FileSignature, Loader2, UserRound, X } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import { BuscadorPaciente } from '@/components/admin/BuscadorPaciente';
 import { FirmaPad } from '@/components/admin/FirmaPad';
 import { TextoConsentimiento } from '@/components/admin/TextoConsentimiento';
+import { autollenar, camposDe, firmantesDe, rellenar } from '@/lib/consentimientoCampos';
+import type { MedicoDelPanel } from '@/lib/medicoElegido';
 
 /**
  * Hacer firmar un consentimiento a un paciente.
@@ -47,6 +49,14 @@ interface PlantillaFirmable {
   description: string | null;
   body: string;
   version: number;
+  professionalId?: string | null;
+}
+
+/** Lo que firma cada uno de los demás (testigo, médico, auxiliar…). */
+interface OtraFirma {
+  nombre: string;
+  documento: string;
+  firma: string | null;
 }
 
 /**
@@ -87,6 +97,67 @@ export function FirmarConsentimiento({
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+
+  /*
+   * EL DOCUMENTO TAL CUAL (23/12): sus espacios en blanco se llenan aquí antes
+   * de firmar (lo que se pueda, solo) y firman todos los que el documento
+   * nombra.
+   */
+  const campos = useMemo(() => (elegida ? camposDe(elegida.body) : []), [elegida]);
+  const firmantes = useMemo(() => (elegida ? firmantesDe(elegida.body) : []), [elegida]);
+  const otros = firmantes.filter((f) => !f.esPaciente);
+  const [valores, setValores] = useState<string[]>([]);
+  const [otrasFirmas, setOtrasFirmas] = useState<Record<string, OtraFirma>>({});
+  const [medicos, setMedicos] = useState<MedicoDelPanel[]>([]);
+  const [ficha, setFicha] = useState<{ phone?: string | null; birthDate?: string | null; city?: string | null } | null>(null);
+
+  useEffect(() => {
+    api
+      .get<{ items: MedicoDelPanel[] }>('/api/medicos')
+      .then((d) => setMedicos(d.items))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!quienFirma) return;
+    api
+      .get<{ phone?: string | null; birthDate?: string | null; city?: string | null }>(`/api/patients/${quienFirma.id}`)
+      .then(setFicha)
+      .catch(() => setFicha(null));
+  }, [quienFirma]);
+
+  /* Al cambiar de documento o de paciente, se vuelve a llenar lo que se pueda. */
+  useEffect(() => {
+    if (!elegida || !quienFirma) return;
+    setValores(
+      autollenar(campos, {
+        nombre: quienFirma.fullName,
+        documento: quienFirma.documentId,
+        telefono: ficha?.phone ?? null,
+        nacimiento: ficha?.birthDate ?? null,
+        ciudad: ficha?.city ?? null,
+        hoy: new Date(),
+      }),
+    );
+    const delMedico = medicos.find((m) => m.id === elegida.professionalId);
+    setOtrasFirmas(
+      Object.fromEntries(
+        firmantesDe(elegida.body)
+          .filter((f) => !f.esPaciente)
+          .map((f) => [
+            f.rol,
+            {
+              nombre: /m[eé]dic|profesional/i.test(f.rol) && !/segundo/i.test(f.rol) && delMedico && delMedico.name !== delMedico.label ? delMedico.name : '',
+              documento: '',
+              firma: null,
+            },
+          ]),
+      ),
+    );
+  }, [elegida, quienFirma, ficha, campos, medicos]);
+
+  const textoLleno = elegida ? rellenar(elegida.body, valores) : '';
+  const camposParaLlenar = campos.filter((c) => !c.deRevocacion);
 
   useEffect(() => {
     const control = new AbortController();
@@ -137,6 +208,21 @@ export function FirmarConsentimiento({
       setError('Falta la firma del paciente.');
       return;
     }
+    const firmasDeLosDemas = [];
+    for (const f of otros) {
+      const dato = otrasFirmas[f.rol];
+      const algo = dato && (dato.firma || dato.nombre.trim());
+      if (!algo) {
+        if (f.opcional) continue;
+        setError(`Falta la firma de: ${f.rol.toLowerCase()}.`);
+        return;
+      }
+      if (!dato.firma || dato.nombre.trim().length < 2) {
+        setError(`${f.rol}: falta ${dato.firma ? 'el nombre' : 'la firma'}.`);
+        return;
+      }
+      firmasDeLosDemas.push({ rol: f.rol, nombre: dato.nombre.trim(), documento: dato.documento.trim() || null, signature: dato.firma });
+    }
 
     setGuardando(true);
     setError(null);
@@ -147,6 +233,8 @@ export function FirmarConsentimiento({
         patientId: quienFirma.id,
         signature: firma,
         notes: notas || null,
+        campos: valores,
+        otrasFirmas: firmasDeLosDemas,
       });
       onFirmado();
     } catch (caught) {
@@ -272,8 +360,45 @@ export function FirmarConsentimiento({
             archivos mientras alguien buscaba la pestaña.
           */}
           <div className="mt-5 max-h-72 overflow-y-auto rounded-2xl border border-line bg-cream/40 p-6">
-            <TextoConsentimiento texto={elegida.body} />
+            <TextoConsentimiento texto={textoLleno} />
           </div>
+
+          {/* ---- Los espacios en blanco del documento (23/12) ---------- */}
+          {camposParaLlenar.length > 0 && (
+            <div className="mt-5 rounded-2xl border border-line p-4">
+              <p className="text-sm font-medium">Espacios para llenar</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Los que se pudieron se llenaron solos. Lo que quede vacío sale en el PDF como raya, igual
+                que en el papel.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {camposParaLlenar.map((c, n) => (
+                  <Fragment key={c.indice}>
+                  {/* Un apartado nuevo del documento (la lista de chequeo…): su título, a lo ancho. */}
+                  {n > 0 && camposParaLlenar[n - 1].seccion !== c.seccion && c.seccion && (
+                    <p className="pt-2 text-[0.7rem] font-semibold uppercase tracking-wide text-muted sm:col-span-2">
+                      {c.seccion}
+                    </p>
+                  )}
+                  <label className="block text-sm">
+                    <span className="mb-1 block text-xs text-ink/80">{c.etiqueta}</span>
+                    <input
+                      value={valores[c.indice] ?? ''}
+                      onChange={(e) =>
+                        setValores((antes) => {
+                          const nuevos = [...antes];
+                          nuevos[c.indice] = e.target.value;
+                          return nuevos;
+                        })
+                      }
+                      className="field"
+                    />
+                  </label>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          )}
 
           <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">
             <input
@@ -290,8 +415,41 @@ export function FirmarConsentimiento({
 
           <div className="mt-5">
             <span className="field-label">Firma del paciente *</span>
-            <FirmaPad valor={firma} onCambio={setFirma} />
+            <FirmaPad valor={firma} onCambio={setFirma} ayuda="Firma con el dedo o con el lápiz. Sale en el PDF donde el documento dice que firma el paciente." />
           </div>
+
+          {/* ---- Los demás que firman, como dice el documento (23/12) ---- */}
+          {otros.map((f) => {
+            const dato = otrasFirmas[f.rol] ?? { nombre: '', documento: '', firma: null };
+            const cambiar = (parcial: Partial<OtraFirma>) =>
+              setOtrasFirmas((antes) => ({ ...antes, [f.rol]: { ...dato, ...parcial } }));
+            return (
+              <div key={f.rol} className="mt-5 rounded-2xl border border-line p-4">
+                <p className="text-sm font-medium">
+                  {f.rol} {f.opcional ? <span className="font-normal text-muted">(opcional)</span> : '*'}
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <input
+                    value={dato.nombre}
+                    onChange={(e) => cambiar({ nombre: e.target.value })}
+                    placeholder="Nombre completo"
+                    className="field"
+                    aria-label={`Nombre de ${f.rol.toLowerCase()}`}
+                  />
+                  <input
+                    value={dato.documento}
+                    onChange={(e) => cambiar({ documento: e.target.value })}
+                    placeholder="Cédula (opcional)"
+                    className="field"
+                    aria-label={`Cédula de ${f.rol.toLowerCase()}`}
+                  />
+                </div>
+                <div className="mt-3">
+                  <FirmaPad valor={dato.firma} onCambio={(v) => cambiar({ firma: v })} ayuda={`Firma de ${f.rol.toLowerCase()}.`} />
+                </div>
+              </div>
+            );
+          })}
 
           <div className="mt-5">
             <label htmlFor="firma-notas" className="field-label">

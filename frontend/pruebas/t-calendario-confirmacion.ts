@@ -48,6 +48,12 @@ const en = (dias: number, h = 21) => {
   const d = new Date(Date.now() + dias * 86_400_000);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, 0));
 };
+/* Un día hábil desde `dias` en adelante: ni domingo ni festivo (el 1 de enero caía a 9 días del 23/12). */
+const enHabil = (dias: number) => {
+  let d = dias;
+  while (new Date(Date.now() + d * 86_400_000).getUTCDay() === 0 || festivoDe(en(d).toISOString().slice(0, 10))) d += 1;
+  return en(d);
+};
 const evento = (id: string, titulo: string, inicio: Date) => ({ id: `${id}-${sufijo}`, titulo, descripcion: null, inicio, fin: new Date(inicio.getTime() + 3600_000), htmlLink: null });
 
 async function limpiar() {
@@ -61,7 +67,7 @@ await limpiar();
 
 console.log('\n1) Elvira: el evento sin teléfono se une a SU ficha, no crea otra');
 const ficha = await prisma.patient.create({ data: { fullName: NOMBRE, phone: TEL_FICHA, publicToken: `pt-a-${sufijo}` } });
-g.__eventosDelCalendario = [evento('ev-elvira', `Cita : ${NOMBRE.toLowerCase()} - mesoterapia`, en(9))];
+g.__eventosDelCalendario = [evento('ev-elvira', `Cita : ${NOMBRE.toLowerCase()} - mesoterapia`, enHabil(9))];
 const r1 = await importarCitasDelCalendario();
 const deAndrea = await prisma.appointment.findFirst({ where: { googleEventId: `ev-elvira-${sufijo}` } });
 ok(deAndrea?.patientId === ficha.id, '⚠ la cita queda en la ficha que ya existía', String(deAndrea?.patientId));
@@ -72,7 +78,7 @@ ok(r1.creadas[0]?.avisos.some((a) => /teléfono: se tomó el de su ficha/.test(a
 console.log('\n2) Dos fichas con el mismo nombre: no se adivina');
 await prisma.patient.create({ data: { fullName: `Acosta Homonimo${sufijo}`, phone: '573001110001', publicToken: `pt-l1-${sufijo}` } });
 await prisma.patient.create({ data: { fullName: `acosta homónimo${sufijo}`, phone: '573001110002', publicToken: `pt-l2-${sufijo}` } });
-g.__eventosDelCalendario = [evento('ev-acosta', `Cita: Acosta Homonimo${sufijo} - meso`, en(9))];
+g.__eventosDelCalendario = [evento('ev-acosta', `Cita: Acosta Homonimo${sufijo} - meso`, enHabil(9))];
 const r2 = await importarCitasDelCalendario();
 const deLuis = await prisma.appointment.findFirst({ where: { googleEventId: `ev-acosta-${sufijo}` } });
 ok(deLuis !== null && deLuis.patientId === null && deLuis.contactPhone === '', 'la cita entra sin ficha y sin teléfono', String(deLuis?.patientId));
@@ -80,7 +86,7 @@ ok((await prisma.patient.count({ where: { fullName: { startsWith: 'acosta', mode
 ok(r2.creadas[0]?.avisos.some((a) => /Hay 2 pacientes que se llaman/.test(a)) ?? false, 'y avisa que escojan cuál', JSON.stringify(r2.creadas[0]?.avisos));
 
 console.log('\n3) Un nombre que no está: ficha nueva, como antes');
-g.__eventosDelCalendario = [evento('ev-nueva', `Cita: Persona Nueva${sufijo} 3005556677 meso`, en(10))];
+g.__eventosDelCalendario = [evento('ev-nueva', `Cita: Persona Nueva${sufijo} 3005556677 meso`, enHabil(10))];
 await importarCitasDelCalendario();
 ok((await prisma.patient.count({ where: { fullName: `Persona Nueva${sufijo}` } })) === 1, 'se crea su ficha');
 

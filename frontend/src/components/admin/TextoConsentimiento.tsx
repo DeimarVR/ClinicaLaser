@@ -1,3 +1,5 @@
+import { esNegrita, marcaDeFirmas, sinMarcas } from '@/lib/consentimientoCampos';
+
 /**
  * El texto de un consentimiento, con el mismo formato que tendrá impreso.
  *
@@ -16,10 +18,30 @@ export function TextoConsentimiento({ texto }: { texto: string }) {
   return (
     <div className="space-y-2 text-sm leading-relaxed text-ink/85">
       {lineas.map((cruda, indice) => {
-        const linea = cruda.trim();
-        const clave = `${indice}-${linea.slice(0, 24)}`;
+        const conMarcas = cruda.trim();
+        const clave = `${indice}-${conMarcas.slice(0, 24)}`;
 
-        if (!linea) return <div key={clave} className="h-2" aria-hidden />;
+        if (!conMarcas) return <div key={clave} className="h-2" aria-hidden />;
+
+        /* Dónde firman (23/12): en pantalla, un aviso; en el PDF, las firmas. */
+        const quienes = marcaDeFirmas(conMarcas);
+        if (quienes) {
+          return (
+            <p key={clave} className="rounded-xl border border-dashed border-brand-300 px-3 py-2 text-xs text-brand-800">
+              Aquí van las firmas: {quienes.map((q) => (q.opcional ? `${q.rol} (opcional)` : q.rol)).join(', ')}.
+            </p>
+          );
+        }
+
+        if (esNegrita(conMarcas)) {
+          return (
+            <p key={clave} className="pt-2 font-semibold text-ink">
+              {sinMarcas(conMarcas)}
+            </p>
+          );
+        }
+
+        const linea = sinMarcas(conMarcas);
 
         if (/^[-*•]\s+/.test(linea)) {
           return (
@@ -33,7 +55,9 @@ export function TextoConsentimiento({ texto }: { texto: string }) {
         }
 
         const letras = linea.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
-        const esTitulo = letras.length >= 3 && letras === letras.toUpperCase() && linea.length <= 90;
+        /* «CAMPO: lo que se escribió» es un dato, no un título (23/12). */
+    const esDato = /:\s*\S/.test(linea);
+    const esTitulo = letras.length >= 3 && letras === letras.toUpperCase() && linea.length <= 90 && !esDato;
 
         if (esTitulo) {
           return (

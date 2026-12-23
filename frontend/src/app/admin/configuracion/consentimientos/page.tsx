@@ -55,6 +55,34 @@ export default function PlantillasConsentimientoPage() {
   const [creando, setCreando] = useState(false);
   const [leyendo, setLeyendo] = useState<Plantilla | null>(null);
 
+  /* LOS DE LA CLÍNICA, TAL CUAL (23/12): se agregan con un botón cada uno. */
+  const [deLaClinica, setDeLaClinica] = useState<
+    Array<{ clave: string; nombre: string; descripcion: string; medico: string; agregado: boolean }>
+  >([]);
+  const [agregando, setAgregando] = useState<string | null>(null);
+  const cargarDeLaClinica = useCallback(() => {
+    void api
+      .get<{ items: typeof deLaClinica }>('/api/consentimientos/de-la-clinica')
+      .then((d) => setDeLaClinica(d.items))
+      .catch(() => setDeLaClinica([]));
+  }, []);
+  useEffect(() => cargarDeLaClinica(), [cargarDeLaClinica]);
+
+  async function agregarDeLaClinica(clave: string) {
+    setAgregando(clave);
+    setError(null);
+    try {
+      await api.post('/api/consentimientos/de-la-clinica', { clave });
+      setAviso('Listo: el consentimiento quedó agregado tal cual lo mandó la clínica.');
+      cargarDeLaClinica();
+      await cargar();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo agregar');
+    } finally {
+      setAgregando(null);
+    }
+  }
+
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(null);
@@ -183,6 +211,41 @@ export default function PlantillasConsentimientoPage() {
         </Link>{' '}
         está en el menú, y también hay un botón en la ficha de cada paciente.
       </p>
+
+      {deLaClinica.some((d) => !d.agregado) && (
+        <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="font-display text-lg">Los consentimientos de la clínica</h2>
+          <p className="mt-1 text-sm text-muted">
+            Los documentos que mandó la clínica, con su texto tal cual. Al agregarlos quedan listos para
+            firmar: los espacios en blanco se llenan en la tablet y firman todos los que el documento nombra.
+          </p>
+          <ul className="mt-4 divide-y divide-line">
+            {deLaClinica.map((d) => (
+              <li key={d.clave} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{d.nombre}</p>
+                  <p className="text-xs text-muted">
+                    {d.medico === 'doctor' ? 'Doctor' : 'Doctora'} · {d.descripcion}
+                  </p>
+                </div>
+                {d.agregado ? (
+                  <span className="text-sm text-muted">Ya está</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void agregarDeLaClinica(d.clave)}
+                    disabled={agregando !== null}
+                    className="btn-outline px-4 py-2 text-sm"
+                  >
+                    {agregando === d.clave ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />}
+                    Agregar
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-6">
         <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted">

@@ -40,4 +40,18 @@ export const firmaSchema = z.object({
   templateVersion: z.number().int().min(1).optional(),
   professionalName: z.string().trim().max(120).optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
+  /** Lo que se escribió en cada espacio en blanco del documento, en orden (23/12). */
+  campos: z.array(z.string().max(400)).max(150).optional(),
+  /** Las firmas de los demás: testigo, médico, auxiliar… (23/12). */
+  otrasFirmas: z
+    .array(
+      z.object({
+        rol: z.string().trim().min(2).max(80),
+        nombre: z.string().trim().min(2, 'Falta el nombre de quien firma').max(120),
+        documento: z.string().trim().max(30).optional().nullable(),
+        signature: z.string().min(50, 'Falta una firma').max(600_000, 'La firma es demasiado pesada'),
+      }),
+    )
+    .max(6)
+    .optional(),
 });

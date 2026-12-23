@@ -653,18 +653,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             aria-pressed={activo}
                             title={op.label}
                             onClick={() => elegirMedico(op.slug)}
-                            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg px-1 text-[0.8rem] font-semibold transition-colors ${
-                              activo ? 'bg-brand-900 text-white' : 'text-ink hover:bg-surface'
+                            className={`flex h-10 min-w-0 flex-col items-center justify-center rounded-lg px-1 text-[0.78rem] font-semibold transition-colors ${
+                              activo ? 'text-white' : 'text-ink hover:bg-surface'
                             }`}
+                            style={activo ? { background: op.color || 'rgb(var(--brand-900))' } : undefined}
                           >
-                            {op.color && (
-                              <span
-                                aria-hidden
-                                className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
-                                style={{ background: op.color }}
-                              />
+                            <span className={`truncate ${plegada ? 'lg:sr-only' : ''}`}>{op.label}</span>
+                            {/* El color de cada médico, el mismo de sus citas en la agenda. */}
+                            {op.color && !activo && (
+                              <span aria-hidden className="mt-0.5 h-1 w-5 rounded-full" style={{ background: op.color }} />
                             )}
-                            <span className={plegada ? 'lg:sr-only' : ''}>{op.label}</span>
                           </button>
                         );
                       },
@@ -867,9 +865,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 /*
                   Al cambiar de médico la página se vuelve a montar y pide sus
                   datos otra vez: así ninguna pantalla tiene que escuchar el
-                  selector por su cuenta.
+                  selector por su cuenta. La agenda no: ella misma recarga y así
+                  no se pierde la semana que se estaba mirando.
                 */
-                <Fragment key={medicoElegido}>{children}</Fragment>
+                <Fragment key={pathname.startsWith('/admin/citas') ? 'agenda' : medicoElegido}>{children}</Fragment>
               ) : (
                 <div className="mx-auto max-w-md rounded-2xl border border-line bg-surface px-6 py-16 text-center">
                   <Lock className="mx-auto h-7 w-7 text-brand-300" strokeWidth={1.5} aria-hidden />

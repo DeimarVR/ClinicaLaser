@@ -608,7 +608,9 @@ export default function CitasPage() {
     } finally {
       setCargandoCalendario(false);
     }
-  }, [primerDia, ultimoDia]);
+    // El médico va en el encabezado de cada llamada: cambiarlo tiene que volver a pedir la agenda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primerDia, ultimoDia, medicoElegido]);
 
   useEffect(() => {
     if (!direccionLeida || vista === 'lista') return;
@@ -642,7 +644,9 @@ export default function CitasPage() {
     } finally {
       setLoading(false);
     }
-  }, [query, statusFilter, periodo, dia]);
+    // El médico va en el encabezado de cada llamada: cambiarlo tiene que volver a pedir la agenda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, statusFilter, periodo, dia, medicoElegido]);
 
   /** Recarga lo que se esté viendo: el calendario o la lista. */
   const recargar = useCallback(() => {
