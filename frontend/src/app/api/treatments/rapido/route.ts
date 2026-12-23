@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
+import { filtroDeMedico, medicoPorDefecto } from '@/server/modules/medicos/medicos.service';
 import { body, requireRole, route } from '@/server/http';
 import { aSlug, slugLibre } from '@/server/lib/tratamientos';
 import { servicioRapidoSchema } from '../esquema';
@@ -17,8 +18,11 @@ export const dynamic = 'force-dynamic';
  * duración salen de aquí.
  */
 export const POST = route(async (req) => {
-  requireRole(req, Role.ADMIN, Role.PROFESIONAL);
+  const sesion = requireRole(req, Role.ADMIN, Role.PROFESIONAL);
   const datos = await body(req, servicioRapidoSchema);
+  /* De quién es: del médico que lo crea, del elegido arriba en el panel, o del de por defecto (23/12). */
+  const professionalId =
+    (await filtroDeMedico(req, sesion)) ?? (await medicoPorDefecto())?.id ?? null;
 
   const servicio = await prisma.service.create({
     data: {
@@ -36,6 +40,7 @@ export const POST = route(async (req) => {
       category: datos.category,
       active: true,
       published: false,
+      professionalId,
     },
   });
 

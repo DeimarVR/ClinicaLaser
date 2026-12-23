@@ -2,6 +2,7 @@ import { DocumentStatus, DocumentType, PaymentMethod, Prisma } from '@prisma/cli
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/httpError';
+import { medicoPorId, type Medico } from '@/server/modules/medicos/medicos.service';
 import { parseZonedDateTime, toZonedDateKey } from '../../lib/datetime';
 import { condicionPorNumero } from '../../lib/numeroDeDocumento';
 import { variantesDeAcento } from '../../lib/acentos';
@@ -44,6 +45,11 @@ export interface DocumentoEntrada {
   notes?: string | null;
   signature?: string | null;
   signedBy?: string | null;
+  /**
+   * De qué médico es (23/12): cada uno lleva su numeración, su caja y su
+   * cartera. Sin él, el de por defecto.
+   */
+  professionalId?: string | null;
 }
 
 /**
@@ -85,10 +91,19 @@ export function calcularTotales(items: LineaEntrada[], discount = 0, deposit = 0
  * falla a medias, mientras que el otro deja DUPLICADOS. En numeración de
  * facturas un hueco se explica; dos facturas con el mismo número, no.
  */
-async function siguienteNumero(tx: Prisma.TransactionClient): Promise<number> {
+/**
+ * El contador de cada médico. El de por defecto sigue con el de siempre
+ * (`invoice_counter`), para que su numeración no salte al separar.
+ */
+function claveDelContador(medico: Medico | null): string {
+  return !medico || medico.isDefault ? 'invoice_counter' : `invoice_counter:${medico.slug}`;
+}
+
+async function siguienteNumero(tx: Prisma.TransactionClient, medico: Medico | null): Promise<number> {
+  const clave = claveDelContador(medico);
   const filas = await tx.$queryRaw<Array<{ value: string }>>`
     INSERT INTO settings (key, value, "updatedAt")
-    VALUES ('invoice_counter', '1', now())
+    VALUES (${clave}, '1', now())
     ON CONFLICT (key) DO UPDATE
       SET value = (settings.value::int + 1)::text, "updatedAt" = now()
     RETURNING value
@@ -135,6 +150,7 @@ export async function crear(datos: DocumentoEntrada, createdById?: string) {
   const abono = datos.deposit ?? 0;
   const cobraAlEmitir = abono > 0 && datos.type === DocumentType.FACTURA;
   const cobradoEn = momentoDelAbono(datos.issueDate);
+  const medico = await medicoPorId(datos.professionalId ?? null);
 
   return prisma.$transaction(async (tx) => {
     /**
@@ -145,13 +161,15 @@ export async function crear(datos: DocumentoEntrada, createdById?: string) {
      * Emitir SIN abono no toca dinero y se permite: la fecha de la factura es
      * un dato de venta, no de caja.
      */
-    if (cobraAlEmitir) await caja.exigirDiaAbierto(cobradoEn, tx);
+    if (cobraAlEmitir) await caja.exigirDiaAbierto(cobradoEn, tx, medico?.id ?? null);
 
-    const number = await siguienteNumero(tx);
+    const number = await siguienteNumero(tx, medico);
 
     const documento = await tx.invoice.create({
       data: {
         number,
+        series: medico?.invoiceSeries ?? 'CL',
+        professionalId: medico?.id ?? null,
         type: datos.type,
         issueDate: datos.issueDate,
         patientId: datos.patientId ?? null,
@@ -358,6 +376,8 @@ export interface FiltroListado {
   hasta?: Date;
   take: number;
   skip: number;
+  /** Solo las de un médico (el selector del panel). Sin él, las de todos. */
+  medicoId?: string | null;
 }
 
 /*
@@ -403,7 +423,9 @@ function porNombreDelCliente(q: string): Prisma.InvoiceWhereInput {
 }
 
 export async function listar(filtro: FiltroListado) {
+  const deEseMedico = await caja.dondeFacturaDe(filtro.medicoId ?? null);
   const where: Prisma.InvoiceWhereInput = {
+    ...(filtro.medicoId ? { AND: [deEseMedico] } : {}),
     ...(filtro.type ? { type: filtro.type } : {}),
     ...(filtro.status ? { status: filtro.status } : {}),
     ...(filtro.desde || filtro.hasta
@@ -437,6 +459,7 @@ export async function listar(filtro: FiltroListado) {
       include: {
         items: { orderBy: { sortOrder: 'asc' } },
         patient: { select: { id: true, fullName: true } },
+        professional: { select: { id: true, slug: true, label: true, color: true } },
         /**
          * Los abonos, para poder decir CÓMO se pagó cada factura sin abrirla.
          *

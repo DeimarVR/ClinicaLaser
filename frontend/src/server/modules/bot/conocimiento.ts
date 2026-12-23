@@ -1,4 +1,5 @@
 import { env } from '@/server/config/env';
+import { medicoPorDefecto } from '@/server/modules/medicos/medicos.service';
 import { esValoracionVirtual } from '@/lib/valoracionVirtual';
 import { prisma } from '@/server/lib/prisma';
 import { DIAS, hoyEnLaClinica } from '../asistente/lenguaje';
@@ -88,6 +89,13 @@ export interface PreguntaDelCentro {
   respuesta: string;
   /** Un archivo que sale detrás de la respuesta: el video de cómo llegar, por ejemplo. */
   adjunto?: Adjunto;
+}
+
+/** «18:00» con citas de 60 min → «17:00». */
+function ultimaCita(cierre: string, paso: number): string {
+  const [h, m] = cierre.split(':').map(Number);
+  const total = h * 60 + m - paso;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 export interface Conocimiento {
@@ -187,7 +195,24 @@ export async function conocimiento(): Promise<Conocimiento> {
    * la semana se cuenta desde el lunes. Si se listara en el orden de la tabla,
    * el bot diría «domingo, lunes, martes…» y suena a traducción.
    */
-  const ordenados = [...horas].sort(
+  /*
+   * EL HORARIO DE LA DOCTORA (23/12). El bot es el de su número, así que dice
+   * su horario: citas a la hora en punto, mañana y tarde, sábado hasta las 11.
+   * Sin horario propio, el de «Horarios» del panel, como siempre.
+   */
+  const deLaDoctora = await medicoPorDefecto().catch(() => null);
+  const horasDelBot = deLaDoctora?.horario
+    ? Object.entries(deLaDoctora.horario)
+        .filter(([, h]) => Boolean(h))
+        .map(([dia, h]) => ({
+          dayOfWeek: Number(dia),
+          openTime: h!.open,
+          closeTime: h!.close,
+          breakStart: h!.breakStart ?? null,
+          breakEnd: h!.breakEnd ?? null,
+        }))
+    : horas;
+  const ordenados = [...horasDelBot].sort(
     (a, b) => ((a.dayOfWeek + 6) % 7) - ((b.dayOfWeek + 6) % 7),
   );
 
@@ -200,8 +225,10 @@ export async function conocimiento(): Promise<Conocimiento> {
       const pausa =
         h.breakStart && h.breakEnd ? ` (se cierra de ${h.breakStart} a ${h.breakEnd})` : '';
       /* El domingo solo se opera: ver `esCirugiaDeTrasplante`. */
-      const soloTrasplantes = h.dayOfWeek === 0 ? ' (solo trasplantes, nada más)' : '';
-      return `${DIAS[h.dayOfWeek]}: ${h.openTime} a ${h.closeTime}${pausa}${soloTrasplantes}`;
+      const soloTrasplantes = h.dayOfWeek === 0 && !deLaDoctora?.horario ? ' (solo trasplantes, nada más)' : '';
+      /* Con la doctora, una cita por hora en punto: la última empieza una hora antes del cierre. */
+      const ultima = deLaDoctora?.horario && deLaDoctora.slotStepMin >= 60 ? ` (última cita a las ${ultimaCita(h.closeTime, deLaDoctora.slotStepMin)})` : '';
+      return `${DIAS[h.dayOfWeek]}: ${h.openTime} a ${h.closeTime}${pausa}${ultima}${soloTrasplantes}`;
     }),
     /* La valoración virtual no la agenda el bot: la cuadra la doctora (13/11, ver `lib/valoracionVirtual.ts`). */
     tratamientos: servicios.filter((s) => !esValoracionVirtual(s.name)).map((s) => ({

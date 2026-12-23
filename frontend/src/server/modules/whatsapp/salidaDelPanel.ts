@@ -267,15 +267,21 @@ export interface RecordatorioEnviado {
   texto: string;
   /** El `wamid` que devolvió Meta, si lo devolvió. */
   messageId: string | null;
-  /** La cita que este recordatorio anuncia. */
-  citaId: string;
+  /** La cita que este recordatorio anuncia. Null en el de saldo pendiente (23/12). */
+  citaId: string | null;
   ahora: Date;
   /**
    * Qué aviso fue. La confirmación que sale al crear la cita también se
    * escribe en la conversación: si no, el panel no la mostraba, no había hilo
    * donde pulsar «Recordarle la cita» y no se podía ver si Meta la entregó.
    */
-  origen?: 'recordatorio' | 'confirmacion' | 'reenganche' | 'confirmar-asistencia' | 'valoracion-virtual';
+  origen?:
+    | 'recordatorio'
+    | 'confirmacion'
+    | 'reenganche'
+    | 'confirmar-asistencia'
+    | 'valoracion-virtual'
+    | 'saldo-pendiente';
 }
 
 /**
@@ -325,7 +331,7 @@ export async function registrarRecordatorio(datos: RecordatorioEnviado): Promise
          * registro en vez de en la pantalla. Un recordatorio por cita, que es
          * lo que hay.
          */
-        wamid: datos.messageId ?? `${datos.origen ?? 'recordatorio'}.${datos.citaId}`,
+        wamid: datos.messageId ?? `${datos.origen ?? 'recordatorio'}.${datos.citaId ?? datos.ahora.getTime()}`,
         fromPhone: datos.telefono,
         fromUserId: null,
         /*

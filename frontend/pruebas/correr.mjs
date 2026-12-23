@@ -34,6 +34,29 @@ if (!lista.length) {
   process.exit(1);
 }
 
+/*
+ * LOS DOS MÉDICOS (23/12). La migración deja a la doctora con su horario real
+ * (una cita por hora en punto). Las pruebas de antes miden el motor general
+ * —media hora, dos a la vez—, así que aquí los médicos arrancan SIN horario
+ * propio, que es justo cuando se usa ese motor. `t-dos-medicos` pone el horario
+ * de verdad y lo prueba; al terminar lo deja como estaba.
+ */
+{
+  const { default: pg } = await import('./node_modules/pg/lib/index.js');
+  const url = process.env.PRUEBAS_DATABASE_URL ?? 'postgresql://clinilaser@127.0.0.1:5433/clinilaser';
+  const cliente = new pg.Client({ connectionString: url });
+  try {
+    await cliente.connect();
+    await cliente.query(
+      'UPDATE "professionals" SET "hours" = NULL, "slotStepMin" = 30, "capacity" = 2, "usesGoogleCalendar" = true',
+    );
+  } catch {
+    /* Una base sin la tabla todavía: nada que ajustar. */
+  } finally {
+    await cliente.end().catch(() => {});
+  }
+}
+
 const fallidas = [];
 const inicio = Date.now();
 for (const t of lista) {

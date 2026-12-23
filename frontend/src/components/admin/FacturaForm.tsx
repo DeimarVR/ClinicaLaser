@@ -8,6 +8,7 @@ import { FirmaPad } from './FirmaPad';
 import { NombrePacienteHoja } from './NombrePacienteHoja';
 import { CampoConSugerencias } from '@/components/ui/CampoConSugerencias';
 import { api, ApiError } from '@/lib/apiClient';
+import { medicoElegido as leerMedicoElegido, type MedicoDelPanel } from '@/lib/medicoElegido';
 import { comoSeDiceLaPromocion, descuentoPorPromociones, type Promocion } from '@/lib/promociones';
 import { fechaLarga, formatCop } from '@/lib/format';
 import {
@@ -230,6 +231,26 @@ export function FacturaForm({ documento, cliente, lineaInicial }: Props) {
   const [firmante, setFirmante] = useState(documento?.signedBy ?? '');
 
   const [guardando, setGuardando] = useState(false);
+  /*
+   * DE QUÉ MÉDICO ES (23/12): cada uno factura con su numeración. Arranca en el
+   * médico elegido arriba en el panel; con «Todos» hay que escogerlo. Al
+   * editar no se cambia: moverla de numeración no se arregla sin anular.
+   */
+  const [medicos, setMedicos] = useState<{ items: MedicoDelPanel[]; propio: string | null }>({ items: [], propio: null });
+  const [medico, setMedico] = useState<string | null>(null);
+  useEffect(() => {
+    if (documento) return;
+    api
+      .get<{ items: MedicoDelPanel[]; propio: string | null }>('/api/medicos')
+      .then((d) => {
+        setMedicos(d);
+        const elegido = leerMedicoElegido();
+        if (elegido !== 'todos' && d.items.some((m) => m.slug === elegido)) setMedico(elegido);
+        else if (d.items.length === 1) setMedico(d.items[0].slug);
+      })
+      .catch(() => {});
+  }, [documento]);
+  const escogeMedico = !documento && !medicos.propio && medicos.items.length > 1;
   const [error, setError] = useState<string | null>(null);
 
   /**
@@ -523,6 +544,10 @@ export function FacturaForm({ documento, cliente, lineaInicial }: Props) {
       setError('Escribe el nombre del cliente.');
       return;
     }
+    if (escogeMedico && !medico) {
+      setError('Escoge de qué médico es: cada uno factura con su propia numeración.');
+      return;
+    }
 
     const cuerpo = {
       type: tipo,
@@ -543,6 +568,7 @@ export function FacturaForm({ documento, cliente, lineaInicial }: Props) {
       notes: notas.trim() || null,
       signature: firma,
       signedBy: firmante.trim() || null,
+      ...(escogeMedico && medico ? { medico } : {}),
     };
 
     setGuardando(true);
@@ -586,6 +612,30 @@ export function FacturaForm({ documento, cliente, lineaInicial }: Props) {
 
       {/* ---- Tipo, número y fecha ------------------------------------- */}
       <section className="rounded-2xl border border-line bg-surface p-6">
+        {escogeMedico && (
+          <div className="mb-6">
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted">
+              De qué médico es
+            </span>
+            <div className="flex max-w-md rounded-xl border border-line p-1" role="group" aria-label="Médico de la factura">
+              {medicos.items.map((m) => (
+                <button
+                  key={m.slug}
+                  type="button"
+                  onClick={() => setMedico(m.slug)}
+                  aria-pressed={medico === m.slug}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    medico === m.slug ? 'text-white' : 'text-ink/70 hover:bg-brand-50'
+                  }`}
+                  style={medico === m.slug ? { background: m.color } : undefined}
+                >
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: medico === m.slug ? '#fff' : m.color }} />
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="grid gap-6 sm:grid-cols-3">
           <div>
             <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted">

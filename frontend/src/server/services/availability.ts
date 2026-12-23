@@ -26,6 +26,7 @@ import {
 } from '../lib/datetime';
 import { getBusyIntervals, ocupadosDelCalendario } from './googleCalendar';
 import { festivoDe, festivosEntre } from '@/lib/festivos';
+import { dondeServicioDe, medicoDelServicio, type HorarioDelDia, type Medico } from '@/server/modules/medicos/medicos.service';
 
 /** Granularidad de la grilla de horarios que se ofrece en la web. */
 const SLOT_STEP_MINUTES = 30;
@@ -198,13 +199,21 @@ async function ocupadoEnGoogle(from: Date, to: Date): Promise<BusyRange[]> {
   return eventos.filter((e) => !deCitas.has(e.id)).map(({ start, end }) => ({ start, end }));
 }
 
-async function collectBusyRanges(from: Date, to: Date): Promise<Ocupacion> {
+async function collectBusyRanges(from: Date, to: Date, medico: Medico | null = null): Promise<Ocupacion> {
+  /*
+   * DOS MÉDICOS (23/12): cada uno tiene su agenda. Las citas del otro no le
+   * quitan cupo, y el Google Calendar conectado tapa solo al médico que lo usa.
+   * Los bloqueos del centro (vacaciones, cierres) tapan a los dos.
+   */
+  const deEseMedico = medico ? { service: await dondeServicioDe(medico.id) } : {};
+  const conGoogle = !medico || medico.usesGoogleCalendar;
   const [appointments, blackouts, googleBusy] = await Promise.all([
     prisma.appointment.findMany({
       where: {
         startsAt: { lt: to },
         endsAt: { gt: from },
         status: { in: [AppointmentStatus.PENDIENTE, AppointmentStatus.CONFIRMADA] },
+        ...deEseMedico,
       },
       select: { id: true, startsAt: true, endsAt: true },
     }),
@@ -212,7 +221,7 @@ async function collectBusyRanges(from: Date, to: Date): Promise<Ocupacion> {
       where: { startsAt: { lt: to }, endsAt: { gt: from } },
       select: { startsAt: true, endsAt: true },
     }),
-    ocupadoEnGoogle(from, to),
+    conGoogle ? ocupadoEnGoogle(from, to) : Promise.resolve([] as BusyRange[]),
   ]);
 
   return {
@@ -292,6 +301,42 @@ export async function getHoursByDay(): Promise<
     };
   }
   return map;
+}
+
+/**
+ * El horario de un médico: el suyo si lo tiene, si no el del centro. Para la
+ * web y el bot (`publico`), el día termina donde dice `webUntil`: el resto de
+ * la tarde se agenda solo desde el panel (el doctor, con pago anticipado).
+ */
+export async function horarioDe(
+  medico: Medico | null,
+  publico: boolean,
+): Promise<Record<number, HorarioDelDia | undefined>> {
+  const base: Record<number, HorarioDelDia | undefined> = medico?.horario ?? (await getHoursByDay());
+  if (!publico) return base;
+  const recortado: Record<number, HorarioDelDia | undefined> = {};
+  for (const [dia, h] of Object.entries(base)) {
+    if (!h) continue;
+    if (!h.webUntil || timeToMinutes(h.webUntil) >= timeToMinutes(h.close)) {
+      recortado[Number(dia)] = h;
+      continue;
+    }
+    const cierre = h.webUntil;
+    const sinPausa = h.breakStart && timeToMinutes(h.breakStart) >= timeToMinutes(cierre);
+    recortado[Number(dia)] = {
+      open: h.open,
+      close: cierre,
+      ...(h.breakStart && h.breakEnd && !sinPausa ? { breakStart: h.breakStart, breakEnd: h.breakEnd } : {}),
+    };
+  }
+  return recortado;
+}
+
+/** Cada cuánto empieza una cita y cuántos pacientes caben a la vez, según el médico. */
+function pasoYCupos(medico: Medico | null): { paso: number; cupos: number } {
+  return medico
+    ? { paso: medico.slotStepMin, cupos: medico.capacity }
+    : { paso: SLOT_STEP_MINUTES, cupos: PACIENTES_A_LA_VEZ };
 }
 
 export interface AvailabilityQuery {
@@ -392,9 +437,11 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
   const maxBookable = query.desdeElPanel ? null : addDays(ahora, MAX_ADVANCE_DAYS);
   const earliest = query.desdeElPanel ? ahora : addMinutes(ahora, MIN_LEAD_TIME_MINUTES);
 
+  const medico = await medicoDelServicio(query.servicio ? { name: query.servicio } : null).catch(() => null);
+  const { paso, cupos } = pasoYCupos(medico);
   const [busy, hoursByDay, cerradosParaLaDoctora, conTrasplante] = await Promise.all([
-    collectBusyRanges(rangeStart, rangeEnd),
-    getHoursByDay(),
+    collectBusyRanges(rangeStart, rangeEnd, medico),
+    horarioDe(medico, !query.desdeElPanel),
     cerradosPara(query, query.fromDate, toZonedDateKey(addDays(rangeStart, days - 1), timeZone)),
     diasConTrasplante(rangeStart, rangeEnd).catch(() => new Map<string, string>()),
   ]);
@@ -450,7 +497,8 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
     // solo cambia en los procedimientos de día completo.
     const ocupa = duracionDentroDelDia(duration, openMin, closeMin);
 
-    for (let minute = openMin; minute + ocupa <= closeMin; minute += SLOT_STEP_MINUTES) {
+    /* Las citas arrancan en múltiplos del paso desde la apertura (la doctora: en punto). */
+    for (let minute = openMin; minute + ocupa <= closeMin; minute += paso) {
       const slotStart = parseZonedDateTime(dateKey, minutesToTime(minute), timeZone);
       /**
        * El hueco se compara con lo que ocupa en el día, no con la duración
@@ -482,7 +530,7 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
        * que restar cupo ahí también.
        */
       const encima = maximoALaVez(busy.citas, slotStart, slotEnd);
-      const cuposLibres = Math.max(0, PACIENTES_A_LA_VEZ - encima);
+      const cuposLibres = Math.max(0, cupos - encima);
       const collides = tapado || cuposLibres === 0;
 
       /**
@@ -507,7 +555,7 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
         endsAt: slotEnd.toISOString(),
         available: motivo === undefined,
         ...(motivo ? { motivo } : {}),
-        cupos: PACIENTES_A_LA_VEZ,
+        cupos,
         // Si está tapado por vacaciones no queda ningún cupo, por mucho que no
         // haya citas: decir «quedan 2» ahí sería mentir.
         cuposLibres: tapado ? 0 : cuposLibres,
@@ -668,11 +716,15 @@ export async function assertSlotIsFree(
     }
   }
 
-  const hoursByDay = await getHoursByDay();
+  const medico = await medicoDelServicio(opciones.servicio ? { name: opciones.servicio } : null).catch(() => null);
+  const { cupos } = pasoYCupos(medico);
+  const hoursByDay = await horarioDe(medico, publico);
   const hours = hoursByDay[dayOfWeek];
 
   if (!hours) {
-    throw HttpError.conflict('Ese día no hay atención en el centro.');
+    throw HttpError.conflict(
+      medico && !medico.isDefault ? `Ese día no hay atención con ${medico.label.toLowerCase() === 'doctor' ? 'el doctor' : medico.name}.` : 'Ese día no hay atención en el centro.',
+    );
   }
 
   const aperturaMin = timeToMinutes(hours.open);
@@ -724,7 +776,7 @@ export async function assertSlotIsFree(
     }
   }
 
-  const busy = await collectBusyRanges(startsAt, endsAt);
+  const busy = await collectBusyRanges(startsAt, endsAt, medico);
 
   if (busy.tapones.some((r) => overlaps(startsAt, endsAt, r.start, r.end))) {
     throw HttpError.conflict('Ese día está bloqueado en la agenda del centro.');
@@ -745,10 +797,12 @@ export async function assertSlotIsFree(
     endsAt,
   );
 
-  if (encima >= PACIENTES_A_LA_VEZ) {
+  if (encima >= cupos) {
     throw HttpError.conflict(
       opciones.desdeElPanel
-        ? `A esa hora ya hay ${encima} pacientes, que es el máximo. Elige otro horario o mueve una de las dos citas.`
+        ? cupos === 1
+          ? 'A esa hora ya hay un paciente con ese médico. Elige otro horario o mueve la otra cita.'
+          : `A esa hora ya hay ${encima} pacientes, que es el máximo. Elige otro horario o mueve una de las citas.`
         : 'Ese horario acaba de llenarse. Elige otro, por favor.',
     );
   }

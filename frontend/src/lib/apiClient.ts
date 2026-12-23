@@ -1,5 +1,7 @@
 'use client';
 
+import { medicoElegido } from './medicoElegido';
+
 /**
  * Cliente HTTP del navegador.
  *
@@ -92,6 +94,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (auth) {
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
+    /* El médico elegido arriba en el panel (ver `medicoElegido.ts`). */
+    const medico = medicoElegido();
+    if (medico !== 'todos') headers['X-Medico'] = medico;
   }
 
   const response = await fetch(path, {

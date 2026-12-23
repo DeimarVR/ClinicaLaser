@@ -55,6 +55,13 @@ export const LEGAL = {
 /** `true` cuando ya se pueden mostrar los datos legales. */
 export const legalCompleto = Boolean(LEGAL.razonSocial && LEGAL.nit);
 
+/**
+ * La versión de la política de tratamiento de datos que acepta quien llena un
+ * formulario de la web. Se guarda junto con la fecha como prueba de la
+ * autorización (Decreto 1377 de 2013). Cambiar la política = cambiar esta fecha.
+ */
+export const POLITICA_DATOS_VERSION = '2026-12-23';
+
 export const SITE = {
   name: 'Clinilaser',
   /**
@@ -73,7 +80,7 @@ export const SITE = {
   instagramUrl: 'https://www.instagram.com/clinilaser_capilarpasto/',
   /** Respaldo. El número real viene de CLINIC_WHATSAPP en el backend. */
   whatsappFallback: '573189079443',
-  addressFallback: 'Carrera 35 # 17-68, Pasto',
+  addressFallback: 'Carrera 35 # 17-68, tercer piso, Pasto',
 } as const;
 
 /**

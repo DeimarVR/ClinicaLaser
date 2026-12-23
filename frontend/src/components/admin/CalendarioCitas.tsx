@@ -12,9 +12,10 @@ import {
   horaCorta,
   rangoVisible,
   tramosCerrados,
-  ubicarDelDia,
+  ubicarPorMedico,
   type HorarioSemanal,
 } from '@/lib/semanaDeCitas';
+import type { MedicoDelPanel } from '@/lib/medicoElegido';
 
 /** Alto de una hora, en píxeles. 40 deja ver una jornada entera sin bajar. */
 const ALTO_HORA = 40;
@@ -28,8 +29,8 @@ const COLOR: Record<Exclude<AppointmentStatus, 'CANCELADA'>, string> = {
 };
 
 export const LEYENDA: Array<{ etiqueta: string; clase: string }> = [
-  { etiqueta: 'Sin confirmar', clase: COLOR.PENDIENTE },
-  { etiqueta: 'Confirmada', clase: COLOR.CONFIRMADA },
+  { etiqueta: 'Sin confirmar (claro)', clase: 'border-dashed border-brand-400 bg-brand-50' },
+  { etiqueta: 'Confirmada (oscuro)', clase: 'border-brand-800 bg-brand-700' },
   { etiqueta: 'Atendida', clase: COLOR.COMPLETADA },
   { etiqueta: 'No asistió', clase: COLOR.NO_ASISTIO },
   { etiqueta: 'Por reprogramar', clase: 'border-dashed border-rose-400 bg-rose-50' },
@@ -67,6 +68,27 @@ export function motivoDeReprogramar(cita: AppointmentListItem): string {
 }
 
 /** Rayado de lo que está cerrado: fuera de horario, pausa o un día bloqueado. */
+/**
+ * EL COLOR DE CADA MÉDICO (23/12), y lo pidieron así: la confirmada, llena y
+ * oscura; la que falta por confirmar, clara y con el borde punteado. Se
+ * distinguen por la luz y el borde, no solo por el tono. Atendida y No asistió
+ * siguen con su color de estado: ahí lo que importa es que ya pasó.
+ */
+function estiloDelMedico(
+  status: AppointmentStatus,
+  color: string | undefined,
+): { clase: string; estilo: CSSProperties; oscura: boolean } | null {
+  if (!color || (status !== 'PENDIENTE' && status !== 'CONFIRMADA')) return null;
+  if (status === 'CONFIRMADA') {
+    return { clase: 'text-white', estilo: { background: color, borderColor: color }, oscura: true };
+  }
+  return {
+    clase: 'border border-dashed',
+    estilo: { background: `${color}1F`, borderColor: color, borderLeftWidth: 3, borderLeftStyle: 'solid' },
+    oscura: false,
+  };
+}
+
 const RAYADO: CSSProperties = {
   backgroundImage:
     'repeating-linear-gradient(45deg, rgb(var(--line) / 0.45) 0 6px, rgb(var(--line) / 0.95) 6px 12px)',
@@ -83,6 +105,8 @@ interface Props {
   /** Las claves de los días que se muestran: uno (vista día) o siete (semana). */
   dias: string[];
   citas: AppointmentListItem[];
+  /** Los médicos de la agenda, en su orden. Con dos o más, cada día lleva un carril por médico. */
+  medicos?: MedicoDelPanel[];
   horario: HorarioSemanal;
   bloqueos: Bloqueo[];
   cerradosDoctora: string[];
@@ -105,7 +129,7 @@ interface Props {
  * Las CANCELADAS no salen: dejaron libre su espacio, y pintarlas encima de la
  * que se agendó en su lugar taparía la que sí viene. Siguen en la vista Lista.
  */
-export function CalendarioCitas({ dias, citas, horario, bloqueos, cerradosDoctora, festivos = [], hoy, onCita, onEspacio }: Props) {
+export function CalendarioCitas({ dias, citas, medicos = [], horario, bloqueos, cerradosDoctora, festivos = [], hoy, onCita, onEspacio }: Props) {
   const vigentes = useMemo(() => citas.filter((c) => c.status !== 'CANCELADA'), [citas]);
   const rango = useMemo(() => rangoVisible(dias, horario, vigentes), [dias, horario, vigentes]);
   const horas = useMemo(() => {
@@ -213,7 +237,9 @@ export function CalendarioCitas({ dias, citas, horario, bloqueos, cerradosDoctor
         </div>
 
         {dias.map((dia) => {
-          const ubicadas = ubicarDelDia(dia, vigentes);
+          const ubicadas = ubicarPorMedico(dia, vigentes, medicos.length > 1 ? medicos.length : 1, (c) =>
+            Math.max(0, medicos.findIndex((m) => m.id === c.service.professional?.id)),
+          );
           return (
             <div
               key={dia}
@@ -248,41 +274,49 @@ export function CalendarioCitas({ dias, citas, horario, bloqueos, cerradosDoctor
                 </div>
               ))}
 
-              {ubicadas.map(({ cita, desde, hasta, carril, carriles }) => {
+              {ubicadas.map(({ cita, desde, hasta, izquierda, ancho }) => {
                 // Menos de una hora no da para dos renglones: va todo en uno.
                 const corta = aPx(hasta) - aPx(desde) < 36;
                 const nueva = recienTraida(cita);
                 const reprogramar = Boolean(cita.porReprogramar);
+                const delMedico = reprogramar ? null : estiloDelMedico(cita.status, cita.service.professional?.color);
                 return (
                   <button
                     key={cita.id}
                     type="button"
                     onClick={() => onCita(cita)}
                     title={`${cita.contactName} · ${horaCorta(desde)} · ${cita.service.name}${
+                      cita.service.professional ? ` · ${cita.service.professional.label}` : ''
+                    }${cita.status === 'CONFIRMADA' ? ' · Confirmada' : cita.status === 'PENDIENTE' ? ' · Sin confirmar' : ''}${
                       reprogramar ? ` · ${motivoDeReprogramar(cita)}` : ''
                     }`}
                     className={`absolute overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left text-[11.5px] leading-tight shadow-sm transition-shadow hover:shadow-lift ${
-                      reprogramar ? POR_REPROGRAMAR : COLOR[cita.status as Exclude<AppointmentStatus, 'CANCELADA'>]
+                      reprogramar
+                        ? POR_REPROGRAMAR
+                        : delMedico
+                          ? delMedico.clase
+                          : COLOR[cita.status as Exclude<AppointmentStatus, 'CANCELADA'>]
                     } ${nueva ? 'ring-1 ring-leaf-400' : ''}`}
                     style={{
                       ...(reprogramar ? RAYADO_ROSADO : {}),
+                      ...(delMedico ? delMedico.estilo : {}),
                       top: aPx(desde) + 1,
                       height: Math.max(aPx(hasta) - aPx(desde) - 2, 18),
-                      left: `calc(${(carril / carriles) * 100}% + 2px)`,
-                      width: `calc(${100 / carriles}% - 4px)`,
+                      left: `calc(${izquierda * 100}% + 2px)`,
+                      width: `calc(${ancho * 100}% - 4px)`,
                     }}
                   >
-                    <span className="block truncate font-semibold text-ink">
+                    <span className={`block truncate font-semibold ${delMedico?.oscura ? 'text-white' : 'text-ink'}`}>
                       {cita.contactName}
                       {(corta || unDia) && (
-                        <span className="font-normal text-muted"> · {horaCorta(desde)}</span>
+                        <span className={`font-normal ${delMedico?.oscura ? 'text-white/85' : 'text-muted'}`}> · {horaCorta(desde)}</span>
                       )}
                     </span>
                     {reprogramar && !corta && (
                       <span className="block truncate font-medium text-rose-800">↻ Por reprogramar</span>
                     )}
                     {!corta && (
-                      <span className="block truncate text-muted">
+                      <span className={`block truncate ${delMedico?.oscura ? 'text-white/85' : 'text-muted'}`}>
                         {unDia ? cita.service.name : `${horaCorta(desde)} · ${cita.service.name}`}
                       </span>
                     )}

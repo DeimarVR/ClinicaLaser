@@ -1,0 +1,243 @@
+import jwt from 'jsonwebtoken';
+import { NextRequest } from 'next/server';
+import { prisma } from './dobles/prisma.ts';
+import { env } from './dobles/env.ts';
+import { getAvailability, assertSlotIsFree } from '../src/server/services/availability.ts';
+import { olvidarMedicos } from '../src/server/modules/medicos/medicos.service.ts';
+import { createBooking, esValoracionConPago } from '../src/server/modules/appointments/appointments.service.ts';
+import { GET as citasDelPanel } from '../src/app/api/appointments/route.ts';
+import { GET as horarioDeLaAgenda } from '../src/app/api/agenda/horario/route.ts';
+import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
+import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
+import { pesos } from '../src/server/services/whatsapp.ts';
+
+/**
+ * LOS DOS MÉDICOS EN UN SOLO SISTEMA (23/12).
+ *
+ * Lo que pidió la clínica y que tiene que seguir siendo cierto:
+ *  - la doctora: citas cada hora EN PUNTO, una persona por hora, lunes a
+ *    viernes 8-12 y 2-6 (última a las 5), sábado 8-12 (última a las 11);
+ *  - lo del doctor no ocupa la agenda de la doctora, ni al revés;
+ *  - el selector del panel (encabezado X-Medico) filtra las citas;
+ *  - la valoración de la doctora se paga antes y vale $80.000.
+ */
+
+let malos = 0;
+function ok(cond: boolean, texto: string, extra = '') {
+  console.log(cond ? '  OK  ' : '  MAL ', texto, extra);
+  if (!cond) malos += 1;
+}
+
+env.JWT_SECRET = 'prueba';
+env.JWT_EXPIRES_IN = '7d';
+
+const HORARIO_DOCTORA = {
+  '1': { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
+  '2': { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
+  '3': { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
+  '4': { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
+  '5': { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
+  '6': { open: '08:00', close: '12:00' },
+};
+const HORARIO_DOCTOR = {
+  '1': { open: '08:00', close: '18:00', webUntil: '14:00' },
+  '2': { open: '08:00', close: '18:00', webUntil: '14:00' },
+  '3': { open: '08:00', close: '18:00', webUntil: '14:00' },
+  '4': { open: '08:00', close: '18:00', webUntil: '14:00' },
+  '5': { open: '08:00', close: '18:00', webUntil: '14:00' },
+  '6': { open: '08:00', close: '14:00' },
+};
+
+/** El próximo día de la semana pedido (0 domingo … 6 sábado), a más de 3 días. */
+function proximo(diaSemana: number): string {
+  const d = new Date(Date.now() + 4 * 86_400_000);
+  while (d.getUTCDay() !== diaSemana) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+/** Un día que no sea festivo en Colombia: se corre una semana si hace falta. */
+const FESTIVOS_CERCANOS = new Set(['2026-12-25', '2027-01-01', '2027-01-11', '2027-03-22']);
+function habil(diaSemana: number): string {
+  let f = proximo(diaSemana);
+  while (FESTIVOS_CERCANOS.has(f)) {
+    const d = new Date(`${f}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    f = d.toISOString().slice(0, 10);
+  }
+  return f;
+}
+const enBogota = (fecha: string, hora: string) => new Date(`${fecha}T${hora}:00-05:00`);
+
+function pedido(url: string, token: string, medico?: string) {
+  return new NextRequest(new URL(url, 'http://localhost'), {
+    headers: { authorization: `Bearer ${token}`, ...(medico ? { 'x-medico': medico } : {}) },
+  });
+}
+
+async function main() {
+  /* ── Preparar: los dos médicos con su horario real y un servicio de cada uno ── */
+  const antes = await prisma.professional.findMany();
+  await prisma.whatsappMessage.deleteMany({});
+  await prisma.appointment.deleteMany({});
+  await prisma.professional.update({
+    where: { id: 'prof_doctora' },
+    data: { hours: HORARIO_DOCTORA, slotStepMin: 60, capacity: 1, usesGoogleCalendar: true },
+  });
+  await prisma.professional.update({
+    where: { id: 'prof_doctor' },
+    data: { hours: HORARIO_DOCTOR, slotStepMin: 30, capacity: 1, usesGoogleCalendar: false },
+  });
+  olvidarMedicos();
+
+  const valoracion = await prisma.service.upsert({
+    where: { slug: 'prueba-valoracion-capilar' },
+    update: { professionalId: 'prof_doctora', priceCop: 80000, durationMin: 60, active: true },
+    create: {
+      slug: 'prueba-valoracion-capilar',
+      name: 'Prueba valoración capilar',
+      shortDesc: 'Valoración',
+      description: 'Valoración',
+      durationMin: 60,
+      priceCop: 80000,
+      professionalId: 'prof_doctora',
+    },
+  });
+  const botox = await prisma.service.upsert({
+    where: { slug: 'prueba-botox' },
+    update: { professionalId: 'prof_doctor', durationMin: 60, active: true },
+    create: {
+      slug: 'prueba-botox',
+      name: 'Prueba botox',
+      shortDesc: 'Botox',
+      description: 'Botox',
+      durationMin: 60,
+      priceCop: 1200000,
+      professionalId: 'prof_doctor',
+    },
+  });
+
+  /* ── La doctora: cada hora en punto, mañana y tarde ── */
+  const martes = habil(2);
+  const [diaMartes] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, desdeElPanel: true, servicio: valoracion.name });
+  const horas = diaMartes.slots.filter((s) => s.motivo !== 'pausa').map((s) => s.time);
+  ok(
+    JSON.stringify(horas) === JSON.stringify(['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00']),
+    'entre semana la doctora tiene 8, 9, 10, 11 y 2, 3, 4, 5',
+    horas.join(' '),
+  );
+  ok(diaMartes.slots.every((s) => s.cupos === 1), 'un paciente por hora');
+
+  const sabado = habil(6);
+  const [diaSabado] = await getAvailability({ fromDate: sabado, days: 1, durationMin: 60, desdeElPanel: true, servicio: valoracion.name });
+  ok(diaSabado.slots.filter((s) => s.motivo !== 'pausa').at(-1)?.time === '11:00', 'el sábado la última es a las 11', diaSabado.slots.map((s) => s.time).join(' '));
+
+  const domingo = proximo(0);
+  const [diaDomingo] = await getAvailability({ fromDate: domingo, days: 1, durationMin: 60, desdeElPanel: true, servicio: valoracion.name });
+  ok(!diaDomingo.open || diaDomingo.slots.length === 0, 'el domingo no se atiende');
+
+  /* ── Una cita de la doctora llena su hora, pero no la del doctor ── */
+  const cita = await createBooking({
+    serviceId: valoracion.id,
+    contactName: 'Paciente Prueba',
+    contactPhone: '3001112233',
+    startsAt: enBogota(martes, '09:00'),
+    desdeElPanel: true,
+    avisarAlPaciente: false,
+  });
+  ok(Boolean(cita.appointment.id), 'se agenda la valoración de las 9');
+
+  let rechazada = '';
+  try {
+    await assertSlotIsFree(enBogota(martes, '09:00'), enBogota(martes, '10:00'), { desdeElPanel: true, servicio: valoracion.name });
+  } catch (fallo) {
+    rechazada = String((fallo as Error).message);
+  }
+  ok(/ya hay un paciente/i.test(rechazada), 'a las 9 la doctora ya no tiene cupo', rechazada);
+
+  let delDoctor = 'libre';
+  try {
+    await assertSlotIsFree(enBogota(martes, '09:00'), enBogota(martes, '10:00'), { desdeElPanel: true, servicio: botox.name });
+  } catch (fallo) {
+    delDoctor = String((fallo as Error).message);
+  }
+  ok(delDoctor === 'libre', 'a las 9 el doctor sigue libre: son agendas aparte', delDoctor);
+
+  const [webDoctor] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: botox.name });
+  ok(
+    webDoctor.slots.every((s) => s.time < '14:00'),
+    'en la web el doctor solo ofrece hasta las 2 (la tarde es con pago previo)',
+    webDoctor.slots.map((s) => s.time).join(' '),
+  );
+
+  /* ── El selector del panel: el encabezado X-Medico filtra ── */
+  const recepcion = await prisma.user.upsert({
+    where: { email: 'recepcion-prueba@clinilaser.test' },
+    update: { professionalId: null },
+    create: { email: 'recepcion-prueba@clinilaser.test', fullName: 'Recepción', passwordHash: 'x', role: 'ADMIN' },
+  });
+  const token = jwt.sign({ sub: recepcion.id, email: recepcion.email, role: recepcion.role, fullName: 'Recepción' }, 'prueba');
+  await createBooking({
+    serviceId: botox.id,
+    contactName: 'Otro Paciente',
+    contactPhone: '3004445566',
+    startsAt: enBogota(martes, '09:00'),
+    desdeElPanel: true,
+    avisarAlPaciente: false,
+  });
+  const desde = `${martes}T00:00:00.000Z`;
+  const hasta = `${martes}T23:59:00.000Z`;
+  const todas = (await (await citasDelPanel(pedido(`/api/appointments?from=${desde}&to=${hasta}`, token), {} as never)).json()) as { items: Array<{ service: { professional?: { slug: string } } }> };
+  const deLaDoctora = (await (await citasDelPanel(pedido(`/api/appointments?from=${desde}&to=${hasta}`, token, 'doctora'), {} as never)).json()) as typeof todas;
+  const delDoctorLista = (await (await citasDelPanel(pedido(`/api/appointments?from=${desde}&to=${hasta}`, token, 'doctor'), {} as never)).json()) as typeof todas;
+  ok(todas.items.length === 2, 'con «Todos» salen las dos citas', String(todas.items.length));
+  ok(deLaDoctora.items.length === 1 && deLaDoctora.items[0].service.professional?.slug === 'doctora', 'con «Doctora» sale solo la suya');
+  ok(delDoctorLista.items.length === 1 && delDoctorLista.items[0].service.professional?.slug === 'doctor', 'con «Doctor» sale solo la suya');
+
+  const medicos = (await (await listaDeMedicos(pedido('/api/medicos', token), {} as never)).json()) as { items: Array<{ slug: string; color: string }>; propio: string | null };
+  ok(medicos.items.map((m) => m.slug).join(',') === 'doctora,doctor', 'el selector tiene a la doctora primero y al doctor', medicos.items.map((m) => m.slug).join(','));
+  ok(medicos.propio === null, 'la recepción no es médico: le sale el selector');
+
+  const horarioDoctor = (await (await horarioDeLaAgenda(pedido(`/api/agenda/horario?desde=${martes}&hasta=${martes}`, token, 'doctor'), {} as never)).json()) as { horario: Record<string, { open: string; close: string; breakStart?: string }> };
+  const diaSem = new Date(`${martes}T12:00:00Z`).getUTCDay();
+  ok(!horarioDoctor.horario[diaSem]?.breakStart, 'la agenda del doctor no raya el mediodía');
+  const horarioTodos = (await (await horarioDeLaAgenda(pedido(`/api/agenda/horario?desde=${martes}&hasta=${martes}`, token), {} as never)).json()) as typeof horarioDoctor;
+  ok(horarioTodos.horario[diaSem]?.open === '08:00' && horarioTodos.horario[diaSem]?.close === '18:00' && !horarioTodos.horario[diaSem]?.breakStart, 'con «Todos» la agenda va de 8 a 6 sin rayar el mediodía');
+
+  /* ── Carriles en la agenda: uno por médico ── */
+  const ubicadas = ubicarPorMedico(
+    martes,
+    [
+      { id: 'a', startsAt: enBogota(martes, '09:00').toISOString(), endsAt: enBogota(martes, '10:00').toISOString(), medico: 0 },
+      { id: 'b', startsAt: enBogota(martes, '09:00').toISOString(), endsAt: enBogota(martes, '10:00').toISOString(), medico: 1 },
+    ],
+    2,
+    (c) => c.medico,
+  );
+  ok(ubicadas[0].izquierda === 0 && ubicadas[0].ancho === 0.5 && ubicadas[1].izquierda === 0.5, 'la doctora a la izquierda y el doctor a la derecha');
+
+  /* ── La valoración se paga antes ── */
+  ok(esValoracionConPago(valoracion, { isDefault: true }), 'la valoración de la doctora se paga antes');
+  ok(!esValoracionConPago(botox, { isDefault: false }), 'el botox del doctor no');
+  ok(pesos(80000) === '$80.000', 'el valor se escribe $80.000', pesos(80000));
+
+  /* ── Dejar todo como estaba ── */
+  await prisma.appointment.deleteMany({});
+  await prisma.service.deleteMany({ where: { slug: { in: ['prueba-valoracion-capilar', 'prueba-botox'] } } });
+  for (const m of antes) {
+    await prisma.professional.update({
+      where: { id: m.id },
+      data: { hours: m.hours ?? undefined, slotStepMin: m.slotStepMin, capacity: m.capacity, usesGoogleCalendar: m.usesGoogleCalendar },
+    });
+  }
+  if (antes.some((m) => m.hours === null)) {
+    await prisma.$executeRawUnsafe('UPDATE "professionals" SET "hours" = NULL WHERE "id" = ANY($1)', antes.filter((m) => m.hours === null).map((m) => m.id));
+  }
+  await prisma.$disconnect();
+  console.log(malos ? `\n${malos} FALLOS` : '\nTodo bien.');
+  if (malos) process.exit(1);
+}
+
+main().catch(async (fallo) => {
+  console.error(' FALLA', fallo);
+  await prisma.$disconnect();
+  process.exit(1);
+});

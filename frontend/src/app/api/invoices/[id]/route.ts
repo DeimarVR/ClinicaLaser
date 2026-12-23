@@ -15,7 +15,8 @@ export const GET = route<Ctx>(async (req, { params }) => {
 
 export const PUT = route<Ctx>(async (req, { params }) => {
   requireAuth(req);
-  const datos = await body(req, documentoSchema);
+  // El médico no cambia al editar: la factura ya tiene su número en la numeración de él.
+  const { medico: _medico, ...datos } = await body(req, documentoSchema);
 
   return actualizar(params.id, { ...datos, issueDate: fechaDesdeClave(datos.issueDate) });
 });

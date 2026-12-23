@@ -4,6 +4,7 @@ import { env } from '../../config/env';
 import { toZonedDateKey } from '../../lib/datetime';
 import { condicionPorNumero } from '../../lib/numeroDeDocumento';
 import { variantesDeAcento } from '../../lib/acentos';
+import { dondeFacturaDe } from '../caja/caja.service';
 
 /**
  * Quién debe plata, cuánta, y desde cuándo.
@@ -117,6 +118,8 @@ function condicionDeBusqueda(q: string): Prisma.InvoiceWhereInput[] {
 export interface ConsultaPorCobrar {
   /** Nombre, cédula, teléfono o número de factura. */
   q?: string;
+  /** La cartera de un médico (23/12). Sin él, la de los dos. */
+  medicoId?: string | null;
 }
 
 export async function clientesQueDeben(consulta: ConsultaPorCobrar = {}): Promise<{
@@ -134,7 +137,7 @@ export async function clientesQueDeben(consulta: ConsultaPorCobrar = {}): Promis
       // `balance` lo mantiene al día el servicio de caja con cada pago; se filtra
       // en la base para no traerse las pagadas y descartarlas aquí.
       balance: { gt: 0 },
-      ...(q ? { AND: condicionDeBusqueda(q) } : {}),
+      AND: [...(q ? [condicionDeBusqueda(q)].flat() : []), await dondeFacturaDe(consulta.medicoId ?? null)],
     },
     select: {
       id: true,

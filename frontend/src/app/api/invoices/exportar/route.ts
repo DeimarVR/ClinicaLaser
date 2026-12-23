@@ -1,5 +1,6 @@
 import { env } from '@/server/config/env';
 import { requireAuth, query, route } from '@/server/http';
+import { filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { toZonedDateKey } from '@/server/lib/datetime';
 import * as caja from '@/server/modules/caja/caja.service';
 import { armarExcel, respuestaDeDescarga } from '@/server/modules/invoices/excel';
@@ -25,8 +26,9 @@ const UN_DIA = 86_400_000;
  * Un Excel que no cuadra con la tabla que lo generó no sirve para cuadrar nada.
  */
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const q = query(req, listadoSchema);
+  const medicoId = await filtroDeMedico(req, sesion);
 
   const fecha = q.fecha ?? toZonedDateKey(new Date(), env.CLINIC_TIMEZONE);
   const rango = q.periodo === 'todo' ? HISTORICO : caja.rangoDelPeriodo(fecha, q.periodo);
@@ -34,6 +36,7 @@ export const GET = route(async (req) => {
   const porPeriodo = q.periodo !== 'todo';
 
   const hojas = await hojasDeFacturacion({
+    medicoId,
     q: q.q,
     type: q.type,
     status: q.status,

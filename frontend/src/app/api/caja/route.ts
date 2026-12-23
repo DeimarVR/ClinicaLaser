@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import * as caja from '@/server/modules/caja/caja.service';
 import { query, requireAuth, route } from '@/server/http';
+import { filtroDeMedico, listarMedicos } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,16 +20,28 @@ const consultaSchema = z.object({
 });
 
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const q = query(req, consultaSchema);
+  /* Cada médico tiene su caja (23/12). «Todos» suma las dos y muestra el cierre de cada una. */
+  const medicoId = await filtroDeMedico(req, sesion);
 
   const { desde, hasta } = caja.rangoDelPeriodo(q.fecha, q.periodo);
 
-  const [resumen, pagos, cierre] = await Promise.all([
-    caja.resumenCaja(desde, hasta),
-    caja.listarPagos(desde, hasta),
-    q.periodo === 'dia' ? caja.cierreDelDia(q.fecha) : Promise.resolve(null),
+  const [resumen, pagos, cierre, cierres] = await Promise.all([
+    caja.resumenCaja(desde, hasta, medicoId),
+    caja.listarPagos(desde, hasta, medicoId),
+    q.periodo === 'dia' && medicoId ? caja.cierreDelDia(q.fecha, medicoId) : Promise.resolve(null),
+    q.periodo === 'dia' && !medicoId
+      ? listarMedicos().then((medicos) =>
+          Promise.all(
+            medicos.map(async (m) => ({
+              medico: { slug: m.slug, label: m.label, color: m.color },
+              cierre: await caja.cierreDelDia(q.fecha, m.id),
+            })),
+          ),
+        )
+      : Promise.resolve(null),
   ]);
 
-  return { periodo: q.periodo, fecha: q.fecha, resumen, pagos, cierre };
+  return { periodo: q.periodo, fecha: q.fecha, resumen, pagos, cierre, cierres };
 });

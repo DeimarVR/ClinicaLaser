@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronUp,
@@ -33,6 +33,7 @@ import { CampanaAvisos } from '@/components/admin/CampanaAvisos';
 import { DialogoHost } from '@/components/admin/Dialogo';
 import { Logo, LogoMark } from '@/components/site/Logo';
 import { api, clearToken } from '@/lib/apiClient';
+import { elegirMedico, useMedicoElegido, type MedicoDelPanel } from '@/lib/medicoElegido';
 import type { Role } from '@/lib/types';
 
 /** Una sección del panel, tal como aparece en la barra. */
@@ -401,6 +402,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
    */
   const [pendientes, setPendientes] = useState({ whatsapp: 0 });
 
+  /*
+   * LOS DOS MÉDICOS (23/12). El selector sale solo si hay más de uno y quien
+   * entra no es uno de ellos: al médico el servidor le muestra lo suyo siempre.
+   */
+  const medicoElegido = useMedicoElegido();
+  const [medicos, setMedicos] = useState<{ items: MedicoDelPanel[]; propio: string | null }>({
+    items: [],
+    propio: null,
+  });
+  useEffect(() => {
+    if (pathname === '/admin/login') return undefined;
+    const control = new AbortController();
+    api
+      .get<{ items: MedicoDelPanel[]; propio: string | null }>('/api/medicos', { signal: control.signal })
+      .then((d) => {
+        setMedicos(d);
+        // Un médico que ya no existe se olvida, para no dejar el panel filtrando por nada.
+        if (medicoElegido !== 'todos' && !d.items.some((m) => m.slug === medicoElegido)) elegirMedico('todos');
+      })
+      .catch(() => {});
+    return () => control.abort();
+    // Solo al entrar: la lista de médicos casi nunca cambia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname === '/admin/login']);
+  const conSelector = !medicos.propio && medicos.items.length > 1;
+
   useEffect(() => {
     if (pathname === '/admin/login') return undefined;
 
@@ -605,6 +632,47 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
               </div>
 
+              {conSelector && (
+                <div className={`shrink-0 border-b border-line px-4 py-3 ${plegada ? 'lg:px-2' : ''}`}>
+                  <p className={`mb-1.5 text-xs font-semibold text-muted ${soloAncha}`}>Ver la agenda de</p>
+                  <div
+                    role="group"
+                    aria-label="Elegir médico"
+                    className={`grid gap-1 rounded-xl border border-line bg-cream p-1 ${
+                      plegada ? 'lg:grid-cols-1' : ''
+                    }`}
+                    style={{ gridTemplateColumns: plegada ? undefined : `repeat(${medicos.items.length + 1}, minmax(0, 1fr))` }}
+                  >
+                    {[...medicos.items.map((m) => ({ slug: m.slug, label: m.label, color: m.color })), { slug: 'todos', label: 'Todos', color: '' }].map(
+                      (op) => {
+                        const activo = medicoElegido === op.slug;
+                        return (
+                          <button
+                            key={op.slug}
+                            type="button"
+                            aria-pressed={activo}
+                            title={op.label}
+                            onClick={() => elegirMedico(op.slug)}
+                            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg px-1 text-[0.8rem] font-semibold transition-colors ${
+                              activo ? 'bg-brand-900 text-white' : 'text-ink hover:bg-surface'
+                            }`}
+                          >
+                            {op.color && (
+                              <span
+                                aria-hidden
+                                className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                                style={{ background: op.color }}
+                              />
+                            )}
+                            <span className={plegada ? 'lg:sr-only' : ''}>{op.label}</span>
+                          </button>
+                        );
+                      },
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/*
                 Lo único que se desplaza es la lista de secciones.
                 Antes se desplazaba la barra ENTERA, así que la cuenta y el
@@ -796,7 +864,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   </Link>
                 </div>
               ) : puedeVer ? (
-                children
+                /*
+                  Al cambiar de médico la página se vuelve a montar y pide sus
+                  datos otra vez: así ninguna pantalla tiene que escuchar el
+                  selector por su cuenta.
+                */
+                <Fragment key={medicoElegido}>{children}</Fragment>
               ) : (
                 <div className="mx-auto max-w-md rounded-2xl border border-line bg-surface px-6 py-16 text-center">
                   <Lock className="mx-auto h-7 w-7 text-brand-300" strokeWidth={1.5} aria-hidden />

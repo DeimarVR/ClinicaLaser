@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Check, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/apiClient';
 
@@ -16,12 +17,18 @@ export function ContactForm({ whatsappLink }: ContactFormProps) {
     subject: '',
     message: '',
     website: '',
+    acceptsPolicy: false,
   });
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<ApiError | Error | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    /* Sin la autorización no se manda nada (Ley 1581): se avisa aquí, sin ir al servidor. */
+    if (!form.acceptsPolicy) {
+      setError(new Error('Para escribirnos, autoriza el tratamiento de tus datos marcando la casilla.'));
+      return;
+    }
     setStatus('sending');
     setError(null);
 
@@ -35,6 +42,7 @@ export function ContactForm({ whatsappLink }: ContactFormProps) {
           subject: form.subject || undefined,
           message: form.message,
           website: form.website,
+          acceptsPolicy: form.acceptsPolicy,
         },
         { auth: false },
       );
@@ -164,6 +172,25 @@ export function ContactForm({ whatsappLink }: ContactFormProps) {
         </div>
       </div>
 
+      <label htmlFor="acceptsPolicy-contact" className="mt-6 flex items-start gap-3 text-sm leading-relaxed text-ink">
+        <input
+          id="acceptsPolicy-contact"
+          type="checkbox"
+          required
+          checked={form.acceptsPolicy}
+          onChange={(event) => setForm({ ...form, acceptsPolicy: event.target.checked })}
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-brand-300 text-brand-700 focus:ring-brand-500"
+        />
+        <span>
+          Autorizo el tratamiento de mis datos personales para que me contacten y respondan mi
+          mensaje, conforme a la Ley 1581 de 2012.{' '}
+          <Link href="/politica-de-datos" className="underline underline-offset-2">
+            Ver política
+          </Link>
+          .
+        </span>
+      </label>
+
       {error && (
         <p className="mt-6 rounded-2xl bg-red-50 px-5 py-4 text-sm text-red-700">{error.message}</p>
       )}
@@ -178,10 +205,6 @@ export function ContactForm({ whatsappLink }: ContactFormProps) {
           'Enviar mensaje'
         )}
       </button>
-
-      <p className="mt-4 text-center text-xs leading-relaxed text-muted">
-        Al enviar aceptas nuestra política de tratamiento de datos personales.
-      </p>
     </form>
   );
 }

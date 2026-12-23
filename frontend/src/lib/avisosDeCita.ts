@@ -57,13 +57,13 @@ export function textoDeLaPlantilla(tipo: TipoDeAviso, d: DatosDelAviso): string 
       return (
         `Hola ${d.nombre}, tu cita en Clinilaser quedó agendada.\n\n` +
         `Tratamiento: ${d.servicio}\nFecha y hora: ${d.cuando}\n\n` +
-        'Te esperamos en la Carrera 35 # 17-68, Pasto. Si necesitas cambiarla, respóndenos por aquí.'
+        'Te esperamos en la Carrera 35 # 17-68, tercer piso, Pasto. Si necesitas cambiarla, respóndenos por aquí.'
       );
     case 'recordatorio':
       return (
         `Hola ${d.nombre}, te recordamos tu cita de mañana en Clinilaser.\n\n` +
         `Tratamiento: ${d.servicio}\nFecha y hora: ${d.cuando}\n\n` +
-        'Si no puedes venir, respóndenos por aquí para moverla.'
+        'Te esperamos en la Carrera 35 # 17-68, tercer piso, Pasto. Si no puedes venir, respóndenos por aquí para moverla.'
       );
     case 'reagendamiento':
       return (

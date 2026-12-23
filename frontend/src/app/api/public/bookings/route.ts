@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import * as appointments from '@/server/modules/appointments/appointments.service';
 import { LIMITES, body, limitar, route } from '@/server/http';
+import { POLITICA_DATOS_VERSION } from '@/lib/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,7 @@ export const POST = route(async (req) => {
     contactEmail: datos.contactEmail || undefined,
     message: datos.message,
     startsAt: new Date(datos.startsAt),
+    autorizacionDeDatos: { en: new Date(), version: POLITICA_DATOS_VERSION },
   });
 
   return NextResponse.json(

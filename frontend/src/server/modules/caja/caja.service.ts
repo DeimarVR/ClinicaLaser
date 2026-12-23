@@ -1,4 +1,5 @@
-import { DocumentStatus, DocumentType, PaymentMethod } from '@prisma/client';
+import { DocumentStatus, DocumentType, PaymentMethod, type Prisma } from '@prisma/client';
+import { medicoPorDefecto } from '@/server/modules/medicos/medicos.service';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/httpError';
@@ -114,9 +115,23 @@ const MEDIOS_EN_CERO: Record<PaymentMethod, number> = {
   OTRO: 0,
 };
 
-export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja> {
+/**
+ * DOS MÉDICOS (23/12): cada uno tiene su caja. Las facturas son de un médico
+ * (`professionalId`); las viejas sin médico cuentan como del de por defecto.
+ * Sin médico (`null`) se suma todo: la vista «Todos» de la recepción.
+ */
+export async function dondeFacturaDe(medicoId: string | null | undefined): Promise<Prisma.InvoiceWhereInput> {
+  if (!medicoId) return {};
+  const porDefecto = await medicoPorDefecto();
+  return porDefecto?.id === medicoId
+    ? { OR: [{ professionalId: medicoId }, { professionalId: null }] }
+    : { professionalId: medicoId };
+}
+
+export async function resumenCaja(desde: Date, hasta: Date, medicoId: string | null = null): Promise<ResumenCaja> {
   // Las facturas se miden con su propio rango: ver `rangoDeEmision`.
   const emitidas = rangoDeEmision(desde, hasta);
+  const deEseMedico = await dondeFacturaDe(medicoId);
 
   const [porMedio, facturado, conteo, pendiente] = await Promise.all([
     prisma.payment.groupBy({
@@ -124,7 +139,7 @@ export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja
       where: {
         paidAt: { gte: desde, lt: hasta },
         // Un pago contra una factura anulada no es plata en caja.
-        invoice: { status: { not: DocumentStatus.ANULADA } },
+        invoice: { status: { not: DocumentStatus.ANULADA }, ...deEseMedico },
       },
       _sum: { amount: true },
       _count: { _all: true },
@@ -134,6 +149,7 @@ export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja
         type: DocumentType.FACTURA,
         status: { not: DocumentStatus.ANULADA },
         issueDate: { gte: emitidas.desde, lt: emitidas.hasta },
+        ...deEseMedico,
       },
       _sum: { total: true },
     }),
@@ -142,6 +158,7 @@ export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja
         type: DocumentType.FACTURA,
         status: { not: DocumentStatus.ANULADA },
         issueDate: { gte: emitidas.desde, lt: emitidas.hasta },
+        ...deEseMedico,
       },
     }),
     prisma.invoice.aggregate({
@@ -149,6 +166,7 @@ export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja
         type: DocumentType.FACTURA,
         status: DocumentStatus.EMITIDA,
         issueDate: { gte: emitidas.desde, lt: emitidas.hasta },
+        ...deEseMedico,
       },
       _sum: { balance: true },
     }),
@@ -190,11 +208,12 @@ export async function resumenCaja(desde: Date, hasta: Date): Promise<ResumenCaja
  * que dos facturas del mismo día empatan en `paidAt` al segundo. Sin el
  * desempate, el orden entre ellas lo decide la base de datos, o sea nadie.
  */
-export function listarPagos(desde: Date, hasta: Date) {
+export async function listarPagos(desde: Date, hasta: Date, medicoId: string | null = null) {
+  const deEseMedico = await dondeFacturaDe(medicoId);
   return prisma.payment.findMany({
     where: {
       paidAt: { gte: desde, lt: hasta },
-      invoice: { status: { not: DocumentStatus.ANULADA } },
+      invoice: { status: { not: DocumentStatus.ANULADA }, ...deEseMedico },
     },
     include: {
       invoice: { select: { id: true, number: true, series: true, clientName: true } },
@@ -252,7 +271,7 @@ export interface AbonoDeOtroDia {
  * Con el periodo «todo» no hay nada fuera del rango, así que devuelve vacío
  * sin preguntar nada raro a la base: la propia consulta lo resuelve.
  */
-export async function abonosDeOtrosDias(desde: Date, hasta: Date): Promise<AbonoDeOtroDia[]> {
+export async function abonosDeOtrosDias(desde: Date, hasta: Date, medicoId: string | null = null): Promise<AbonoDeOtroDia[]> {
   // Las facturas se comparan con SU frontera, la de emisión, no con la de los
   // pagos: ver `rangoDeEmision`. Con la de los pagos, las facturas del primer
   // día del periodo saldrían aquí como «de otro día».
@@ -265,7 +284,10 @@ export async function abonosDeOtrosDias(desde: Date, hasta: Date): Promise<Abono
         // Un pago contra una factura anulada no es plata en caja, igual que en
         // el resumen: si se contara aquí y no allí, la suma dejaría de cerrar.
         status: { not: DocumentStatus.ANULADA },
-        OR: [{ issueDate: { lt: emitidas.desde } }, { issueDate: { gte: emitidas.hasta } }],
+        AND: [
+          { OR: [{ issueDate: { lt: emitidas.desde } }, { issueDate: { gte: emitidas.hasta } }] },
+          await dondeFacturaDe(medicoId),
+        ],
       },
     },
     include: {
@@ -309,7 +331,16 @@ export async function abonosDeOtrosDias(desde: Date, hasta: Date): Promise<Abono
  * como el de una transacción, para poder comprobar dentro del mismo `$transaction`
  * que registra el pago.
  */
-type LectorDeCierres = { cashClose: { findUnique: typeof prisma.cashClose.findUnique } };
+type LectorDeCierres = { cashClose: { findFirst: typeof prisma.cashClose.findFirst } };
+
+/**
+ * El médico de un cierre: el de la factura. Las viejas sin médico son del de
+ * por defecto, igual que sus cierres.
+ */
+async function medicoDelCierre(medicoId: string | null | undefined): Promise<string | null> {
+  if (medicoId) return medicoId;
+  return (await medicoPorDefecto())?.id ?? null;
+}
 
 /**
  * Impide tocar el dinero de un día que ya se cerró.
@@ -326,11 +357,15 @@ type LectorDeCierres = { cashClose: { findUnique: typeof prisma.cashClose.findUn
  * administrador, y deja el rastro de que alguien decidió rehacer ese cierre.
  * Eso es justo lo que un cuadre necesita y un cambio silencioso destruye.
  */
-export async function exigirDiaAbierto(fecha: Date, cliente: LectorDeCierres = prisma) {
+export async function exigirDiaAbierto(fecha: Date, cliente: LectorDeCierres = prisma, medicoId: string | null = null) {
   const clave = toZonedDateKey(fecha, env.CLINIC_TIMEZONE);
   const { desde } = rangoDelPeriodo(clave, 'dia');
 
-  const cierre = await cliente.cashClose.findUnique({ where: { closeDate: desde } });
+  /* La caja cerrada es la del médico de esa factura: la del otro no la toca. */
+  const deQuien = await medicoDelCierre(medicoId);
+  const cierre = await cliente.cashClose.findFirst({
+    where: { closeDate: desde, ...(deQuien ? { professionalId: deQuien } : {}) },
+  });
   if (!cierre) return;
 
   // `formatLongEs` trae también la hora («domingo, 6 de septiembre de 2026,
@@ -372,7 +407,7 @@ export async function registrarPago(invoiceId: string, datos: PagoEntrada, usuar
   return prisma.$transaction(async (tx) => {
     const factura = await tx.invoice.findUnique({
       where: { id: invoiceId },
-      select: { id: true, type: true, status: true, total: true, deposit: true },
+      select: { id: true, type: true, status: true, total: true, deposit: true, professionalId: true },
     });
 
     if (!factura) throw HttpError.notFound('Factura no encontrada');
@@ -398,7 +433,7 @@ export async function registrarPago(invoiceId: string, datos: PagoEntrada, usuar
 
     // Dentro de la transacción: así no se cuela un pago entre la comprobación
     // y el guardado si alguien cierra el día en ese mismo instante.
-    await exigirDiaAbierto(datos.paidAt, tx);
+    await exigirDiaAbierto(datos.paidAt, tx, factura.professionalId);
 
     const pago = await tx.payment.create({
       data: {
@@ -459,12 +494,12 @@ export async function borrarPago(pagoId: string) {
   return prisma.$transaction(async (tx) => {
     const pago = await tx.payment.findUnique({
       where: { id: pagoId },
-      select: { id: true, amount: true, invoiceId: true, paidAt: true },
+      select: { id: true, amount: true, invoiceId: true, paidAt: true, invoice: { select: { professionalId: true } } },
     });
     if (!pago) throw HttpError.notFound('Pago no encontrado');
 
     // Quitar un pago de un día cerrado descuadra ese cierre igual que añadirlo.
-    await exigirDiaAbierto(pago.paidAt, tx);
+    await exigirDiaAbierto(pago.paidAt, tx, pago.invoice.professionalId);
 
     const factura = await tx.invoice.findUniqueOrThrow({
       where: { id: pago.invoiceId },
@@ -511,17 +546,22 @@ export async function borrarPago(pagoId: string) {
  * Cierre del día
  * ------------------------------------------------------------------ */
 
-export function cierreDelDia(clave: string) {
+export async function cierreDelDia(clave: string, medicoId: string | null = null) {
   const { desde } = rangoDelPeriodo(clave, 'dia');
-  return prisma.cashClose.findUnique({
-    where: { closeDate: desde },
+  const deQuien = await medicoDelCierre(medicoId);
+  return prisma.cashClose.findFirst({
+    where: { closeDate: desde, ...(deQuien ? { professionalId: deQuien } : {}) },
     include: { closedBy: { select: { fullName: true } } },
   });
 }
 
-export function listarCierres(take = 30) {
+export function listarCierres(take = 30, medicoId: string | null = null) {
   return prisma.cashClose.findMany({
-    include: { closedBy: { select: { fullName: true } } },
+    where: medicoId ? { professionalId: medicoId } : {},
+    include: {
+      closedBy: { select: { fullName: true } },
+      professional: { select: { slug: true, label: true, color: true } },
+    },
     orderBy: { closeDate: 'desc' },
     take,
   });
@@ -539,10 +579,15 @@ export async function cerrarDia(
   countedCash: number,
   notes: string | null,
   usuarioId?: string,
+  medicoId: string | null = null,
 ) {
   const { desde, hasta } = rangoDelPeriodo(clave, 'dia');
+  /* Cada médico cierra su caja: sin médico, la del de por defecto. */
+  const deQuien = await medicoDelCierre(medicoId);
 
-  const yaCerrado = await prisma.cashClose.findUnique({ where: { closeDate: desde } });
+  const yaCerrado = await prisma.cashClose.findFirst({
+    where: { closeDate: desde, ...(deQuien ? { professionalId: deQuien } : {}) },
+  });
   if (yaCerrado) {
     throw HttpError.conflict('Ese día ya fue cerrado. Para rehacerlo hay que reabrirlo primero.');
   }
@@ -556,7 +601,7 @@ export async function cerrarDia(
     throw HttpError.badRequest('No se puede cerrar un día que todavía no ha pasado.');
   }
 
-  const resumen = await resumenCaja(desde, hasta);
+  const resumen = await resumenCaja(desde, hasta, deQuien);
   const esperadoEfectivo = resumen.cobradoPorMedio.EFECTIVO;
 
   return prisma.cashClose.create({
@@ -571,6 +616,7 @@ export async function cerrarDia(
       invoicedTotal: resumen.facturado,
       notes: notes || null,
       closedById: usuarioId ?? null,
+      professionalId: deQuien,
     },
     include: { closedBy: { select: { fullName: true } } },
   });
@@ -583,9 +629,12 @@ export async function cerrarDia(
  * para siempre no ayuda a nadie. Borrar el cierre y rehacerlo deja constancia
  * de quién lo rehizo y cuándo.
  */
-export async function reabrirDia(clave: string) {
+export async function reabrirDia(clave: string, medicoId: string | null = null) {
   const { desde } = rangoDelPeriodo(clave, 'dia');
-  const cierre = await prisma.cashClose.findUnique({ where: { closeDate: desde } });
+  const deQuien = await medicoDelCierre(medicoId);
+  const cierre = await prisma.cashClose.findFirst({
+    where: { closeDate: desde, ...(deQuien ? { professionalId: deQuien } : {}) },
+  });
   if (!cierre) throw HttpError.notFound('Ese día no está cerrado.');
 
   await prisma.cashClose.delete({ where: { id: cierre.id } });

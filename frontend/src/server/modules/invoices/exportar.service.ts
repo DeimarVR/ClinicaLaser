@@ -1,5 +1,6 @@
 import { DocumentStatus, DocumentType, PaymentMethod, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { dondeFacturaDe } from '../caja/caja.service';
 import { clientesQueDeben, type ConsultaPorCobrar } from './porCobrar.service';
 
 /**
@@ -104,6 +105,8 @@ export interface RangoExportacion {
   q?: string;
   type?: DocumentType;
   status?: DocumentStatus;
+  /** Las de un médico (23/12). Sin él, las de los dos. */
+  medicoId?: string | null;
 }
 
 /**
@@ -115,7 +118,9 @@ export interface RangoExportacion {
  * porque nadie sabe cuál de los dos números es el bueno.
  */
 export async function hojasDeFacturacion(rango: RangoExportacion): Promise<Hoja[]> {
+  const deEseMedico = await dondeFacturaDe(rango.medicoId ?? null);
   const where: Prisma.InvoiceWhereInput = {
+    AND: [deEseMedico],
     ...(rango.type ? { type: rango.type } : {}),
     ...(rango.status ? { status: rango.status } : {}),
     ...(rango.desde || rango.hasta

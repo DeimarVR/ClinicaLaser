@@ -9,6 +9,7 @@ import {
   buildReminderText,
   buildWinBackText,
   sendAppointmentReminder,
+  buildCitaVirtualText,
   sendWinBack,
 } from './services/whatsapp';
 import { registrarRecordatorio } from './modules/whatsapp/salidaDelPanel';
@@ -103,6 +104,8 @@ export async function runAppointmentReminders(): Promise<string> {
       serviceName: appointment.service.name,
       startsAt: appointment.startsAt,
       manageToken: appointment.manageToken,
+      /* La virtual: la víspera le llega otra vez el enlace de Meet (23/12). */
+      meetLink: appointment.meetLink,
     }).catch((fallo: unknown) => ({ sent: false, reason: String(fallo).slice(0, 160), messageId: undefined }));
 
     if (!result.sent) {
@@ -140,12 +143,13 @@ export async function runAppointmentReminders(): Promise<string> {
       await registrarRecordatorio({
         telefono: appointment.contactPhone,
         toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
-        texto: buildReminderText({
+        texto: (appointment.meetLink ? buildCitaVirtualText : buildReminderText)({
           contactName: appointment.contactName,
           contactPhone: appointment.contactPhone,
           serviceName: appointment.service.name,
           startsAt: appointment.startsAt,
           manageToken: appointment.manageToken,
+          meetLink: appointment.meetLink,
         }),
         messageId: result.messageId ?? null,
         citaId: appointment.id,

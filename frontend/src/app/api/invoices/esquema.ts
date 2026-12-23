@@ -69,6 +69,8 @@ export const documentoSchema = z.object({
     .max(600_000, 'La firma es demasiado pesada')
     .nullish(),
   signedBy: z.string().trim().max(120).nullish(),
+  /** El médico del documento (su slug): cada uno factura con su numeración (23/12). */
+  medico: z.string().trim().min(1).max(40).optional(),
 });
 
 export const listadoSchema = z.object({

@@ -32,7 +32,15 @@ const schema = z.object({
    * Va entera y no «Pasto, Nariño» porque este texto se lee tal cual en el
    * mensaje de confirmación: al paciente hay que decirle a qué puerta llegar.
    */
-  CLINIC_ADDRESS: z.string().default('Carrera 35 # 17-68, Pasto'),
+  /*
+   * La dirección SIEMPRE con el piso (23/12): la clínica pidió decir que es el
+   * tercer piso. La variable de Vercel se escribió antes sin él, así que si
+   * falta se agrega aquí en vez de depender de que alguien la edite.
+   */
+  CLINIC_ADDRESS: z
+    .string()
+    .default('Carrera 35 # 17-68, tercer piso, Pasto')
+    .transform((d) => (/17-68/.test(d) && !/piso/i.test(d) ? d.replace(/17-68/, '17-68, tercer piso') : d)),
   /** Formato internacional sin "+", ej: 573001112233 */
   CLINIC_WHATSAPP: z.string().default('573189079443'),
 
@@ -345,6 +353,24 @@ const schema = z.object({
    * entrega si el paciente escribió en las últimas 24 h.
    */
   WHATSAPP_TEMPLATE_VALORACION_VIRTUAL: z.string().optional(),
+  /**
+   * LA CITA VIRTUAL POR GOOGLE MEET (23/12). TRES huecos: {{1}} el nombre,
+   * {{2}} la fecha y hora y {{3}} el enlace de Meet. Sale al confirmarla y la
+   * víspera. En Meta: «cita_virtual».
+   */
+  WHATSAPP_TEMPLATE_CITA_VIRTUAL: z.string().optional(),
+  /**
+   * EL PAGO DE LA VALORACIÓN ANTES DE LA CITA (23/12). TRES huecos: {{1}} el
+   * nombre, {{2}} la fecha y hora y {{3}} el valor. Pide responder para recibir
+   * las cuentas y mandar el comprobante. En Meta: «valoracion_pago».
+   */
+  WHATSAPP_TEMPLATE_VALORACION_PAGO: z.string().optional(),
+  /**
+   * EL RECORDATORIO DE SALDO PENDIENTE (23/12), desde «Por cobrar». TRES
+   * huecos: {{1}} el nombre, {{2}} el saldo y {{3}} de qué es. En Meta:
+   * «saldo_pendiente».
+   */
+  WHATSAPP_TEMPLATE_SALDO_PENDIENTE: z.string().optional(),
   /**
    * EL CORREO DEL CENTRO, para mandar la factura en PDF (5/11). Se manda con
    * Resend (resend.com): la clave de su API y el remitente, que tiene que ser

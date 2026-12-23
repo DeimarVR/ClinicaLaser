@@ -42,6 +42,7 @@ import type { AdminUser, AppointmentListItem, AppointmentStatus } from '@/lib/ty
 import { confirmar } from '@/components/admin/Dialogo';
 import { recienTraida, vinoDelCalendario } from '@/lib/citaDelCalendario';
 import { CalendarioCitas, LEYENDA, motivoDeReprogramar, type Bloqueo } from '@/components/admin/CalendarioCitas';
+import { useMedicoElegido, type MedicoDelPanel } from '@/lib/medicoElegido';
 import type { Festivo } from '@/lib/festivos';
 import {
   diaCorto,
@@ -562,6 +563,19 @@ export default function CitasPage() {
   const [ancla, setAncla] = useState(() => hoyEnClinica());
   const [delCalendario, setDelCalendario] = useState<AppointmentListItem[]>([]);
   const [horario, setHorario] = useState<HorarioDeLaAgenda | null>(null);
+  /*
+   * Los dos médicos (23/12). En «Todos» cada día se parte en un carril por
+   * médico; con uno elegido, o si quien mira es uno de ellos, un solo carril.
+   */
+  const medicoElegido = useMedicoElegido();
+  const [medicos, setMedicos] = useState<{ items: MedicoDelPanel[]; propio: string | null }>({ items: [], propio: null });
+  useEffect(() => {
+    api
+      .get<{ items: MedicoDelPanel[]; propio: string | null }>('/api/medicos')
+      .then(setMedicos)
+      .catch(() => {});
+  }, []);
+  const carrilesDeMedico = !medicos.propio && medicoElegido === 'todos' ? medicos.items : [];
   const [cargandoCalendario, setCargandoCalendario] = useState(false);
   /** La cita que se tocó en el calendario. */
   const [abierta, setAbierta] = useState<AppointmentListItem | null>(null);
@@ -1158,6 +1172,7 @@ export default function CitasPage() {
               <CalendarioCitas
                 dias={diasVisibles}
                 citas={delCalendario}
+                medicos={carrilesDeMedico}
                 horario={horario.horario}
                 bloqueos={horario.bloqueos}
                 cerradosDoctora={horario.cerradosDoctora}
@@ -1177,6 +1192,12 @@ export default function CitasPage() {
             </div>
           )}
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+            {medicos.items.map((m) => (
+              <span key={m.id} className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <i className="inline-block h-3 w-3 rounded-sm" style={{ background: m.color }} aria-hidden />
+                {m.label}
+              </span>
+            ))}
             {LEYENDA.map((l) => (
               <span key={l.etiqueta} className="inline-flex items-center gap-1.5">
                 <i className={`inline-block h-3 w-3 rounded-sm border-l-[3px] ${l.clase}`} aria-hidden />

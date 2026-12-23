@@ -8,6 +8,7 @@ import { normalizePhone } from '@/server/lib/phone';
 import { assertSlotIsFree, getAvailability } from '@/server/services/availability';
 import { esUnoQueNoEs } from './quienEs';
 import {
+  avisoDePagoDeValoracion,
   cancelByToken,
   confirmByToken,
   createBooking,
@@ -2411,9 +2412,18 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           ctx.canal !== 'panel' &&
           esValoracionDePrimeraVez(servicio.nombre) &&
           (await esSuPrimeraCita(reserva.appointment.id, ficha?.id ?? null, reserva.appointment.contactPhone));
+        /* La valoración de la doctora se paga antes (23/12): sin aviso propio del centro, va el del pago. */
+        const avisoDePago =
+          !avisoDeValoracion && ctx.canal !== 'panel'
+            ? await avisoDePagoDeValoracion(reserva.appointment.id).catch(() => null)
+            : null;
 
         return {
-          ...(avisoDeValoracion ? { mensajesDelCentro: [avisoValoracionPrimeraVez()] } : {}),
+          ...(avisoDeValoracion
+            ? { mensajesDelCentro: [avisoValoracionPrimeraVez()] }
+            : avisoDePago
+              ? { mensajesDelCentro: [avisoDePago] }
+              : {}),
           paraElModelo:
             /*
              * Antes esto terminaba en «… 6:00 p. m. a las 18:00»: `enPalabras`
@@ -2442,7 +2452,10 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
             (avisoDeValoracion
               ? ' Detrás de tu mensaje el sistema le manda el aviso del centro sobre la valoración ' +
                 'gratuita: no lo repitas ni hables de precios.'
-              : ''),
+              : avisoDePago
+                ? ' La cita queda APARTADA hasta que pague la valoración: detrás de tu mensaje el ' +
+                  'sistema le manda cómo pagarla. No lo repitas ni inventes números de cuenta.'
+                : ''),
           cita: { id: reserva.appointment.id, cuando: enPalabras(fecha, hora), tratamiento: servicio.nombre },
           /*
            * El aviso al centro va aquí y no en un comentario de la cita: lo que

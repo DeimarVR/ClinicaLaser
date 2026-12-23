@@ -4,6 +4,7 @@ import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 import { buildWhatsAppLink, normalizePhone } from '@/server/lib/phone';
 import { LIMITES, body, limitar, route } from '@/server/http';
+import { POLITICA_DATOS_VERSION } from '@/lib/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,10 @@ const contactSchema = z.object({
   subject: z.string().trim().max(150).optional(),
   message: z.string().trim().min(10, 'Cuéntanos un poco más').max(2000),
   website: z.string().max(0).optional(),
+  /** Autorización previa, expresa e informada (Ley 1581 de 2012): sin ella no se guarda nada. */
+  acceptsPolicy: z.literal(true, {
+    errorMap: () => ({ message: 'Debes autorizar el tratamiento de tus datos para poder escribirnos' }),
+  }),
 });
 
 export const POST = route(async (req) => {
@@ -32,6 +37,8 @@ export const POST = route(async (req) => {
       email: datos.email || null,
       subject: datos.subject || null,
       message: datos.message,
+      dataConsentAt: new Date(),
+      dataConsentVersion: POLITICA_DATOS_VERSION,
     },
   });
 

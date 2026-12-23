@@ -9,6 +9,7 @@ import { normalizePhone } from '../../lib/phone';
 import { tokenDeEnlace } from '../../lib/tokens';
 import { assertSlotIsFree } from '../../services/availability';
 import * as calendar from '../../services/googleCalendar';
+import { medicoDelServicio } from '@/server/modules/medicos/medicos.service';
 import * as whatsapp from '../../services/whatsapp';
 import { createLogger } from '../../lib/logger';
 import { registrarRecordatorio } from '../whatsapp/salidaDelPanel';
@@ -26,6 +27,8 @@ export interface CreateBookingInput {
   startsAt: Date;
   source?: AppointmentSource;
   patientId?: string;
+  /** La autorización de datos que dio en la web: se guarda como prueba (Ley 1581). */
+  autorizacionDeDatos?: { en: Date; version: string };
   /**
    * La agenda el centro, no el formulario público.
    *
@@ -107,7 +110,58 @@ function datosDelEvento(
     endsAt: cita.endsAt,
     attendeeEmail: cita.contactEmail,
     attendeeName: cita.contactName,
+    /* La virtual se hace por Google Meet: Google crea el enlace con el evento (23/12). */
+    conMeet: esValoracionVirtual(servicio.name),
   };
+}
+
+/**
+ * ¿ESTA CITA ES UNA VALORACIÓN QUE SE PAGA ANTES? (23/12). La de la doctora:
+ * tiene precio y es una valoración (presencial o virtual). Queda apartada sin
+ * confirmar hasta que llegue el comprobante.
+ */
+export function esValoracionConPago(
+  servicio: { name: string; priceCop: number | null },
+  medico: { isDefault: boolean } | null,
+): boolean {
+  return Boolean(medico?.isDefault) && (servicio.priceCop ?? 0) > 0 && /valoraci/i.test(servicio.name);
+}
+
+/** ¿Es la primera cita de esta persona? La valoración solo se cobra la primera vez. */
+async function esPrimeraCita(citaId: string, telefono: string | null, patientId: string | null): Promise<boolean> {
+  const quien = [...(patientId ? [{ patientId }] : []), ...(telefono ? [{ contactPhone: telefono }] : [])];
+  if (!quien.length) return true;
+  const otras = await prisma.appointment
+    .count({
+      where: {
+        id: { not: citaId },
+        OR: quien,
+        AND: [{ OR: [{ status: { not: AppointmentStatus.CANCELADA } }, { cancelledAt: { not: null } }] }],
+      },
+    })
+    .catch(() => 1);
+  return otras === 0;
+}
+
+/**
+ * EL AVISO DEL PAGO PARA EL CHAT (23/12): lo que el bot le manda detrás de
+ * «quedó agendada» cuando es la primera valoración de la doctora. Sin números
+ * de cuenta: esos están en las preguntas del centro y el bot los da si se los
+ * piden. `null` cuando no aplica.
+ */
+export async function avisoDePagoDeValoracion(citaId: string): Promise<string | null> {
+  const cita = await prisma.appointment
+    .findUnique({ where: { id: citaId }, select: { contactPhone: true, patientId: true, service: true } })
+    .catch(() => null);
+  if (!cita) return null;
+  const medico = await medicoDelServicio({ id: cita.service.id }).catch(() => null);
+  if (!esValoracionConPago(cita.service, medico)) return null;
+  if (!(await esPrimeraCita(citaId, cita.contactPhone, cita.patientId))) return null;
+  return [
+    `La valoración tiene un valor de ${whatsapp.pesos(cita.service.priceCop ?? 0)} y se paga antes de la cita por transferencia (Bancolombia o Davivienda). Si inicia un tratamiento capilar, ese valor se le descuenta.`,
+    '',
+    'Cuando haga el pago, envíenos por aquí la foto del comprobante y le confirmamos la cita. Si necesita los números de cuenta, pídanoslos por este chat.',
+  ].join('\n');
 }
 
 /**
@@ -185,6 +239,10 @@ export async function sincronizarConCalendario(id: string) {
   }
   if (cita.status === AppointmentStatus.CANCELADA) {
     throw HttpError.unprocessable('Una cita cancelada no se manda al calendario.');
+  }
+  const medico = await medicoDelServicio({ id: cita.serviceId }).catch(() => null);
+  if (medico && !medico.usesGoogleCalendar) {
+    throw HttpError.unprocessable(`${medico.label} todavía no tiene un Google Calendar conectado.`);
   }
 
   const resultado = await calendar.createEvent(datosDelEvento(cita, cita.service));
@@ -321,6 +379,8 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
       manageToken: tokenDeEnlace(),
       status: AppointmentStatus.PENDIENTE,
       source: input.source ?? AppointmentSource.WEB,
+      dataConsentAt: input.autorizacionDeDatos?.en ?? null,
+      dataConsentVersion: input.autorizacionDeDatos?.version ?? null,
     },
   });
 
@@ -343,15 +403,32 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
 
   const avisar = input.avisarAlPaciente !== false;
 
-  const [calendarResult, whatsappResult] = await Promise.all([
-    calendar.createEvent(datosDelEvento(appointment, service)),
-    avisar
-      ? /* La virtual no tiene sede: van las instrucciones de las fotos (13/11). */
-        esValoracionVirtual(service.name)
-        ? whatsapp.sendValoracionVirtual(messageData)
+  /* Al Google Calendar conectado solo van las citas del médico que lo usa (23/12). */
+  const medico = await medicoDelServicio({ id: service.id }).catch(() => null);
+  const alCalendario = !medico || medico.usesGoogleCalendar;
+
+  /*
+   * Primero el evento: de ahí sale el enlace de Meet de la virtual (23/12), y
+   * el mensaje lo necesita. Después, qué se le manda al paciente:
+   *  - la valoración de la doctora se paga antes: va el mensaje del pago y la
+   *    cita queda sin confirmar hasta el comprobante;
+   *  - la virtual ya pagada (la agendó recepción confirmada): el enlace;
+   *  - lo demás: la confirmación de siempre, con la dirección.
+   */
+  const calendarResult = alCalendario ? await calendar.createEvent(datosDelEvento(appointment, service)) : null;
+  const meetLink = calendarResult?.meetLink ?? null;
+  const conPago =
+    esValoracionConPago(service, medico) &&
+    appointment.status !== AppointmentStatus.CONFIRMADA &&
+    (await esPrimeraCita(appointment.id, appointment.contactPhone, appointment.patientId ?? null));
+  const virtual = esValoracionVirtual(service.name);
+  const whatsappResult = await (avisar
+    ? conPago
+      ? whatsapp.sendValoracionPago(messageData, service.priceCop ?? 0)
+      : virtual
+        ? whatsapp.sendCitaVirtual({ ...messageData, meetLink })
         : whatsapp.sendAppointmentConfirmation(messageData)
-      : Promise.resolve<whatsapp.SendResult>({ sent: false, reason: 'Avisado en la conversación', fallbackLink: '' }),
-  ]);
+    : Promise.resolve<whatsapp.SendResult>({ sent: false, reason: 'Avisado en la conversación', fallbackLink: '' }));
 
   /*
    * Aquí iba un WhatsApp al número del propio centro, «🔔 Nueva reserva desde
@@ -380,6 +457,7 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
     data: {
       googleEventId: calendarResult?.eventId ?? null,
       googleHtmlLink: calendarResult?.htmlLink ?? null,
+      meetLink,
       whatsappConfirmationSentAt: whatsappResult.sent ? new Date() : null,
     },
   });
@@ -393,13 +471,17 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
     await registrarRecordatorio({
       telefono: appointment.contactPhone,
       toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
-      texto: esValoracionVirtual(service.name)
-        ? whatsapp.buildValoracionVirtualText(messageData)
-        : whatsapp.buildConfirmationText(messageData),
+      texto: conPago
+        ? whatsapp.buildValoracionPagoText(messageData, service.priceCop ?? 0)
+        : virtual
+          ? meetLink
+            ? whatsapp.buildCitaVirtualText({ ...messageData, meetLink })
+            : whatsapp.buildValoracionVirtualText(messageData)
+          : whatsapp.buildConfirmationText(messageData),
       messageId: whatsappResult.messageId ?? null,
       citaId: appointment.id,
       ahora: new Date(),
-      origen: esValoracionVirtual(service.name) ? 'valoracion-virtual' : 'confirmacion',
+      origen: virtual ? 'valoracion-virtual' : 'confirmacion',
     });
   }
 

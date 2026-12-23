@@ -9,6 +9,7 @@ import * as service from '@/server/modules/appointments/appointments.service';
 import { body, query, requireAuth, route } from '@/server/http';
 import { marcasPorMover, type PorMover } from '@/server/modules/agenda/cierres';
 import type { PorReprogramar } from '@/lib/types';
+import { dondeServicioDe, filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,8 +65,11 @@ function ventanaDelDia(clave: string): { gte: Date; lt: Date } {
 }
 
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const q = query(req, listQuerySchema);
+  /* El selector del panel (23/12): las citas de un médico o las de los dos. */
+  const medicoId = await filtroDeMedico(req, sesion);
+  const deEseMedico = medicoId ? { service: await dondeServicioDe(medicoId) } : {};
 
   /**
    * El corte es el comienzo de HOY en hora de la clínica, no «ahora».
@@ -105,6 +109,7 @@ export const GET = route(async (req) => {
           : {};
 
   const where = {
+    ...deEseMedico,
     ...(q.status ? { status: q.status } : {}),
     ...rangoDelPeriodo,
     /**
@@ -131,7 +136,16 @@ export const GET = route(async (req) => {
       where,
       include: {
         // El id hace falta para reagendar: la agenda de huecos se pide por servicio.
-        service: { select: { id: true, name: true, slug: true, durationMin: true } },
+        service: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            durationMin: true,
+            // De qué médico es la cita: color y carril en la agenda (23/12).
+            professional: { select: { id: true, slug: true, label: true, color: true } },
+          },
+        },
         patient: { select: { id: true, fullName: true, publicToken: true } },
       },
       /**

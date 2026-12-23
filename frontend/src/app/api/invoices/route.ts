@@ -5,6 +5,8 @@ import { toZonedDateKey } from '@/server/lib/datetime';
 import * as caja from '@/server/modules/caja/caja.service';
 import { crear, listar } from '@/server/modules/invoices/invoices.service';
 import { documentoSchema, fechaDesdeClave, listadoSchema } from './esquema';
+import { filtroDeMedico, medicoDelUsuario, medicoPorSlug } from '@/server/modules/medicos/medicos.service';
+import { HttpError } from '@/server/lib/httpError';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,8 +20,10 @@ const HISTORICO = {
 const UN_DIA = 86_400_000;
 
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const q = query(req, listadoSchema);
+  /* El selector del panel: las de un médico o las de todos (23/12). */
+  const medicoId = await filtroDeMedico(req, sesion);
 
   /**
    * El resumen acompaña siempre al listado para no obligar al panel a hacer dos
@@ -65,9 +69,10 @@ export const GET = route(async (req) => {
       hasta: q.hasta ? fechaDesdeClave(q.hasta) : porPeriodo ? ultimoDia : undefined,
       take: q.take,
       skip: q.skip,
+      medicoId,
     }),
-    caja.resumenCaja(rango.desde, rango.hasta),
-    caja.abonosDeOtrosDias(rango.desde, rango.hasta),
+    caja.resumenCaja(rango.desde, rango.hasta, medicoId),
+    caja.abonosDeOtrosDias(rango.desde, rango.hasta, medicoId),
   ]);
 
   return { ...listado, periodo: q.periodo, fecha, resumen: totales, abonosDeOtroDia };
@@ -75,10 +80,25 @@ export const GET = route(async (req) => {
 
 export const POST = route(async (req) => {
   const usuario = requireAuth(req);
-  const datos = await body(req, documentoSchema);
+  const { medico, ...datos } = await body(req, documentoSchema);
+
+  /*
+   * De quién es la factura: el médico que la hace factura a su nombre; la
+   * recepción dice de cuál. Un médico que no existe es un error: facturar en la
+   * numeración equivocada no se arregla después sin anular.
+   */
+  const propio = await medicoDelUsuario(usuario.sub);
+  let professionalId: string | null = propio;
+  if (!professionalId && medico) {
+    const elegido = await medicoPorSlug(medico);
+    if (!elegido) throw HttpError.badRequest('Ese médico no existe');
+    professionalId = elegido.id;
+  }
+  /* Sin decirlo en el formulario: el médico elegido arriba en el panel (23/12). */
+  if (!professionalId) professionalId = await filtroDeMedico(req, usuario);
 
   const documento = await crear(
-    { ...datos, issueDate: fechaDesdeClave(datos.issueDate) },
+    { ...datos, issueDate: fechaDesdeClave(datos.issueDate), professionalId },
     usuario.sub,
   );
 

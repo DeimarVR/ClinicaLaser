@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
 import { env } from '@/server/config/env';
 import { addDays, parseZonedDateTime, toZonedDateKey } from '@/server/lib/datetime';
-import { getHoursByDay } from '@/server/services/availability';
+import { getHoursByDay, horarioDe } from '@/server/services/availability';
+import { filtroDeMedico, listarMedicos, medicoPorId, type HorarioDelDia } from '@/server/modules/medicos/medicos.service';
 import { diasCerradosDeLaDoctora } from '@/server/modules/agenda/cierres';
 import { festivosEntre } from '@/lib/festivos';
 import { HttpError } from '@/server/lib/httpError';
@@ -31,8 +32,9 @@ const consulta = z.object({ desde: clave, hasta: clave });
  * siempre.
  */
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const { desde, hasta } = query(req, consulta);
+  const medicoId = await filtroDeMedico(req, sesion);
   if (hasta < desde) throw new HttpError(400, 'La fecha final va antes de la inicial');
 
   const zona = env.CLINIC_TIMEZONE;
@@ -43,7 +45,7 @@ export const GET = route(async (req) => {
   }
 
   const [horario, bloqueos, cerrados] = await Promise.all([
-    getHoursByDay(),
+    horarioDeLaVista(medicoId),
     prisma.blackout.findMany({
       where: { startsAt: { lt: fin }, endsAt: { gt: inicio } },
       orderBy: { startsAt: 'asc' },
@@ -51,12 +53,44 @@ export const GET = route(async (req) => {
     }),
     diasCerradosDeLaDoctora(desde, hasta),
   ]);
+  /* Los días cerrados salen del calendario de Google: solo valen para quien lo usa. */
+  const usaGoogle = medicoId ? ((await medicoPorId(medicoId))?.usesGoogleCalendar ?? true) : true;
 
   return {
     zona,
     horario,
     bloqueos,
-    cerradosDoctora: [...cerrados].sort(),
+    cerradosDoctora: usaGoogle ? [...cerrados].sort() : [],
     festivos: festivosEntre(desde, hasta),
   };
 });
+
+/**
+ * El horario que pinta la agenda (23/12). Con un médico elegido, el suyo. Con
+ * «Todos», la unión de los dos: abre con el que abre primero, cierra con el que
+ * cierra último y solo raya la pausa del mediodía si ninguno atiende en ella.
+ */
+async function horarioDeLaVista(medicoId: string | null): Promise<Record<number, HorarioDelDia | undefined>> {
+  if (medicoId) return horarioDe(await medicoPorId(medicoId), false);
+  const medicos = await listarMedicos();
+  const conHorario = medicos.filter((m) => m.horario);
+  if (conHorario.length === 0) return getHoursByDay();
+  const unido: Record<number, HorarioDelDia | undefined> = {};
+  for (let dia = 0; dia < 7; dia += 1) {
+    const delDia = conHorario.map((m) => m.horario?.[dia]).filter((h): h is HorarioDelDia => Boolean(h));
+    if (delDia.length === 0) continue;
+    const open = delDia.map((h) => h.open).sort()[0];
+    const close = delDia.map((h) => h.close).sort().reverse()[0];
+    // La pausa común: todos la tienen y se cruzan.
+    const conPausa = delDia.every((h) => h.breakStart && h.breakEnd) && delDia.length === conHorario.length;
+    let breakStart: string | undefined;
+    let breakEnd: string | undefined;
+    if (conPausa) {
+      breakStart = delDia.map((h) => h.breakStart as string).sort().reverse()[0];
+      breakEnd = delDia.map((h) => h.breakEnd as string).sort()[0];
+      if (breakStart >= breakEnd) breakStart = breakEnd = undefined;
+    }
+    unido[dia] = { open, close, ...(breakStart && breakEnd ? { breakStart, breakEnd } : {}) };
+  }
+  return unido;
+}

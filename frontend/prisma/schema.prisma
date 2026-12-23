@@ -48,7 +48,67 @@ model User {
   cashCloses CashClose[]
   stockMoves StockMove[]
 
+  /// El médico de este usuario, si es uno de ellos: con él puesto, el panel le muestra solo lo suyo.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
+
   @@map("users")
+}
+
+/**
+ * LOS MÉDICOS DE LA CLÍNICA (23/12/2026). Clinilaser son dos consultas en un
+ * mismo lugar: la doctora (capilar) y el doctor (estética). Cada uno tiene sus
+ * tratamientos, su agenda con su horario, su facturación y, más adelante, su
+ * línea de WhatsApp. La recepción ve a los dos y cambia con un selector.
+ */
+model Professional {
+  id        String  @id @default(cuid())
+  slug      String  @unique
+  /// "Dra. María Fernanda Eraso"
+  name      String
+  /// "Doctora" / "Doctor": lo que sale en el selector.
+  label     String
+  /// "Capilar", "Estética"…
+  specialty String
+  color     String  @default("#2C6FD6")
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+  /// El que se usa cuando algo no dice de quién es (lo que había antes de separar).
+  isDefault Boolean @default(false)
+
+  /**
+   * Horario propio por día de la semana (0 domingo … 6 sábado):
+   * {"1":{"open":"08:00","close":"18:00","breakStart":"12:00","breakEnd":"14:00","webUntil":"14:00"}}
+   * `webUntil`: hasta qué hora lo ofrecen la web y el bot; después, solo el panel.
+   * Sin horario propio vale el del centro (`business_hours`).
+   */
+  hours       Json?
+  /// Cada cuánto empieza una cita (60 = en punto).
+  slotStepMin Int @default(30)
+  /// Pacientes a la vez.
+  capacity    Int @default(1)
+  /// Si sus citas van al Google Calendar conectado y sus eventos le tapan horas.
+  usesGoogleCalendar Boolean @default(false)
+
+  /* Facturación interna, cada médico la suya. */
+  billingName     String?
+  billingDocument String?
+  billingAddress  String?
+  billingPhone    String?
+  billingEmail    String?
+  invoiceSeries   String  @default("CL")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  services         Service[]
+  users            User[]
+  invoices         Invoice[]
+  cashCloses       CashClose[]
+  consentTemplates ConsentTemplate[]
+
+  @@index([active, sortOrder])
+  @@map("professionals")
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +155,12 @@ model Service {
   facialNextControls FacialEntry[] @relation("FacialEntryNextControl")
   consentTemplates   ConsentTemplate[]
 
+  /// De qué médico es el tratamiento: decide la agenda y la facturación.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
+
   @@index([active, sortOrder])
+  @@index([professionalId])
   @@map("services")
 }
 
@@ -275,6 +340,10 @@ model Appointment {
   serviceId String
   patientId String?
 
+  /// Prueba de la autorización de datos que dio en la web (Ley 1581 de 2012): cuándo y con qué versión de la política.
+  dataConsentAt      DateTime?
+  dataConsentVersion String?
+
   /// Datos de contacto tal como los dejó la persona en el formulario web.
   /// Se conservan aunque después se cree la ficha de paciente.
   contactName  String
@@ -290,6 +359,8 @@ model Appointment {
   /// ID del evento creado en Google Calendar (para editarlo o borrarlo).
   googleEventId  String?
   googleHtmlLink String?
+  /// El enlace de Google Meet de una cita VIRTUAL (23/12). Lo crea Google al hacer el evento.
+  meetLink       String?
 
   /// Token para que la persona confirme o cancele desde el enlace que recibe.
   manageToken String @unique
@@ -462,6 +533,10 @@ model ContactMessage {
   handled   Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  /// Prueba de la autorización de datos (Ley 1581 de 2012, Decreto 1377 de 2013): cuándo y con qué versión de la política.
+  dataConsentAt      DateTime?
+  dataConsentVersion String?
+
   @@index([handled, createdAt])
   @@map("contact_messages")
 }
@@ -558,7 +633,7 @@ model Invoice {
   /// Consecutivo propio del sistema. Ver `nextInvoiceNumber` en el servidor:
   /// se asigna dentro de una transacción para que dos facturas simultáneas no
   /// puedan quedarse con el mismo número.
-  number Int            @unique
+  number Int
   series String         @default("CL")
   type   DocumentType   @default(FACTURA)
   status DocumentStatus @default(EMITIDA)
@@ -603,8 +678,14 @@ model Invoice {
   payments   Payment[]
   stockMoves StockMove[]
 
+  /// De qué médico es: cada uno lleva su numeración, su caja y su cartera.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
+
+  @@unique([professionalId, number])
   @@index([issueDate])
   @@index([patientId])
+  @@index([professionalId, issueDate])
   @@map("invoices")
 }
 
@@ -729,7 +810,7 @@ model CashClose {
 
   /// El día cerrado, a medianoche en hora de la clínica. Único: un día se
   /// cierra una sola vez.
-  closeDate DateTime @unique
+  closeDate DateTime
 
   /// Lo que el sistema esperaba, partido por naturaleza.
   expectedCash  Int
@@ -753,6 +834,11 @@ model CashClose {
 
   closedBy User? @relation(fields: [closedById], references: [id])
 
+  /// Cada médico cierra su propia caja.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
+
+  @@unique([professionalId, closeDate])
   @@index([closeDate])
   @@map("cash_closes")
 }
@@ -940,6 +1026,10 @@ model ConsentTemplate {
 
   createdBy  User?           @relation(fields: [createdById], references: [id])
   signatures SignedConsent[]
+
+  /// De qué médico es el consentimiento.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
 
   @@index([active, name])
   @@map("consent_templates")

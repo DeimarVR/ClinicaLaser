@@ -10,8 +10,10 @@ import {
   MessageCircle,
   Plus,
   Search,
+  Send,
   ShieldAlert,
 } from 'lucide-react';
+import { confirmar } from '@/components/admin/Dialogo';
 import { api } from '@/lib/apiClient';
 import { buildWhatsAppLink } from '@/lib/format';
 import { claveFecha, formatCop, telefonoLocal } from '@/lib/format';
@@ -86,6 +88,9 @@ export default function PorCobrarPage() {
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
+  /* El recordatorio por el bot (23/12): a quién se le está mandando y qué pasó. */
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [enviados, setEnviados] = useState<Record<string, string>>({});
   /*
    * Mientras no se haya mirado la dirección no se consulta nada. La primera
    * carga sale sin espera —la búsqueda está vacía— y el `q` del asistente se
@@ -168,6 +173,30 @@ export default function PorCobrarPage() {
       setError(caught instanceof Error ? caught.message : 'No pudimos generar el Excel');
     } finally {
       setDescargando(false);
+    }
+  }
+
+  /**
+   * EL RECORDATORIO DESDE EL BOT (23/12): sale del WhatsApp de la clínica con
+   * la plantilla aprobada, aunque la persona no haya escrito. Siempre con un
+   * clic y una confirmación: nada se cobra solo.
+   */
+  async function recordarPorElBot(cliente: ClienteQueDebe) {
+    const si = await confirmar({
+      titulo: 'Recordar el saldo por el WhatsApp de la clínica',
+      mensaje: `A ${cliente.nombre} le llega que tiene un saldo pendiente de ${formatCop(cliente.debe)}, y que si ya pagó mande la foto del comprobante.`,
+      aceptar: 'Enviar',
+    });
+    if (!si) return;
+    setEnviando(cliente.clave);
+    setError(null);
+    try {
+      await api.post('/api/por-cobrar/recordar', { facturas: cliente.facturas.map((f) => f.id) });
+      setEnviados((antes) => ({ ...antes, [cliente.clave]: 'Enviado por el bot' }));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No salió el recordatorio');
+    } finally {
+      setEnviando(null);
     }
   }
 
@@ -321,6 +350,28 @@ export default function PorCobrarPage() {
                           <span className="sr-only sm:not-sr-only">Recordar</span>
                         </a>
                       )}
+                      {cliente.telefono &&
+                        (enviados[cliente.clave] ? (
+                          <span className="inline-flex items-center gap-1 text-sm text-leaf-700">
+                            <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                            {enviados[cliente.clave]}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void recordarPorElBot(cliente)}
+                            disabled={enviando === cliente.clave}
+                            title="Mandarle el recordatorio desde el WhatsApp de la clínica"
+                            className="btn-outline px-3 py-2 text-sm"
+                          >
+                            {enviando === cliente.clave ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                            ) : (
+                              <Send className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                            )}
+                            <span className="sr-only sm:not-sr-only">Por el bot</span>
+                          </button>
+                        ))}
 
                       {/*
                         Quien ya debe y vuelve por otro tratamiento. Abre la

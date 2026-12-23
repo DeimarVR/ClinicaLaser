@@ -478,6 +478,8 @@ export interface AppointmentMessageData {
   serviceName: string;
   startsAt: Date;
   manageToken: string;
+  /** El enlace de Meet de una cita virtual (23/12). */
+  meetLink?: string | null;
 }
 
 function firstName(fullName: string): string {
@@ -515,6 +517,102 @@ export async function sendValoracionVirtual(data: AppointmentMessageData): Promi
     return sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_VALORACION_VIRTUAL, [datos.cuando, datos.whatsapp]);
   }
   return sendText(data.contactPhone, buildValoracionVirtualText(data));
+}
+
+/**
+ * LA CITA VIRTUAL POR GOOGLE MEET (23/12). La doctora hace la valoración virtual
+ * por videollamada: al confirmarla (ya pagada) y la víspera, al paciente le
+ * llega el enlace. Sin enlace no hay nada que mandar: se cae a las
+ * instrucciones de siempre.
+ */
+export function buildCitaVirtualText(data: AppointmentMessageData): string {
+  const datos = datosDelMensaje(data);
+  return [
+    `Hola ${firstName(data.contactName)}, tu cita virtual con ${datos.centro} es el ${datos.cuando} y se hace por videollamada de Google Meet.`,
+    '',
+    `A la hora de la cita entra con este enlace: ${data.meetLink ?? ''}`,
+    '',
+    'Busca un lugar bien iluminado y ten el cabello seco, limpio y sin productos. Si necesitas cambiar la cita, respóndenos por aquí.',
+  ].join('\n');
+}
+
+export async function sendCitaVirtual(data: AppointmentMessageData): Promise<SendResult> {
+  if (!data.meetLink) return sendValoracionVirtual(data);
+  if (whatsappConfigured && env.WHATSAPP_TEMPLATE_CITA_VIRTUAL) {
+    const datos = datosDelMensaje(data);
+    const conPlantilla = await sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_CITA_VIRTUAL, [
+      firstName(data.contactName),
+      datos.cuando,
+      data.meetLink,
+    ]);
+    /* Mientras Meta la revisa, el texto suelto: llega si el paciente escribió en las últimas 24 h. */
+    if (conPlantilla.sent) return conPlantilla;
+  }
+  return sendText(data.contactPhone, buildCitaVirtualText(data));
+}
+
+/** «$80.000», como se escribe la plata en Colombia. */
+export function pesos(valor: number): string {
+  return `$${Math.round(valor).toLocaleString('es-CO').replace(/,/g, '.')}`;
+}
+
+/**
+ * LA VALORACIÓN SE PAGA ANTES (23/12). Lo pidió la doctora: $80.000 la primera
+ * vez, por transferencia, y se descuenta si inicia un tratamiento capilar. La
+ * cita queda apartada SIN CONFIRMAR; el paciente manda la foto del comprobante
+ * y recepción la confirma. Las cuentas NO van en el mensaje: el paciente
+ * responde y se las da el bot (están en las preguntas del centro) o el equipo.
+ */
+export function buildValoracionPagoText(data: AppointmentMessageData, precio: number): string {
+  const datos = datosDelMensaje(data);
+  return [
+    `Hola ${firstName(data.contactName)}, le escribimos de ${datos.centro}. Su valoración quedó apartada para el ${datos.cuando}.`,
+    '',
+    `Para confirmarla, la valoración tiene un valor de ${pesos(precio)} y se paga antes de la cita por transferencia. Si inicia un tratamiento capilar, ese valor se le descuenta.`,
+    '',
+    'Responda este mensaje y le enviamos los datos de las cuentas. Cuando haga el pago, envíenos por aquí la foto del comprobante y le confirmamos la cita.',
+  ].join('\n');
+}
+
+export async function sendValoracionPago(data: AppointmentMessageData, precio: number): Promise<SendResult> {
+  if (whatsappConfigured && env.WHATSAPP_TEMPLATE_VALORACION_PAGO) {
+    const datos = datosDelMensaje(data);
+    const conPlantilla = await sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_VALORACION_PAGO, [
+      firstName(data.contactName),
+      datos.cuando,
+      pesos(precio),
+    ]);
+    if (conPlantilla.sent) return conPlantilla;
+  }
+  return sendText(data.contactPhone, buildValoracionPagoText(data, precio));
+}
+
+/** EL SALDO PENDIENTE (23/12), con el botón de «Por cobrar». */
+export interface SaldoPendienteData {
+  contactName: string;
+  contactPhone: string;
+  saldo: number;
+  concepto: string;
+}
+
+export function buildSaldoPendienteText(data: SaldoPendienteData): string {
+  return [
+    `Hola ${firstName(data.contactName)}, le escribimos de ${env.CLINIC_NAME}. Le recordamos que tiene un saldo pendiente de ${pesos(data.saldo)} por ${data.concepto}.`,
+    '',
+    'Si ya hizo el pago, envíenos por este chat la foto del comprobante. Si tiene alguna duda, respóndanos por aquí y con gusto le ayudamos.',
+  ].join('\n');
+}
+
+export async function sendSaldoPendiente(data: SaldoPendienteData): Promise<SendResult> {
+  if (whatsappConfigured && env.WHATSAPP_TEMPLATE_SALDO_PENDIENTE) {
+    const conPlantilla = await sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_SALDO_PENDIENTE, [
+      firstName(data.contactName),
+      pesos(data.saldo),
+      data.concepto,
+    ]);
+    if (conPlantilla.sent) return conPlantilla;
+  }
+  return sendText(data.contactPhone, buildSaldoPendienteText(data));
 }
 
 /**
@@ -638,6 +736,8 @@ export function buildRescheduleText(data: AppointmentMessageData): string {
 export async function sendAppointmentReminder(
   data: AppointmentMessageData,
 ): Promise<SendResult> {
+  /* La virtual no tiene sede: la víspera le llega otra vez el enlace de Meet (23/12). */
+  if (data.meetLink) return sendCitaVirtual(data);
   if (whatsappConfigured && env.WHATSAPP_TEMPLATE_REMINDER) {
     return sendTemplate(
       data.contactPhone,

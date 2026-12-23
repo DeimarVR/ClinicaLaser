@@ -273,7 +273,14 @@ export interface AppointmentListItem {
   updatedAt: string;
   /** Cuándo entró al sistema. Para marcar las recién traídas del calendario. */
   createdAt: string;
-  service: { id: string; name: string; slug: string; durationMin: number };
+  service: {
+    id: string;
+    name: string;
+    slug: string;
+    durationMin: number;
+    /** De qué médico es la cita (23/12): su color y su carril en la agenda. */
+    professional?: { id: string; slug: string; label: string; color: string } | null;
+  };
   patient: { id: string; fullName: string; publicToken: string } | null;
   /**
    * Si al paciente se le pidió escoger otro día (la doctora cerró el día, cae

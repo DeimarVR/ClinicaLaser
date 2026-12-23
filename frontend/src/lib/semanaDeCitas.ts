@@ -216,3 +216,36 @@ export function rangoEnPalabras(primero: string, ultimo: string): string {
   const izquierda = a1 === a2 ? `${d1} ${MESES_CORTOS[m1 - 1]}` : `${d1} ${MESES_CORTOS[m1 - 1]} ${a1}`;
   return `${izquierda} – ${d2} ${MESES_CORTOS[m2 - 1]} ${a2}`;
 }
+
+/**
+ * DOS MÉDICOS EN LA MISMA COLUMNA (23/12). En «Todos», cada día se parte en un
+ * carril por médico —la doctora a la izquierda, el doctor a la derecha—, y
+ * dentro de cada carril las citas que se pisan van lado a lado como siempre.
+ * Así la recepción ve de un golpe que los dos pueden tener paciente a la misma
+ * hora sin que una cita tape a la otra.
+ *
+ * `medicoDe` dice el carril de cada cita (su índice en `medicos`); las que no
+ * dicen de quién son van al primero, el de por defecto.
+ */
+export function ubicarPorMedico<C extends CitaEnCalendario>(
+  dia: string,
+  citas: C[],
+  medicos: number,
+  medicoDe: (cita: C) => number,
+): Array<Ubicacion<C> & { izquierda: number; ancho: number }> {
+  if (medicos <= 1) {
+    return ubicarDelDia(dia, citas).map((u) => ({ ...u, izquierda: u.carril / u.carriles, ancho: 1 / u.carriles }));
+  }
+  const salida: Array<Ubicacion<C> & { izquierda: number; ancho: number }> = [];
+  for (let m = 0; m < medicos; m += 1) {
+    const suyas = citas.filter((c) => Math.min(Math.max(medicoDe(c), 0), medicos - 1) === m);
+    for (const u of ubicarDelDia(dia, suyas)) {
+      salida.push({
+        ...u,
+        izquierda: (m + u.carril / u.carriles) / medicos,
+        ancho: 1 / medicos / u.carriles,
+      });
+    }
+  }
+  return salida;
+}

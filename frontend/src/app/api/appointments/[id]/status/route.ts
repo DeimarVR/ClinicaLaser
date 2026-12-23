@@ -6,6 +6,13 @@ import { body, requireAuth, route } from '@/server/http';
 import { assertSlotIsFree } from '@/server/services/availability';
 import { quitarMarcaPorMover } from '@/server/modules/agenda/cierres';
 import { cancelByToken } from '@/server/modules/appointments/appointments.service';
+import { esValoracionVirtual } from '@/lib/valoracionVirtual';
+import { sendCitaVirtual, buildCitaVirtualText } from '@/server/services/whatsapp';
+import { registrarRecordatorio } from '@/server/modules/whatsapp/salidaDelPanel';
+import { env } from '@/server/config/env';
+import { createLogger } from '@/server/lib/logger';
+
+const log = createLogger('citas:estado');
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +34,8 @@ export const PATCH = route<{ params: { id: string } }>(async (req, { params }) =
       patientId: true,
       contactPhone: true,
       manageToken: true,
+      contactName: true,
+      meetLink: true,
       service: { select: { name: true } },
     },
   });
@@ -57,8 +66,47 @@ export const PATCH = route<{ params: { id: string } }>(async (req, { params }) =
 
   const actualizada = await prisma.appointment.update({ where: { id: params.id }, data: { status } });
 
+  /*
+   * LA VIRTUAL, AL CONFIRMARLA (23/12): ya pagó y recepción vio el
+   * comprobante, así que ahora sí le llega el enlace de Meet. Nunca tumba el
+   * cambio de estado: si el WhatsApp falla, la cita queda confirmada igual y se
+   * avisa en la respuesta.
+   */
+  let enlaceEnviado: boolean | null = null;
+  if (
+    status === AppointmentStatus.CONFIRMADA &&
+    cita.status === AppointmentStatus.PENDIENTE &&
+    cita.meetLink &&
+    esValoracionVirtual(cita.service.name)
+  ) {
+    const datos = {
+      contactName: cita.contactName,
+      contactPhone: cita.contactPhone,
+      serviceName: cita.service.name,
+      startsAt: cita.startsAt,
+      manageToken: cita.manageToken ?? '',
+      meetLink: cita.meetLink,
+    };
+    const envio = await sendCitaVirtual(datos).catch((fallo: unknown) => {
+      log.warn('no salió el enlace de la cita virtual', { cita: params.id, fallo: String(fallo).slice(0, 160) });
+      return { sent: false as const, messageId: undefined };
+    });
+    enlaceEnviado = envio.sent;
+    if (envio.sent) {
+      await registrarRecordatorio({
+        telefono: cita.contactPhone,
+        toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        texto: buildCitaVirtualText(datos),
+        messageId: envio.messageId ?? null,
+        citaId: params.id,
+        ahora: new Date(),
+        origen: 'valoracion-virtual',
+      }).catch(() => {});
+    }
+  }
+
   /* Cancelada, atendida o perdida: ya no está «por mover» (ver `doctora.ts`). */
   if (!VIVAS.includes(status)) await quitarMarcaPorMover(params.id);
 
-  return actualizada;
+  return enlaceEnviado === null ? actualizada : { ...actualizada, enlaceEnviado };
 });

@@ -17,7 +17,7 @@ export const MEMBRETE = {
   eslogan: 'Rehabilitación e implante capilar',
   /** PENDIENTE: NIT tal como figura en su RUT o talonario. */
   nit: 'NIT por confirmar',
-  direccion: 'Carrera 35 # 17-68',
+  direccion: 'Carrera 35 # 17-68, tercer piso',
   /** PENDIENTE: correo oficial de la clínica. */
   correo: '',
   telefono: '3189079443',

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '@/server/config/env';
 import { query, requireAuth, route } from '@/server/http';
+import { filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { toZonedDateKey } from '@/server/lib/datetime';
 import { armarExcel, respuestaDeDescarga } from '@/server/modules/invoices/excel';
 import { hojaPorCobrar } from '@/server/modules/invoices/exportar.service';
@@ -24,8 +25,8 @@ const consultaSchema = z.object({
  * que la descarga quiere evitar.
  */
 export const GET = route(async (req) => {
-  requireAuth(req);
-  const consulta = query(req, consultaSchema);
+  const sesion = requireAuth(req);
+  const consulta = { ...query(req, consultaSchema), medicoId: await filtroDeMedico(req, sesion) };
 
   const hojas = await hojaPorCobrar(consulta);
   const archivo = await armarExcel(hojas);

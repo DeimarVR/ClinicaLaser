@@ -72,6 +72,8 @@ export const serviceSchema = z.object({
     .default([]),
   featured: z.boolean().default(false),
   active: z.boolean().default(true),
+  /** De qué médico es (23/12): decide la agenda y la facturación. */
+  professionalId: z.string().trim().min(1).nullish(),
   /** Sale en la web. Un tratamiento a medio escribir se deja sin publicar. */
   published: z.boolean().default(true),
   sortOrder: z.coerce.number().int('El orden va en números enteros').default(0),

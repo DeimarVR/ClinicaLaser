@@ -46,7 +46,7 @@ ok(Array.isArray(og.images) && (og.images as Array<{ url: string }>)[0].url === 
 
 console.log('\n2) La clínica');
 ok(direccionCompleta(clinicCorta) === 'Carrera 35 # 17-68', 'la del entorno, sin la ciudad', direccionCompleta(clinicCorta));
-ok(direccionCompleta({ ...clinicCorta, address: '' }) === 'Carrera 35 # 17-68', 'sin dirección en el entorno, la de respaldo');
+ok(direccionCompleta({ ...clinicCorta, address: '' }) === 'Carrera 35 # 17-68, tercer piso', 'sin dirección en el entorno, la de respaldo (con el tercer piso, 23/12)');
 const horario = {
   1: { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' },
   6: { open: '08:00', close: '12:00' },

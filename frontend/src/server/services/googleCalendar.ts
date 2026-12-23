@@ -103,11 +103,15 @@ export interface CalendarEventInput {
   attendeeEmail?: string | null;
   attendeeName?: string;
   location?: string;
+  /** Pide a Google una videollamada de Meet con el evento (citas virtuales, 23/12). */
+  conMeet?: boolean;
 }
 
 export interface CalendarEventResult {
   eventId: string;
   htmlLink: string | null;
+  /** El enlace de Meet, cuando se pidió y Google lo creó. */
+  meetLink?: string | null;
 }
 
 /** Crea el evento en la agenda de la clínica. `null` si Google no está conectado. */
@@ -152,10 +156,22 @@ export async function createEvent(
     const { data } = await calendar.events.insert({
       calendarId: env.GOOGLE_CALENDAR_ID,
       sendUpdates: input.attendeeEmail ? 'all' : 'none',
+      /* Sin esto Google ignora la petición de videollamada. */
+      ...(input.conMeet ? { conferenceDataVersion: 1 } : {}),
       requestBody: {
         summary: input.summary,
         description: input.description,
-        location: input.location ?? env.CLINIC_ADDRESS,
+        location: input.location ?? (input.conMeet ? 'Videollamada (Google Meet)' : env.CLINIC_ADDRESS),
+        ...(input.conMeet
+          ? {
+              conferenceData: {
+                createRequest: {
+                  requestId: `clinilaser-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+                  conferenceSolutionKey: { type: 'hangoutsMeet' },
+                },
+              },
+            }
+          : {}),
         start: { dateTime: input.startsAt.toISOString(), timeZone: env.CLINIC_TIMEZONE },
         end: { dateTime: input.endsAt.toISOString(), timeZone: env.CLINIC_TIMEZONE },
         attendees: input.attendeeEmail
@@ -174,7 +190,11 @@ export async function createEvent(
     // Si venía de un fallo, esto es la prueba de que ya está resuelto.
     await clearTokenError('google_calendar');
 
-    return { eventId: data.id!, htmlLink: data.htmlLink ?? null };
+    const meetLink =
+      data.hangoutLink ??
+      data.conferenceData?.entryPoints?.find((e) => e.entryPointType === 'video')?.uri ??
+      null;
+    return { eventId: data.id!, htmlLink: data.htmlLink ?? null, meetLink };
   } catch (error) {
     const message = explicar(error);
     log.error('No se pudo crear el evento', message);

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import * as caja from '@/server/modules/caja/caja.service';
 import { query, requireAuth, route } from '@/server/http';
+import { filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,12 @@ const consultaSchema = z.object({
 });
 
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const { fecha } = query(req, consultaSchema);
+  /* La caja de ese médico (sin médico: la del de por defecto). */
+  const medicoId = await filtroDeMedico(req, sesion);
 
-  const cierre = await caja.cierreDelDia(fecha);
+  const cierre = await caja.cierreDelDia(fecha, medicoId);
 
   return {
     fecha,
