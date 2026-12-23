@@ -20,6 +20,7 @@ import { BorrarPacienteDialog } from '@/components/admin/BorrarPacienteDialog';
 import { ConsentimientosDelPaciente } from '@/components/admin/ConsentimientosDelPaciente';
 import { HistorialPaciente } from '@/components/admin/HistorialPaciente';
 import { FichasDelPaciente } from '@/components/admin/FichasDelPaciente';
+import { FormatosDelPaciente } from '@/components/admin/FormatosDelPaciente';
 import { PacienteDialog } from '@/components/admin/PacienteDialog';
 import { UnirFichas } from '@/components/admin/UnirFichas';
 
@@ -31,6 +32,8 @@ interface PatientDetail {
   email: string | null;
   documentId: string | null;
   city: string | null;
+  birthDate?: string | null;
+  gender?: string | null;
   medicalNotes: string | null;
   photoConsent: boolean;
   active: boolean;
@@ -252,6 +255,19 @@ export default function PacienteDetailPage({ params }: { params: { id: string } 
       />
 
       <FichasDelPaciente patientId={patient.id} />
+
+      {/* Los formatos del doctor, tal cual los usa en papel (23/12/2026). */}
+      <FormatosDelPaciente
+        paciente={{
+          id: patient.id,
+          fullName: patient.fullName,
+          documentId: patient.documentId,
+          phone: patient.phone,
+          birthDate: patient.birthDate,
+          gender: patient.gender,
+          city: patient.city,
+        }}
+      />
 
       <HistorialPaciente patientId={patient.id} />
 

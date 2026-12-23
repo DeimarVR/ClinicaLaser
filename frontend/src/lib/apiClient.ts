@@ -165,12 +165,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
  * el de reserva. Y el objeto temporal se libera siempre, también cuando algo
  * falla: cada uno retiene el archivo completo en memoria hasta que se suelta.
  */
-export async function descargar(path: string, nombreDeReserva: string): Promise<void> {
+export async function descargar(path: string, nombreDeReserva: string, cuerpo?: unknown): Promise<void> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  /* Con cuerpo va por POST (23/12): los datos de un paciente no viajan en la dirección. */
+  if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(path, { headers });
+  const response = await fetch(
+    path,
+    cuerpo !== undefined ? { method: 'POST', headers, body: JSON.stringify(cuerpo) } : { headers },
+  );
 
   if (!response.ok) {
     if (response.status === 401) clearToken();

@@ -206,6 +206,7 @@ model Patient {
   stockMoves   StockMove[]
   facialRecords FacialRecord[]
   signedConsents SignedConsent[]
+  clinicalForms  ClinicalForm[]
 
   @@index([fullName])
   @@index([phone])
@@ -1534,4 +1535,29 @@ model ClinicFaq {
   /// El índice de lo único que consulta el bot: activas, en orden.
   @@index([active, sortOrder])
   @@map("clinic_faqs")
+}
+
+/// LOS FORMATOS DE HISTORIA CLÍNICA DEL DOCTOR (23/12/2026): apertura de la
+/// historia, pre y posconsulta, posconsulta trimestral y fórmula médica. Lo que
+/// se escribió va en `data`, con las claves de `lib/formatosClinicos.ts`; el PDF
+/// se arma sobre su propio documento cada vez que se pide (ver
+/// `modules/formatos/pdf.ts`), así que no se guarda ningún archivo.
+model ClinicalForm {
+  id        String @id @default(cuid())
+  patientId String
+  /// «apertura», «preconsulta», «posconsulta», «trimestral», «formula».
+  kind      String
+  data      Json
+
+  /// Quién lo llenó: va en la columna FIRMA de la pre y posconsulta.
+  createdById   String?
+  createdByName String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, kind, createdAt])
+  @@map("clinical_forms")
 }
