@@ -37,7 +37,7 @@ async function pedir<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** Las cuentas de WhatsApp a las que llega el token. */
-async function cuentas(): Promise<string[]> {
+export async function cuentas(): Promise<string[]> {
   const propias = (env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '')
     .split(/[,;\s]+/)
     .map((x) => x.trim())

@@ -401,7 +401,12 @@ export const GET = route<Contexto>(async (req, { params }) =>
       necesitaPersona: fila.needsHuman,
       motivo: parteHumana(fila.needsHumanReason),
       atendidoEn: fila.humanHandledAt,
-      atendidoPor: fila.humanHandledById ? (nombres.get(fila.humanHandledById) ?? null) : null,
+      atendidoPor: fila.humanHandledById
+        ? (nombres.get(fila.humanHandledById) ?? null)
+        : /* Lo que el médico escribió en su WhatsApp Business (coexistencia, 26/12). */
+          (fila.raw as { origen?: unknown } | null)?.origen === 'celular'
+          ? 'desde el celular del médico'
+          : null,
       /**
        * Solo en lo nuestro: si Meta lo entregó, lo leyeron o falló (y por qué).
        * Nulo si no ha llegado ningún acuse, que no es lo mismo que entregado.

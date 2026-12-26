@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, MessageCircle, PhoneOff, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Loader2, MessageCircle, PhoneOff, RefreshCw, Smartphone } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import { formatPhone } from '@/lib/format';
 import { MigaConfiguracion } from '@/components/admin/MigaConfiguracion';
@@ -44,6 +44,35 @@ interface NumeroDeMeta {
   de: string | null;
 }
 
+interface Sincronizacion {
+  pedidaEn?: string;
+  requestId?: string | null;
+  error?: string | null;
+  progreso?: number;
+  terminadaEn?: string | null;
+}
+
+interface ConexionVista {
+  phoneId: string;
+  wabaId: string;
+  medicoId: string;
+  modo: 'coexistencia';
+  numero: string | null;
+  conectadaEn: string;
+  contactos?: Sincronizacion;
+  historial?: Sincronizacion;
+  plantillas?: { copiadas: number; yaEstaban: number; fallidas: string[]; en: string };
+}
+
+interface EstadoCoexistencia {
+  disponible: boolean;
+  faltan: string[];
+  appId: string | null;
+  configId: string | null;
+  version: string;
+  conexiones: Record<string, ConexionVista>;
+}
+
 function mensajeDe(fallo: unknown): string {
   return fallo instanceof Error ? fallo.message : 'Algo falló. Inténtalo de nuevo.';
 }
@@ -57,6 +86,7 @@ function estadoLegible(n: NumeroDeMeta): string {
 
 export default function MedicosPage() {
   const [medicos, setMedicos] = useState<Medico[] | null>(null);
+  const [coexistencia, setCoexistencia] = useState<EstadoCoexistencia | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -66,6 +96,12 @@ export default function MedicosPage() {
       setError(null);
     } catch (fallo) {
       setError(mensajeDe(fallo));
+    }
+    /* Si esto falla no pasa nada: solo no se ofrece conectar con coexistencia. */
+    try {
+      setCoexistencia(await api.get<EstadoCoexistencia>('/api/medicos/whatsapp/coexistencia'));
+    } catch {
+      setCoexistencia(null);
     }
   }, []);
 
@@ -91,18 +127,28 @@ export default function MedicosPage() {
 
       <div className="mt-8 space-y-5">
         {medicos?.map((m) => (
-          <TarjetaDelMedico key={m.id} medico={m} onCambio={cargar} />
+          <TarjetaDelMedico key={m.id} medico={m} coexistencia={coexistencia} onCambio={cargar} />
         ))}
       </div>
     </div>
   );
 }
 
-function TarjetaDelMedico({ medico, onCambio }: { medico: Medico; onCambio: () => Promise<void> }) {
+function TarjetaDelMedico({
+  medico,
+  coexistencia,
+  onCambio,
+}: {
+  medico: Medico;
+  coexistencia: EstadoCoexistencia | null;
+  onCambio: () => Promise<void>;
+}) {
   const [personal, setPersonal] = useState(medico.whatsappNotifyPhone ?? '');
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ bien: boolean; texto: string } | null>(null);
-  const [conectando, setConectando] = useState(false);
+  /* Cómo se está conectando: con un número de la cuenta del centro (PIN), o el de su celular (coexistencia). */
+  const [conectando, setConectando] = useState<null | 'pin' | 'celular'>(null);
+  const conexion = coexistencia?.conexiones[medico.id] ?? null;
 
   async function guardarPersonal() {
     setGuardando(true);
@@ -123,7 +169,9 @@ function TarjetaDelMedico({ medico, onCambio }: { medico: Medico; onCambio: () =
       titulo: `¿Quitarle el número a ${medico.label.toLowerCase()}?`,
       mensaje:
         'Su bot deja de contestar por ese número y sus recordatorios vuelven a salir por el número principal. ' +
-        'Los mensajes que lleguen a ese número quedan sin respuesta hasta que se vuelva a conectar.',
+        (conexion
+          ? 'Su WhatsApp Business sigue funcionando en el celular, pero lo que le escriban ya no se ve aquí.'
+          : 'Los mensajes que lleguen a ese número quedan sin respuesta hasta que se vuelva a conectar.'),
       aceptar: 'Quitar',
       peligro: true,
     });
@@ -169,7 +217,7 @@ function TarjetaDelMedico({ medico, onCambio }: { medico: Medico; onCambio: () =
               <p className="flex items-center gap-2 text-leaf-700">
                 <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
                 Su WhatsApp: {medico.whatsappNumber ? formatPhone(medico.whatsappNumber) : 'conectado'}. Lo contesta
-                su bot.
+                su bot{conexion ? ', y sigue en su celular' : ''}.
               </p>
               <button type="button" onClick={() => void quitar()} className="btn-outline px-3 py-1.5 text-xs">
                 Quitar
@@ -178,24 +226,57 @@ function TarjetaDelMedico({ medico, onCambio }: { medico: Medico; onCambio: () =
           ) : (
             <p className="flex items-center gap-2 text-muted">
               <PhoneOff className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-              Sin número propio: hoy lo de {medico.label.toLowerCase() === 'doctor' ? 'el doctor' : medico.label.toLowerCase()} se
-              contesta por el número principal.
+              Sin número propio: hoy lo {delMedico(medico)} se contesta por el número principal.
             </p>
           )}
 
-          {!conectando ? (
-            <button type="button" onClick={() => setConectando(true)} className="btn-primary px-4 py-2 text-sm">
-              {conectado ? 'Cambiar su número' : 'Conectar su número'}
-            </button>
-          ) : (
+          {conexion && <EstadoDelCelular medico={medico} conexion={conexion} onCambio={onCambio} />}
+
+          {conectando === null && (
+            <div className="flex flex-wrap gap-2">
+              {coexistencia?.disponible && (
+                <button type="button" onClick={() => setConectando('celular')} className="btn-primary px-4 py-2 text-sm">
+                  <Smartphone className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.8} aria-hidden />
+                  {conexion ? 'Volver a conectar su celular' : 'Conectar el WhatsApp de su celular'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConectando('pin')}
+                className={`${coexistencia?.disponible ? 'btn-outline' : 'btn-primary'} px-4 py-2 text-sm`}
+              >
+                {conectado ? 'Cambiar su número' : 'Conectar un número de la cuenta del centro'}
+              </button>
+            </div>
+          )}
+          {conectando === null && coexistencia && !coexistencia.disponible && (
+            <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-xs text-muted">
+              <Smartphone className="mr-1 inline h-3.5 w-3.5 align-[-2px]" strokeWidth={1.8} aria-hidden />
+              Conectar su WhatsApp <strong>sin quitárselo del celular</strong> se activa cuando Meta apruebe a Solventra
+              como proveedor de tecnología. Falta en Vercel: {coexistencia.faltan.join(', ')}.
+            </p>
+          )}
+          {conectando === 'pin' && (
             <ConectarNumero
               medico={medico}
               onListo={async (texto) => {
-                setConectando(false);
+                setConectando(null);
                 setAviso({ bien: true, texto });
                 await onCambio();
               }}
-              onCancelar={() => setConectando(false)}
+              onCancelar={() => setConectando(null)}
+            />
+          )}
+          {conectando === 'celular' && coexistencia && (
+            <ConectarSuCelular
+              medico={medico}
+              estado={coexistencia}
+              onListo={async (texto) => {
+                setConectando(null);
+                setAviso({ bien: true, texto });
+                await onCambio();
+              }}
+              onCancelar={() => setConectando(null)}
             />
           )}
 
@@ -371,6 +452,292 @@ function ConectarNumero({
         </button>
         <button type="button" onClick={onCancelar} className="btn-outline px-4 py-2 text-sm">
           Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * El WhatsApp del celular del médico (coexistencia, 26/12)
+ * ------------------------------------------------------------------ */
+
+interface FbSdk {
+  init(opciones: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void;
+  login(
+    alTerminar: (respuesta: { authResponse?: { code?: string } | null; status?: string }) => void,
+    opciones: Record<string, unknown>,
+  ): void;
+}
+
+declare global {
+  interface Window {
+    FB?: FbSdk;
+  }
+}
+
+/* Solo mensajes de Facebook de verdad: «algofacebook.com» no vale. */
+const DE_FACEBOOK = /^https:\/\/([a-z0-9-]+\.)*facebook\.com$/;
+
+let sdk: Promise<FbSdk> | null = null;
+
+/**
+ * Carga el SDK de Facebook SOLO cuando se va a conectar un número: el panel no
+ * lo lleva en ninguna otra página. Se carga antes del clic que abre Meta,
+ * porque si la ventana se abre después de una espera el navegador la bloquea.
+ */
+function cargarSdk(appId: string, version: string): Promise<FbSdk> {
+  if (sdk) return sdk;
+  sdk = new Promise<FbSdk>((resolver, rechazar) => {
+    const listo = () => {
+      if (!window.FB) return rechazar(new Error('No cargó Facebook.'));
+      window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version });
+      resolver(window.FB);
+    };
+    if (window.FB) return listo();
+    const script = document.createElement('script');
+    script.src = 'https://connect.facebook.net/es_LA/sdk.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.onload = listo;
+    script.onerror = () => {
+      sdk = null;
+      rechazar(new Error('No se pudo abrir Facebook. Revisa la conexión o algún bloqueador de anuncios.'));
+    };
+    document.body.appendChild(script);
+  });
+  return sdk;
+}
+
+function nombreDe(medico: Medico): string {
+  return medico.label.toLowerCase() === 'doctor' ? 'el doctor' : medico.label.toLowerCase();
+}
+
+/** «del doctor» y no «de el doctor». */
+function delMedico(medico: Medico): string {
+  const nombre = nombreDe(medico);
+  return nombre.startsWith('el ') ? `del ${nombre.slice(3)}` : `de ${nombre}`;
+}
+
+function ConectarSuCelular({
+  medico,
+  estado,
+  onListo,
+  onCancelar,
+}: {
+  medico: Medico;
+  estado: EstadoCoexistencia;
+  onListo: (texto: string) => Promise<void>;
+  onCancelar: () => void;
+}) {
+  const [fase, setFase] = useState<'cargando' | 'listo' | 'en-meta' | 'guardando'>('cargando');
+  const [error, setError] = useState<string | null>(null);
+  const codigo = useRef<string | null>(null);
+  const cuenta = useRef<{ wabaId: string | null; phoneId: string | null } | null>(null);
+  const enviado = useRef(false);
+
+  useEffect(() => {
+    if (!estado.appId) return;
+    cargarSdk(estado.appId, estado.version)
+      .then(() => setFase('listo'))
+      .catch((fallo) => setError(mensajeDe(fallo)));
+  }, [estado.appId, estado.version]);
+
+  /* Se guarda cuando están las dos cosas: el código (llega al cerrar Meta) y la cuenta (llega por mensaje). */
+  const guardarSiEstaTodo = useCallback(async () => {
+    if (enviado.current || !codigo.current || !cuenta.current?.wabaId) return;
+    enviado.current = true;
+    setFase('guardando');
+    setError(null);
+    try {
+      const r = await api.post<{ numero: string }>(`/api/medicos/${medico.id}/whatsapp/coexistencia`, {
+        codigo: codigo.current,
+        wabaId: cuenta.current.wabaId,
+        phoneId: cuenta.current.phoneId,
+      });
+      await onListo(`Listo: el ${r.numero} ya es el WhatsApp ${delMedico(medico)}, y sigue en su celular.`);
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+      setFase('listo');
+    } finally {
+      /* El código de Meta sirve una sola vez: si algo falló, hay que volver a abrir Meta. */
+      codigo.current = null;
+      cuenta.current = null;
+      enviado.current = false;
+    }
+  }, [medico, onListo]);
+
+  useEffect(() => {
+    const alMensaje = (evento: MessageEvent) => {
+      if (!DE_FACEBOOK.test(evento.origin)) return;
+      let datos: unknown = evento.data;
+      if (typeof datos === 'string') {
+        try {
+          datos = JSON.parse(datos);
+        } catch {
+          return;
+        }
+      }
+      const d = datos as { type?: string; event?: string; data?: Record<string, string | undefined> } | null;
+      if (d?.type !== 'WA_EMBEDDED_SIGNUP') return;
+      if (d.event?.startsWith('FINISH')) {
+        cuenta.current = { wabaId: d.data?.waba_id ?? null, phoneId: d.data?.phone_number_id ?? null };
+        void guardarSiEstaTodo();
+      } else if (d.event === 'CANCEL' || d.event === 'ERROR') {
+        setFase('listo');
+        setError(
+          d.data?.error_message
+            ? `Meta dijo: ${d.data.error_message}`
+            : 'Se cerró la ventana de Meta antes de terminar. Puedes volver a abrirla.',
+        );
+      }
+    };
+    window.addEventListener('message', alMensaje);
+    return () => window.removeEventListener('message', alMensaje);
+  }, [guardarSiEstaTodo]);
+
+  function abrirMeta() {
+    if (!window.FB || !estado.configId) return;
+    setError(null);
+    setFase('en-meta');
+    codigo.current = null;
+    cuenta.current = null;
+    window.FB.login(
+      (respuesta) => {
+        const c = respuesta.authResponse?.code;
+        if (!c) {
+          setFase('listo');
+          setError((actual) => actual ?? 'No se terminó la conexión en Meta. Puedes volver a intentarlo.');
+          return;
+        }
+        codigo.current = c;
+        void guardarSiEstaTodo();
+        /* La cuenta llega por mensaje casi siempre antes; si no llega, se avisa en vez de quedarse esperando. */
+        window.setTimeout(() => {
+          if (codigo.current && !cuenta.current?.wabaId) {
+            codigo.current = null;
+            setFase('listo');
+            setError('Meta no dijo qué cuenta se conectó. Vuelve a abrir Meta e inténtalo otra vez.');
+          }
+        }, 10_000);
+      },
+      {
+        config_id: estado.configId,
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+      },
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-line p-4 text-sm">
+      <p className="font-semibold">Conectar el WhatsApp del celular {delMedico(medico)}</p>
+      <p className="mt-1 text-muted">
+        Su número sigue funcionando en su celular igual que hoy, con sus chats. Además, lo que le escriban lo ve el
+        panel y lo contesta su bot; si él contesta desde el celular, el bot se calla en ese chat.
+      </p>
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-muted">
+        <li>Necesita la app <strong>WhatsApp Business</strong> actualizada en su celular (no el WhatsApp normal).</li>
+        <li>Tenga el celular a la mano: Meta le pide aprobar la conexión desde la app.</li>
+        <li>Se traen sus contactos y los chats de los últimos 6 meses (los de grupo no).</li>
+        <li>Si tiene WhatsApp abierto en un computador, se le cierra: lo vuelve a abrir después.</li>
+      </ul>
+
+      {error && <p className="mt-3 text-red-700">{error}</p>}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={fase !== 'listo'}
+          onClick={abrirMeta}
+          className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+        >
+          {fase === 'cargando' && !error ? 'Preparando…' : fase === 'en-meta' ? 'Terminando en Meta…' : fase === 'guardando' ? 'Conectando…' : 'Abrir Meta para conectar'}
+        </button>
+        <button type="button" onClick={onCancelar} className="btn-outline px-4 py-2 text-sm">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function estadoDeSincronizacion(s: Sincronizacion | undefined, que: 'contactos' | 'historial'): string {
+  if (!s) return 'sin pedir';
+  if (s.error) return s.error;
+  if (s.terminadaEn) return que === 'contactos' ? 'traídos' : 'traído completo';
+  if (que === 'historial' && typeof s.progreso === 'number') return `llegando (${s.progreso} %)`;
+  return s.requestId ? 'pedidos a Meta, llegando' : 'sin pedir';
+}
+
+function EstadoDelCelular({
+  medico,
+  conexion,
+  onCambio,
+}: {
+  medico: Medico;
+  conexion: ConexionVista;
+  onCambio: () => Promise<void>;
+}) {
+  const [trabajando, setTrabajando] = useState<null | 'sincronizacion' | 'plantillas'>(null);
+  const [error, setError] = useState<string | null>(null);
+  const dentroDelPlazo = Date.now() - new Date(conexion.conectadaEn).getTime() < 24 * 3_600_000;
+  const faltaSincronizar = !conexion.contactos?.requestId || !conexion.historial?.requestId;
+
+  async function reintentar(que: 'sincronizacion' | 'plantillas') {
+    setTrabajando(que);
+    setError(null);
+    try {
+      await api.patch(`/api/medicos/${medico.id}/whatsapp/coexistencia`, { que });
+      await onCambio();
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+    } finally {
+      setTrabajando(null);
+    }
+  }
+
+  const p = conexion.plantillas;
+  return (
+    <div className="rounded-2xl border border-line px-4 py-3">
+      <p className="flex items-center gap-2 font-semibold">
+        <Smartphone className="h-4 w-4 text-brand-700" strokeWidth={1.8} aria-hidden />
+        Sigue en su celular (coexistencia)
+      </p>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Contactos</dt>
+        <dd>{estadoDeSincronizacion(conexion.contactos, 'contactos')}</dd>
+        <dt className="text-muted">Chats anteriores</dt>
+        <dd>{estadoDeSincronizacion(conexion.historial, 'historial')}</dd>
+        <dt className="text-muted">Plantillas</dt>
+        <dd>
+          {p
+            ? `${p.copiadas} copiadas a su cuenta (Meta las revisa)${p.yaEstaban ? `, ${p.yaEstaban} ya estaban` : ''}${
+                p.fallidas.length ? `. No se pudieron copiar: ${p.fallidas.join(', ')}` : ''
+              }`
+            : 'sin copiar'}
+        </dd>
+      </dl>
+      {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {faltaSincronizar && dentroDelPlazo && (
+          <button
+            type="button"
+            disabled={trabajando !== null}
+            onClick={() => void reintentar('sincronizacion')}
+            className="btn-outline px-3 py-1.5 text-xs"
+          >
+            {trabajando === 'sincronizacion' ? 'Pidiendo…' : 'Volver a pedir contactos y chats'}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={trabajando !== null}
+          onClick={() => void reintentar('plantillas')}
+          className="btn-outline px-3 py-1.5 text-xs"
+        >
+          {trabajando === 'plantillas' ? 'Copiando…' : 'Copiar las plantillas otra vez'}
         </button>
       </div>
     </div>

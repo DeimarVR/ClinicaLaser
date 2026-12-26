@@ -52,23 +52,32 @@ export function webhookConfigurado(): boolean {
  * suficientes intentos eso permite adivinar una firma válida.
  */
 export function firmaValida(cuerpoCrudo: string, cabecera: string | null): boolean {
-  const secreto = env.WHATSAPP_APP_SECRET;
-  if (!secreto || !cabecera) return false;
+  if (!env.WHATSAPP_APP_SECRET || !cabecera) return false;
 
   // Meta la manda como "sha256=<hex>".
   const recibida = cabecera.startsWith('sha256=') ? cabecera.slice(7) : cabecera;
-  const esperada = createHmac('sha256', secreto).update(cuerpoCrudo, 'utf8').digest('hex');
 
-  // `timingSafeEqual` revienta si los tamaños no coinciden, y ese tamaño no es
-  // secreto: se compara antes para no convertir una firma corta en un error 500.
-  if (recibida.length !== esperada.length) return false;
+  /*
+   * DOS APPS PUEDEN FIRMAR (26/12): la del centro, y la de Solventra para el
+   * número que se conectó con coexistencia —ese número le avisa a SU app, y
+   * Meta firma con el secreto de esa app—. Se prueban las dos; vale la que
+   * cuadre. Sin la segunda configurada, es exactamente lo de antes.
+   */
+  const secretos = [env.WHATSAPP_APP_SECRET, env.WHATSAPP_PROVEEDOR_APP_SECRET].filter((x): x is string => Boolean(x));
+  return secretos.some((secreto) => {
+    const esperada = createHmac('sha256', secreto).update(cuerpoCrudo, 'utf8').digest('hex');
 
-  try {
-    return timingSafeEqual(Buffer.from(recibida, 'hex'), Buffer.from(esperada, 'hex'));
-  } catch {
-    // Hex inválido: no es una firma, es basura.
-    return false;
-  }
+    // `timingSafeEqual` revienta si los tamaños no coinciden, y ese tamaño no es
+    // secreto: se compara antes para no convertir una firma corta en un error 500.
+    if (recibida.length !== esperada.length) return false;
+
+    try {
+      return timingSafeEqual(Buffer.from(recibida, 'hex'), Buffer.from(esperada, 'hex'));
+    } catch {
+      // Hex inválido: no es una firma, es basura.
+      return false;
+    }
+  });
 }
 
 /**
@@ -132,7 +141,7 @@ interface Carga {
  * lista, o como pie de una foto. Para el bot los cuatro son lo mismo, así que
  * se normalizan aquí y no en el intérprete.
  */
-function textoDelMensaje(m: Record<string, unknown>): string | null {
+export function textoDelMensaje(m: Record<string, unknown>): string | null {
   const dentro = <T>(clave: string): T | undefined => m[clave] as T | undefined;
 
   const texto = dentro<{ body?: string }>('text')?.body;
@@ -316,7 +325,7 @@ export function interpretar(carga: unknown): Interpretado {
 }
 
 /** Meta manda la hora en segundos desde 1970, y como TEXTO. */
-function fechaDeMeta(valor: unknown): Date {
+export function fechaDeMeta(valor: unknown): Date {
   const segundos = Number(valor);
   if (!Number.isFinite(segundos) || segundos <= 0) return new Date();
   return new Date(segundos * 1000);
@@ -393,6 +402,16 @@ export async function recibir(cuerpoCrudo: string, firma: string | null): Promis
   const { mensajes, estados, acuses } = interpretar(carga);
   const { nuevos, repetidos } = await guardar(mensajes);
   await guardarAcuses(acuses);
+
+  /*
+   * Lo propio de un número con coexistencia (26/12): lo que el médico escribió
+   * desde su celular, el historial de sus chats y sus contactos. Llega por el
+   * mismo webhook con otros campos. Si falla la base, falla la entrega y Meta
+   * reintenta: todo se guarda con el `wamid` de Meta, así que reintentar no
+   * duplica.
+   */
+  const { procesarCoexistencia } = await import('./coexistencia');
+  await procesarCoexistencia(carga);
 
   /*
    * Un aviso al equipo que Meta no entregó por las 24 h (131047): se reintenta

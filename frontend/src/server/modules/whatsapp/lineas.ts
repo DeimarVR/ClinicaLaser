@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 import { listarMedicos, medicoPorDefecto, medicoPorId, type Medico } from '@/server/modules/medicos/medicos.service';
+import { conexionDe } from './conexiones';
 
 /**
  * LAS LÍNEAS DE WHATSAPP (26/12). Clinilaser son dos consultas en un mismo
@@ -52,6 +53,21 @@ export function lineaActual(): Linea | undefined {
 /** Por dónde sale lo que se mande ahora. Sin línea fijada, la de la doctora. */
 export function phoneIdActual(): string {
   return almacen.getStore()?.phoneId || env.WHATSAPP_PHONE_NUMBER_ID || '';
+}
+
+/**
+ * Con qué token se habla por la línea `phoneId` (por defecto, la fijada).
+ *
+ * Un número conectado con coexistencia vive en la cuenta de WhatsApp del médico
+ * y solo responde a SU token (ver `conexiones.ts`); los demás, al del centro.
+ * Mandar por esa línea con el token del centro da «sin permiso» en Meta.
+ */
+export async function tokenDeLaLinea(phoneId: string = phoneIdActual()): Promise<string | undefined> {
+  if (phoneId && phoneId !== env.WHATSAPP_PHONE_NUMBER_ID) {
+    const conexion = await conexionDe(phoneId);
+    if (conexion?.token) return conexion.token;
+  }
+  return env.WHATSAPP_ACCESS_TOKEN;
 }
 
 /** ¿Se está hablando por la línea de otro médico (no la de la doctora)? */

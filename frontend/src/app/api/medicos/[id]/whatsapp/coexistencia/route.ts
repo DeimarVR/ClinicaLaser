@@ -1,0 +1,39 @@
+import { Role } from '@prisma/client';
+import { z } from 'zod';
+import { body, requireRole, route } from '@/server/http';
+import { sinToken } from '@/server/modules/whatsapp/conexiones';
+import { conectarConCoexistencia, reintentar } from '@/server/modules/whatsapp/coexistencia';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+type Ctx = { params: { id: string } };
+
+const idDeMeta = z.string().trim().regex(/^\d{5,30}$/, 'Ese identificador no es de Meta');
+
+const conectar = z.object({
+  /** El código de un solo uso que devuelve el registro de Meta. Se cambia por el token aquí, nunca en el navegador. */
+  codigo: z.string().trim().min(10).max(2000),
+  wabaId: idDeMeta,
+  phoneId: idDeMeta.nullish(),
+});
+
+/**
+ * CONECTAR EL WHATSAPP DEL MÉDICO CON COEXISTENCIA (26/12): sigue en su celular
+ * y además lo contesta su bot. Ver `coexistencia.ts`.
+ */
+export const POST = route<Ctx>(async (req, { params }) => {
+  requireRole(req, Role.ADMIN);
+  const datos = await body(req, conectar);
+  const r = await conectarConCoexistencia({ medicoId: params.id, codigo: datos.codigo, wabaId: datos.wabaId, phoneId: datos.phoneId });
+  return { ok: true, numero: r.numero, nombre: r.nombre, conexion: sinToken(r.conexion) };
+});
+
+const reintento = z.object({ que: z.enum(['sincronizacion', 'plantillas']) });
+
+/** Reintentar lo que falló al conectar: traer contactos e historial, o copiar las plantillas. */
+export const PATCH = route<Ctx>(async (req, { params }) => {
+  requireRole(req, Role.ADMIN);
+  const { que } = await body(req, reintento);
+  return { ok: true, conexion: sinToken(await reintentar(params.id, que)) };
+});

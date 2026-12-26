@@ -2,7 +2,7 @@ import { CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO } from '@/lib/conversacionWhats
 import { env } from '@/server/config/env';
 import { createLogger } from '@/server/lib/logger';
 import { prisma } from '@/server/lib/prisma';
-import { phoneIdActual } from './lineas';
+import { filtroDeLinea, phoneIdActual } from './lineas';
 
 const log = createLogger('whatsapp-salida');
 
@@ -42,8 +42,11 @@ export interface SalidaDelPanel {
   toPhoneId: string;
   /** Lo que se le mandó, en texto legible por una persona. */
   texto: string;
-  /** Quién lo mandó: el `sub` del token de sesión. */
-  usuarioId: string;
+  /**
+   * Quién lo mandó: el `sub` del token de sesión. Nulo cuando lo escribió el
+   * médico desde su celular (coexistencia): ahí no hay usuario del panel.
+   */
+  usuarioId: string | null;
   /** El `wamid` que devolvió Meta, si lo devolvió. */
   messageId: string | null;
   /**
@@ -55,7 +58,7 @@ export interface SalidaDelPanel {
    * plantillas —el texto que guardamos de una plantilla es nuestra versión de lo
    * que Meta compuso, no necesariamente carácter por carácter lo que llegó—.
    */
-  origen: 'panel' | 'panel-plantilla';
+  origen: 'panel' | 'panel-plantilla' | 'celular';
   /** Qué plantilla fue, cuando lo fue. Nulo en el texto libre. */
   plantilla?: string | null;
   /**
@@ -208,7 +211,8 @@ export async function registrarSalidaDelPanel(
   let marcados = 0;
   try {
     const { count } = await prisma.whatsappMessage.updateMany({
-      where: { fromPhone: clave, needsHuman: true, humanHandledAt: null },
+      /* Solo en la línea en la que se contestó: el mismo paciente puede tener otro chat con el otro médico. */
+      where: { ...(await filtroDeLinea()), fromPhone: clave, needsHuman: true, humanHandledAt: null },
       data: { humanHandledAt: ahora, humanHandledById: usuarioId },
     });
     marcados = count;

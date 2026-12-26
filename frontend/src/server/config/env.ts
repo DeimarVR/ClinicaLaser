@@ -461,6 +461,24 @@ const schema = z.object({
    */
   WHATSAPP_APP_SECRET: z.string().optional(),
 
+  /**
+   * LA APP DE SOLVENTRA, para conectar el WhatsApp de un médico SIN quitárselo
+   * del celular (coexistencia, 26/12).
+   *
+   * Meta solo deja hacer esa conexión desde la app de un «proveedor de
+   * tecnología», y la de Clinilaser no lo es: lo es «Solventra Panel». Así que
+   * el botón de Configuración › Médicos abre el registro de Meta con la app de
+   * Solventra, y lo que llega de ese número viene firmado con SU secreto.
+   *
+   * Las tres hacen falta para que aparezca el botón; sin ellas, todo sigue
+   * como antes. El identificador de la app y el de la configuración no son
+   * secretos (el navegador los ve); el secreto sí, y nunca sale del servidor.
+   */
+  WHATSAPP_PROVEEDOR_APP_ID: z.string().optional(),
+  WHATSAPP_PROVEEDOR_APP_SECRET: z.string().optional(),
+  /** La configuración de «Inicio de sesión con Facebook para empresas» de tipo registro insertado de WhatsApp. */
+  WHATSAPP_PROVEEDOR_CONFIG_ID: z.string().optional(),
+
   // Instagram -------------------------------------------------------------
   INSTAGRAM_APP_ID: z.string().optional(),
   INSTAGRAM_APP_SECRET: z.string().optional(),

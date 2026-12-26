@@ -5,6 +5,7 @@ import { HttpError } from '@/server/lib/httpError';
 import { body, requireRole, route } from '@/server/http';
 import { olvidarMedicos } from '@/server/modules/medicos/medicos.service';
 import { conectarNumero, numerosDeLaCuenta } from '@/server/modules/whatsapp/numerosDeMeta';
+import { desconectar } from '@/server/modules/whatsapp/coexistencia';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,6 +46,8 @@ export const POST = route<Ctx>(async (req, { params }) => {
   if (!elegido) throw HttpError.unprocessable('Ese número no está en la cuenta de WhatsApp del centro.');
 
   await conectarNumero(phoneId, pin, elegido.cuenta);
+  /* Si antes tenía otro número conectado con coexistencia, esa conexión se suelta. */
+  if (medico.whatsappPhoneId && medico.whatsappPhoneId !== phoneId) await desconectar(medico.whatsappPhoneId);
 
   const actualizado = await prisma.professional.update({
     where: { id: medico.id },
@@ -62,6 +65,8 @@ export const DELETE = route<Ctx>(async (req, { params }) => {
   requireRole(req, Role.ADMIN);
   const medico = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
+  /* Si estaba conectado con coexistencia: Meta deja de mandarnos lo del número y su token se borra. */
+  await desconectar(medico.whatsappPhoneId);
   await prisma.professional.update({ where: { id: medico.id }, data: { whatsappPhoneId: null } });
   olvidarMedicos();
   return { ok: true };

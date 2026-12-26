@@ -11,7 +11,7 @@ import {
   whatsappEnPalabras,
 } from '@/lib/mensajesCita';
 import { getToken, recordTokenError } from './tokenStore';
-import { phoneIdActual } from '../modules/whatsapp/lineas';
+import { phoneIdActual, tokenDeLaLinea } from '../modules/whatsapp/lineas';
 
 const log = createLogger('whatsapp');
 
@@ -36,11 +36,13 @@ export interface SendResult {
 
 async function callCloudApi(payload: Record<string, unknown>): Promise<{ id?: string }> {
   /* Por la línea fijada (la del médico de la conversación o de la cita); sin ninguna, la de la doctora. */
-  const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${phoneIdActual()}/messages`;
+  const phoneId = phoneIdActual();
+  const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${phoneId}/messages`;
   const response = await fetch(url, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+      /* Un número conectado con coexistencia habla con su propio token (ver `tokenDeLaLinea`). */
+      Authorization: `Bearer ${await tokenDeLaLinea(phoneId)}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }),
@@ -231,7 +233,8 @@ export async function descargarDeMeta(
   mediaId: string,
   topeBytes = 16 * 1024 * 1024,
 ): Promise<{ bytes: Uint8Array; contentType: string }> {
-  const auth = { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` };
+  /* El archivo es de la cuenta de la línea en la que se está: con coexistencia, la del médico. */
+  const auth = { Authorization: `Bearer ${await tokenDeLaLinea()}` };
   const info = await fetch(grafo(encodeURIComponent(mediaId)), { headers: auth, signal: AbortSignal.timeout(15_000) });
   if (!info.ok) throw new Error(`Meta no dio el archivo ${mediaId} (HTTP ${info.status})`);
   const { url, mime_type, file_size } = (await info.json()) as {
@@ -261,9 +264,10 @@ export async function subirAMeta(bytes: Uint8Array, contentType: string, nombre:
   formulario.append('messaging_product', 'whatsapp');
   formulario.append('type', contentType);
   formulario.append('file', new Blob([new Uint8Array(bytes)], { type: contentType }), nombre);
-  const respuesta = await fetch(grafo(`${phoneIdActual()}/media`), {
+  const phoneId = phoneIdActual();
+  const respuesta = await fetch(grafo(`${phoneId}/media`), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` },
+    headers: { Authorization: `Bearer ${await tokenDeLaLinea(phoneId)}` },
     body: formulario,
     signal: AbortSignal.timeout(30_000),
   });
