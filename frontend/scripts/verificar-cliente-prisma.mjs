@@ -114,6 +114,7 @@ function modelosDe(texto) {
       // Comentarios (`//` y `///`), atributos de bloque (`@@index`) y líneas vacías.
       if (!limpia || limpia.startsWith('//') || limpia.startsWith('@@')) continue;
       const [nombre, tipo] = limpia.split(/\s+/);
+      if (nombre.startsWith('/*') || nombre.startsWith('*')) continue;
       if (!nombre || !tipo) continue;
       campos.set(nombre, tipo);
     }
