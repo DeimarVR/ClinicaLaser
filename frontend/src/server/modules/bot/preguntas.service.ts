@@ -2,6 +2,7 @@ import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
 import { avisoDelFiltro } from './politica';
+import { whatsappDelCentro } from '../whatsapp/lineas';
 import { TOPE_PREGUNTAS, TOPE_RESPUESTA_PREGUNTA, olvidar } from './conocimiento';
 import { adjuntosDePreguntas, guardarAdjuntoDePregunta, type Adjunto } from '../whatsapp/adjuntos';
 import { claveDesdeRuta, esClaveValida, tipoAdmitido } from '@/server/storage';
@@ -93,7 +94,7 @@ export interface PreguntaEntrada {
  * si se perdonara más, no avisaría de algo que el bot sí va a frenar.
  */
 function datosDelCentro(): string[] {
-  return [env.CLINIC_ADDRESS, env.CLINIC_WHATSAPP, env.PUBLIC_WEB_URL, env.CLINIC_NAME];
+  return [env.CLINIC_ADDRESS, whatsappDelCentro(), env.PUBLIC_WEB_URL, env.CLINIC_NAME];
 }
 
 /** Una fila como la ve el panel: con lo guardado y con lo que le va a pasar. */

@@ -1,3 +1,4 @@
+import { dondeCitaDe, filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { z } from 'zod';
 import { Role } from '@prisma/client';
 import { body, requireRole, route } from '@/server/http';
@@ -24,9 +25,9 @@ export const dynamic = 'force-dynamic';
  * dicen lo mismo, palabra por palabra.
  */
 export const GET = route(async (req) => {
-  requireRole(req, Role.ADMIN, Role.RECEPCION);
+  const sesion = requireRole(req, Role.ADMIN, Role.RECEPCION);
 
-  const items = await paraReenganchar();
+  const items = await paraReenganchar(new Date(), await dondeCitaDe(await filtroDeMedico(req, sesion)));
 
   return {
     /** Para que la pantalla sepa si el automático está encendido o no. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileSignature, MessageCircle, MessageCircleQuestion, Palette, Plug, Stethoscope } from 'lucide-react';
+import { FileSignature, MessageCircle, MessageCircleQuestion, Palette, Plug, Stethoscope, Users } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import type { AdminUser, Role } from '@/lib/types';
 
@@ -66,6 +66,13 @@ const APARTADOS: Array<{
     titulo: 'Médicos y su WhatsApp',
     resumen: 'El número de cada médico: lo que le escriben lo contesta su propio bot, con su agenda.',
     icon: MessageCircle,
+    roles: ['ADMIN'],
+  },
+  {
+    href: '/admin/configuracion/usuarios',
+    titulo: 'Usuarios',
+    resumen: 'Quién entra al panel y qué ve: todo, o solo lo de su médico.',
+    icon: Users,
     roles: ['ADMIN'],
   },
   {

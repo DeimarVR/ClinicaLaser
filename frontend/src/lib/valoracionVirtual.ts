@@ -25,17 +25,17 @@ export function esValoracionVirtual(nombre: string | null | undefined): boolean 
 
 /** Las instrucciones de las fotos, igual que la plantilla `valoracion_virtual`. */
 export const INSTRUCCIONES_VALORACION_VIRTUAL = [
-  '💌 ¡Hola! Antes de tu valoración capilar virtual necesitamos esta información',
+  '💌 ¡Hola! Antes de su valoración capilar virtual necesitamos esta información',
   '',
-  '📍 Luz: busca un lugar bien iluminado, con la luz de frente y un fondo claro.',
-  '💇 Cabello: seco, limpio y sin productos como gel, cera o fibras, peinado como lo llevas a diario.',
+  '📍 Luz: busque un lugar bien iluminado, con la luz de frente y un fondo claro.',
+  '💇 Cabello: seco, limpio y sin productos como gel, cera o fibras, peinado como lo lleva a diario.',
   '📷 Fotos:',
   '1️⃣ Frente: mirando a la cámara, con la línea de nacimiento del cabello a la vista.',
   '2️⃣ Coronilla: tomada desde arriba de la cabeza.',
   '3️⃣ Lado derecho y lado izquierdo.',
   '4️⃣ Parte de atrás de la cabeza.',
   '',
-  '📤 Envío: mándalas en buena calidad y todas juntas en el mismo mensaje.',
+  '📤 Envío: mándelas en buena calidad y todas juntas en el mismo mensaje.',
 ].join('\n');
 
 export interface DatosValoracionVirtual {
@@ -50,7 +50,7 @@ export function textoValoracionVirtual(datos: DatosValoracionVirtual): string {
   return [
     INSTRUCCIONES_VALORACION_VIRTUAL,
     '',
-    `🗓️ Tu valoración virtual: ${datos.cuando}.`,
-    `Para cuadrar cómo se hace, escríbenos al WhatsApp ${datos.whatsapp}.`,
+    `🗓️ Su valoración virtual: ${datos.cuando}.`,
+    `Para cuadrar cómo se hace, escríbanos al WhatsApp ${datos.whatsapp}.`,
   ].join('\n');
 }

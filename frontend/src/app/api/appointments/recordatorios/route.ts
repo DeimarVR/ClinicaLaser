@@ -1,3 +1,4 @@
+import { dondeCitaDe, filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { marcasPorMover } from '@/server/modules/agenda/cierres';
 import { AppointmentStatus } from '@prisma/client';
 import { env } from '@/server/config/env';
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic';
  * llega tarde para todo menos para cancelar.
  */
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const deEseMedico = await dondeCitaDe(await filtroDeMedico(req, requireAuth(req)));
 
   // La ventana la calcula `ventanaDeManana`, compartida con la tarea
   // automática: si cada una la calculara por su lado podrían dejar de
@@ -31,6 +32,7 @@ export const GET = route(async (req) => {
 
   const todas = await prisma.appointment.findMany({
     where: {
+      ...deEseMedico,
       startsAt: { gte: desde, lt: hasta },
       // Una cita cancelada no lleva recordatorio, y una que ya se atendió
       // tampoco: solo las que de verdad van a ocurrir.

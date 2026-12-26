@@ -20,6 +20,7 @@ import {
   filtroDeLinea,
   hayVariasLineas,
   lineaDelPhoneId,
+  numeroAnteriorDeLaDoctora,
   paraLaLinea,
   phoneIdsDeOtrosMedicos,
 } from '../whatsapp/lineas';
@@ -36,6 +37,7 @@ import {
 import { atenderALaDoctora, esOrdenDeLaDoctora } from './doctora';
 import { avisoAlQueContesta, citaDelUltimoAviso, citaPorMoverDe, comoSeDice } from './citasDelPaciente';
 import { esValoracionVirtual } from '@/lib/valoracionVirtual';
+import { BIENVENIDA, leTocaLaBienvenida, soloSaludo } from './bienvenida';
 import { transcribirNotaDeVoz } from './notaDeVoz';
 import { juntarMotivos, motivoConDetalle } from '@/lib/motivoEscalado';
 
@@ -469,7 +471,10 @@ export async function atenderEntrantes(
    * cada mensaje se atiende en la línea a la que llegó: el bot del médico de
    * ese número contesta, con lo suyo, y por ese mismo número.
    */
-  if (!(await hayVariasLineas().catch(() => false))) return atenderEntrantesDeLaLinea(entrantes, opciones);
+  /* Lo que todavía llega al número anterior de la doctora se contesta por ese número. */
+  const anterior = await numeroAnteriorDeLaDoctora();
+  const alAnterior = Boolean(anterior) && entrantes.some((m) => m.toPhoneId === anterior);
+  if (!alAnterior && !(await hayVariasLineas().catch(() => false))) return atenderEntrantesDeLaLinea(entrantes, opciones);
   const porLinea = new Map<string, MensajeEntrante[]>();
   for (const m of entrantes) porLinea.set(m.toPhoneId, [...(porLinea.get(m.toPhoneId) ?? []), m]);
   /* Lo que no llegó por un número conocido (filas viejas sin número) es de la doctora. */
@@ -785,6 +790,35 @@ async function atenderEntrantesDeLaLinea(
       continue;
     }
 
+    /*
+     * LA PRIMERA VEZ QUE ESCRIBE (26/12): el saludo de la clínica, solo. Si lo
+     * único que dijo fue «hola», con eso queda contestado; si además preguntó
+     * algo, el bot le contesta enseguida, sabiendo que ya se saludó.
+     */
+    let saludo = '';
+    try {
+      if (await leTocaLaBienvenida(telefono, bsuid, mensajes.map((m) => m.wamid))) {
+        const envio = await sendText({ telefono: telefonoReal, userId: bsuid }, BIENVENIDA);
+        if (envio.sent) {
+          saludo = BIENVENIDA;
+          resultado.enviados += 1;
+        }
+      }
+    } catch (fallo) {
+      log.warn('no se pudo mandar el saludo de bienvenida', { detalle: String(fallo).slice(0, 150) });
+    }
+    const loQueEscribio = mensajes
+      .map((m) => m.body?.trim())
+      .filter(Boolean)
+      .join('\n');
+    if (saludo && loQueEscribio && soloSaludo(loQueEscribio)) {
+      await marcar(mensajes, { respuesta: saludo, escalar: false, origen: 'politica' }).catch((fallo) =>
+        log.error('no se pudo marcar el saludo', { detalle: String(fallo).slice(0, 150) }),
+      );
+      resultado.contestados += 1;
+      continue;
+    }
+
     try {
       /*
        * Una sola lectura de la conversación, dos usos: la ventana que se le
@@ -802,10 +836,7 @@ async function atenderEntrantesDeLaLinea(
          * cita / para mañana» se entienden igual, pero el segundo deja claro
          * que el último es el que manda.
          */
-        texto: mensajes
-          .map((m) => m.body?.trim())
-          .filter(Boolean)
-          .join('\n'),
+        texto: loQueEscribio,
         telefono: telefonoReal,
         /*
          * La clave de la conversación va ADEMÁS del teléfono, y no es lo
@@ -817,7 +848,7 @@ async function atenderEntrantesDeLaLinea(
          */
         claveDeLaConversacion: telefono,
         nombrePerfil: mensajes.find((m) => m.profileName)?.profileName ?? undefined,
-        historial: charla.turnos,
+        historial: saludo ? [...charla.turnos, { de: 'bot' as const, texto: saludo }] : charla.turnos,
         conversacion: charla.completa,
       });
 
@@ -898,7 +929,8 @@ async function atenderEntrantesDeLaLinea(
 
       if (salida.escalar) resultado.escalados += 1;
 
-      await marcar(mensajes, salida);
+      /* En el panel se ve también el saludo que le salió delante. */
+      await marcar(mensajes, saludo ? { ...salida, respuesta: [saludo, salida.respuesta].filter(Boolean).join('\n\n') } : salida);
 
       if (salida.pedirAyuda) {
         const avisado = await avisarAlEquipo({

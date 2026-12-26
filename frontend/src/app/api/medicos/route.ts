@@ -1,6 +1,6 @@
 import { Role } from '@prisma/client';
 import { requireAuth, route } from '@/server/http';
-import { env } from '@/server/config/env';
+import { lineaDelMedico } from '@/server/modules/whatsapp/lineas';
 import { listarMedicos, medicoDelUsuario } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
@@ -18,6 +18,7 @@ export const GET = route(async (req) => {
   const sesion = requireAuth(req);
   const [medicos, propioId] = await Promise.all([listarMedicos(), medicoDelUsuario(sesion.sub)]);
   const admin = sesion.role === Role.ADMIN;
+  const doctora = await lineaDelMedico(null);
   return {
     propio: medicos.find((m) => m.id === propioId)?.slug ?? null,
     items: medicos.map((m) => ({
@@ -28,7 +29,7 @@ export const GET = route(async (req) => {
       specialty: m.specialty,
       color: m.color,
       isDefault: m.isDefault,
-      /* Si contesta por un WhatsApp suyo (la doctora, por el principal). */
+      /* Si contesta por un WhatsApp suyo (la doctora tiene uno siempre). */
       conWhatsapp: m.isDefault || Boolean(m.whatsappPhoneId),
       ...(admin
         ? {
@@ -42,10 +43,10 @@ export const GET = route(async (req) => {
             billingPhone: m.billingPhone,
             billingEmail: m.billingEmail,
             invoiceSeries: m.invoiceSeries,
-            /* Su línea de WhatsApp (26/12). La de la doctora es la principal. */
-            whatsappPhoneId: m.isDefault ? null : m.whatsappPhoneId,
-            whatsappNumber: m.isDefault ? env.CLINIC_WHATSAPP || null : m.whatsappNumber,
-            whatsappNotifyPhone: m.isDefault ? env.BOT_NUMERO_DE_LA_DOCTORA || null : m.whatsappNotifyPhone,
+            /* Su línea de WhatsApp (26/12). La doctora siempre tiene una. */
+            whatsappPhoneId: m.isDefault ? doctora.phoneId || null : m.whatsappPhoneId,
+            whatsappNumber: m.isDefault ? doctora.numero : m.whatsappNumber,
+            whatsappNotifyPhone: m.isDefault ? doctora.avisos : m.whatsappNotifyPhone,
           }
         : {}),
     })),

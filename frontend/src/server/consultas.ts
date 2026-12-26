@@ -1,6 +1,7 @@
 import { env } from './config/env';
 import { prisma } from './lib/prisma';
 import { buildWhatsAppLink } from './lib/phone';
+import { leerWhatsappDelCentro } from './modules/whatsapp/lineas';
 import { getCachedPosts } from './services/instagram';
 
 /**
@@ -43,14 +44,15 @@ export async function imagenesDelSitio(): Promise<Record<ClaveImagen, string | n
   };
 }
 
-export function clinicInfo() {
+export async function clinicInfo() {
+  const whatsapp = await leerWhatsappDelCentro();
   return {
     name: env.CLINIC_NAME,
     address: env.CLINIC_ADDRESS,
     timezone: env.CLINIC_TIMEZONE,
-    whatsapp: env.CLINIC_WHATSAPP,
+    whatsapp,
     whatsappLink: buildWhatsAppLink(
-      env.CLINIC_WHATSAPP,
+      whatsapp,
       `¡Hola ${env.CLINIC_NAME}! Quiero información sobre sus tratamientos.`,
     ),
     instagram: `https://www.instagram.com/${env.INSTAGRAM_USERNAME}/`,

@@ -147,13 +147,12 @@ export const CLASE_DEL_AVISO_AL_EQUIPO = 'aviso-equipo';
  * panel.
  */
 export function esNuestra(kind: string): boolean {
-  return (
-    kind === CLASE_DEL_PANEL ||
-    kind === CLASE_DEL_RECORDATORIO ||
-    kind === CLASE_DEL_EQUIPO ||
-    kind === CLASE_DEL_AVISO_AL_EQUIPO ||
-    kind === CLASE_IMPORTADA_NUESTRA
-  );
+  return clasesNuestras().includes(kind);
+}
+
+/** La lista de esas clases, para filtrarlas en la base. */
+export function clasesNuestras(): string[] {
+  return [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA_NUESTRA];
 }
 
 /**

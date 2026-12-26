@@ -859,7 +859,7 @@ const ES_UN_AVISO_PEGADO = /le\s+confirmamos\s+su\s+cita|le\s+recordamos\s+amabl
 const ES_EL_RECORDATORIO = /Le recordamos amablemente su cita/;
 const ES_LA_CONFIRMACION = /Le confirmamos su cita/;
 /** Las instrucciones de la valoración virtual (ver `lib/valoracionVirtual.ts`). */
-const ES_LA_VIRTUAL = /Antes de tu valoraci[oó]n virtual/;
+const ES_LA_VIRTUAL = /Antes de [ts]u valoraci[oó]n (capilar )?virtual/;
 
 /**
  * ¿Pide o pregunta por una VALORACIÓN VIRTUAL? (13/11) «¿hacen valoración

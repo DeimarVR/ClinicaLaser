@@ -1,4 +1,4 @@
-import { conLinea, enLaLineaDelMedico, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
+import { conLinea, enLaLineaDelMedico, leerWhatsappDelCentro, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { quitarMarcaPorMover } from '@/server/modules/agenda/cierres';
 import { marcarAgendadaEnFestivo } from '@/server/modules/agenda/festivosMarcas';
 import { AppointmentSource, AppointmentStatus, type Appointment } from '@prisma/client';
@@ -519,7 +519,7 @@ export async function getByManageToken(manageToken: string) {
     clinic: {
       name: env.CLINIC_NAME,
       address: env.CLINIC_ADDRESS,
-      whatsapp: env.CLINIC_WHATSAPP,
+      whatsapp: await leerWhatsappDelCentro(),
     },
   };
 }

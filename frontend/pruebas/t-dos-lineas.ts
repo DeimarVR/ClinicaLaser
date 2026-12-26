@@ -141,7 +141,7 @@ async function main() {
   ok(JSON.stringify(await conLinea(await lineaDelPhoneId('PHONE_DOCTORA'), () => filtroDeLinea())) === '{}', 'el filtro de línea no filtra nada');
   const unaSola = await conocimiento();
   ok(unaSola.tratamientos.some((t) => t.id === servDoctor.id) && unaSola.tratamientos.some((t) => t.id === servDoctora.id), 'el bot conoce todos los tratamientos');
-  ok((await lineaDelMedico('prof_doctor')).phoneId === 'PHONE_DOCTORA', 'lo del doctor sale por el número principal');
+  ok((await lineaDelMedico('prof_doctor')).phoneId === 'PHONE_DOCTORA', 'lo del doctor sale por el número de la doctora');
 
   console.log('\n— Se conecta el número del doctor');
   await prisma.professional.update({ where: { id: 'prof_doctor' }, data: { whatsappPhoneId: 'PHONE_DOCTOR', whatsappNumber: '573248558688' } });
@@ -292,7 +292,7 @@ async function main() {
   ok(!(await hayVariasLineas()), 'una sola línea otra vez');
   aMeta.length = 0;
   await sendText(PACIENTE, 'prueba');
-  ok(aMeta.length === 1 && aMeta[0].url.includes('/PHONE_DOCTORA/'), 'lo que se manda sin línea sale por el principal');
+  ok(aMeta.length === 1 && aMeta[0].url.includes('/PHONE_DOCTORA/'), 'lo que se manda sin línea sale por el de la doctora');
 
   /* Dejar todo como estaba. */
   await prisma.whatsappMessage.deleteMany({});

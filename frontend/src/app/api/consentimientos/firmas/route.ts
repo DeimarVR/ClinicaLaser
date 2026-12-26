@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import * as consentimientos from '@/server/modules/consentimientos/consentimientos.service';
 import { body, query, requireAuth, route } from '@/server/http';
+import { filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { firmaSchema } from '../esquema';
 
 export const runtime = 'nodejs';
@@ -13,8 +14,9 @@ const consultaSchema = z.object({
 });
 
 export const GET = route(async (req) => {
-  requireAuth(req);
-  return { items: await consentimientos.listarFirmados(query(req, consultaSchema)) };
+  const sesion = requireAuth(req);
+  const medicoId = await filtroDeMedico(req, sesion);
+  return { items: await consentimientos.listarFirmados({ ...query(req, consultaSchema), medicoId }) };
 });
 
 /**

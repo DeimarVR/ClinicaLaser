@@ -55,21 +55,21 @@ export function textoDeLaPlantilla(tipo: TipoDeAviso, d: DatosDelAviso): string 
   switch (tipo) {
     case 'confirmacion':
       return (
-        `Hola ${d.nombre}, tu cita en Clinilaser quedó agendada.\n\n` +
+        `Hola ${d.nombre}, su cita en Cliniláser Capilar quedó agendada.\n\n` +
         `Tratamiento: ${d.servicio}\nFecha y hora: ${d.cuando}\n\n` +
-        'Te esperamos en la Carrera 35 # 17-68, tercer piso, Pasto. Si necesitas cambiarla, respóndenos por aquí.'
+        'Le esperamos en el edificio Clinilaser, Carrera 35 # 17-68, tercer piso, Pasto. Si necesita cambiarla, escríbanos por aquí.'
       );
     case 'recordatorio':
       return (
-        `Hola ${d.nombre}, te recordamos tu cita de mañana en Clinilaser.\n\n` +
+        `Hola ${d.nombre}, le recordamos su cita de mañana en Cliniláser Capilar.\n\n` +
         `Tratamiento: ${d.servicio}\nFecha y hora: ${d.cuando}\n\n` +
-        'Te esperamos en la Carrera 35 # 17-68, tercer piso, Pasto. Si no puedes venir, respóndenos por aquí para moverla.'
+        'Le esperamos en el edificio Clinilaser, Carrera 35 # 17-68, tercer piso, Pasto. Si no puede venir, respóndanos por aquí para moverla.'
       );
     case 'reagendamiento':
       return (
-        `Hola ${d.nombre}, cambiamos la hora de tu cita en Clinilaser.\n\n` +
+        `Hola ${d.nombre}, cambiamos la hora de su cita en Cliniláser Capilar.\n\n` +
         `Tratamiento: ${d.servicio}\nNueva fecha y hora: ${d.cuando}\n\n` +
-        'Si esa hora no te sirve, respóndenos por aquí y la movemos.'
+        'Si esa hora no le sirve, respóndanos por aquí y la movemos.'
       );
     case 'reenganche':
       return (

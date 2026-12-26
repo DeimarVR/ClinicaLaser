@@ -166,6 +166,10 @@ export async function medicoDelServicio(servicio: { id?: string | null; name?: s
 
 const usuarioMedico = new Map<string, { hasta: number; medicoId: string | null }>();
 
+export function olvidarUsuarioMedico(userId: string): void {
+  usuarioMedico.delete(userId);
+}
+
 /** El médico que ES el usuario, si es uno de ellos. */
 export async function medicoDelUsuario(userId: string): Promise<string | null> {
   const guardado = usuarioMedico.get(userId);
@@ -204,4 +208,20 @@ export async function dondeServicioDe(medicoId: string): Promise<Prisma.ServiceW
   return porDefecto?.id === medicoId
     ? { OR: [{ professionalId: medicoId }, { professionalId: null }] }
     : { professionalId: medicoId };
+}
+
+/** Las citas del médico que pide ver esta petición; sin médico, todas. */
+export async function dondeCitaDe(medicoId: string | null): Promise<Prisma.AppointmentWhereInput> {
+  return medicoId ? { service: await dondeServicioDe(medicoId) } : {};
+}
+
+/**
+ * El usuario que ES un médico no abre lo del otro ni con el enlace directo. Se
+ * contesta como si no existiera. Quien no es médico (recepción) pasa siempre.
+ */
+export async function exigirQueSeaSuyo(sesion: AuthPayload, medicoId: string | null | undefined): Promise<void> {
+  const propio = await medicoDelUsuario(sesion.sub);
+  if (!propio) return;
+  const deQuien = medicoId ?? (await medicoPorDefecto())?.id;
+  if (deQuien !== propio) throw HttpError.notFound('No encontramos eso en tu cuenta');
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { env } from '@/server/config/env';
+import { leerWhatsappDelCentro } from '@/server/modules/whatsapp/lineas';
 import { prisma } from '@/server/lib/prisma';
 import { buildWhatsAppLink, normalizePhone } from '@/server/lib/phone';
 import { LIMITES, body, limitar, route } from '@/server/http';
@@ -46,7 +46,7 @@ export const POST = route(async (req) => {
     {
       message: 'Recibimos tu mensaje. Te contactamos muy pronto.',
       whatsappLink: buildWhatsAppLink(
-        env.CLINIC_WHATSAPP,
+        await leerWhatsappDelCentro(),
         `Hola, soy ${datos.name}. ${datos.message}`,
       ),
     },

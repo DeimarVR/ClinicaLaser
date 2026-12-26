@@ -27,11 +27,22 @@ export interface DatosMensajeCita {
   whatsapp: string;
 }
 
+/**
+ * «Carrera 35 # 17-68, tercer piso» → «el edificio Clinilaser, Carrera 35…».
+ *
+ * Lo pidió el centro (26/12): el paciente llega a la cuadra y lo que reconoce es
+ * el nombre del edificio. Va aquí y no en la dirección del centro porque esa
+ * también la leen Google y las facturas, que quieren la calle sola.
+ */
+export function conElEdificio(sede: string): string {
+  return /edificio/i.test(sede) ? sede : `el edificio Clinilaser, ${sede}`;
+}
+
 export function textoConfirmacionCita(datos: DatosMensajeCita): string {
   return [
     `Estimada/o paciente.`,
     ``,
-    `Le confirmamos su cita en ${datos.centro}. La cita tendrá lugar en nuestra sede ubicada en ${datos.sede}.`,
+    `Le confirmamos su cita en ${datos.centro}. La cita tendrá lugar en nuestra sede ubicada en ${conElEdificio(datos.sede)}.`,
     ``,
     `El día ${datos.cuando}.`,
     ``,
@@ -80,7 +91,7 @@ export function textoRecordatorioCita(datos: DatosRecordatorioCita): string {
   return [
     `Estimado/a paciente,`,
     ``,
-    `Reciba un cordial saludo de parte ${datos.centro}. Le recordamos amablemente su cita programada para el día de mañana a las *${datos.hora}*, en nuestra sede ubicada en ${datos.sede}.`,
+    `Reciba un cordial saludo de parte ${datos.centro}. Le recordamos amablemente su cita programada para el día de mañana a las *${datos.hora}*, en nuestra sede ubicada en ${conElEdificio(datos.sede)}.`,
     ``,
     `Agradecemos confirmar si podrá asistir a la cita o, en caso de no ser posible, informarnos si desea reagendarla al WhatsApp ${datos.whatsapp}.`,
     ``,
@@ -112,7 +123,7 @@ export interface DatosReagendamientoCita {
 }
 
 /**
- * «Reprogramamos tu cita», con el tratamiento y la fecha nueva.
+ * «Reprogramamos su cita», con el tratamiento y la fecha nueva.
  *
  * ESTE TEXTO ESTÁ DUPLICADO, y conviene saberlo antes de tocarlo. El gemelo es
  * `buildRescheduleText` en `src/server/services/whatsapp.ts`, que es el que sale
@@ -133,7 +144,7 @@ export interface DatosReagendamientoCita {
  */
 export function textoReagendamientoCita(datos: DatosReagendamientoCita): string {
   const lineas = [
-    `Hola ${datos.nombre}, reprogramamos tu cita en ${datos.centro}.`,
+    `Hola ${datos.nombre}, reprogramamos su cita en ${datos.centro}.`,
     '',
     `🧴 ${datos.tratamiento}`,
     `📅 Nueva fecha: ${datos.cuando}`,
@@ -156,7 +167,7 @@ export function textoReagendamientoCita(datos: DatosReagendamientoCita): string 
  *
  * Devuelve el nombre completo cuando no hay nada que recortar —un nombre de una
  * sola palabra, o un campo con espacios raros— en vez de una cadena vacía: un
- * «Hola , reprogramamos tu cita» es peor que un nombre largo.
+ * «Hola , reprogramamos su cita» es peor que un nombre largo.
  */
 export function primerNombre(nombreCompleto: string): string {
   const limpio = String(nombreCompleto ?? '').trim();

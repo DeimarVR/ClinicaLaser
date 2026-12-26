@@ -2,6 +2,7 @@ import { PhotoType, SessionStatus } from '@prisma/client';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { HttpError } from '../../lib/httpError';
+import { leerWhatsappDelCentro } from '../whatsapp/lineas';
 import { formatLongEs } from '../../lib/datetime';
 
 /**
@@ -172,7 +173,7 @@ export async function getPatientProgress(publicToken: string) {
     })),
     clinic: {
       name: env.CLINIC_NAME,
-      whatsapp: env.CLINIC_WHATSAPP,
+      whatsapp: await leerWhatsappDelCentro(),
       address: env.CLINIC_ADDRESS,
     },
   };

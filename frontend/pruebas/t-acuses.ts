@@ -98,7 +98,7 @@ console.log('\n── los avisos se ven como tarjeta, con lo que le llegó ─�
   const h = await r.json();
   const a = h.mensajes.find((m: any) => m.aviso?.tipo === 'confirmacion');
   ok(Boolean(a), 'la confirmación se marca como aviso', h.mensajes.map((m: any) => m.aviso?.tipo));
-  ok(/^Hola Noguera, tu cita en Clinilaser quedó agendada/.test(a?.aviso?.texto ?? ''), 'con el texto de la plantilla que le llegó, no la carta guardada', a?.aviso?.texto?.slice(0, 50));
+  ok(/^Hola Noguera, su cita en Cliniláser Capilar quedó agendada/.test(a?.aviso?.texto ?? ''), 'con el texto de la plantilla que le llegó, no la carta guardada', a?.aviso?.texto?.slice(0, 50));
   const l = await listar(new NextRequest(`https://x/api/whatsapp/conversaciones?q=${TEL.slice(-7)}`, { headers: { authorization: `Bearer ${TOKEN}` } }) as never, {} as never);
   const lista = await l.json();
   const c = (lista.items ?? []).find((x: any) => x.telefono === TEL);

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
       // El panel y las páginas con token contienen datos personales.
-      disallow: ['/admin', '/admin/', '/seguimiento/', '/cita/'],
+      disallow: ['/admin', '/admin/', '/firmar', '/seguimiento/', '/cita/'],
     },
     sitemap: `${SITE.url}/sitemap.xml`,
   };

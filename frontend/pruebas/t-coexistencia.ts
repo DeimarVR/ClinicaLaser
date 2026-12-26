@@ -194,7 +194,7 @@ async function main() {
   const doctora = await conectar(pedido('/api/medicos/prof_doctora/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: WABA_DOCTOR } }), {
     params: { id: 'prof_doctora' },
   });
-  ok(doctora.status === 422, 'a la doctora no se le conecta así: usa el número principal', String(doctora.status));
+  ok(doctora.status === 422, 'a la doctora no se le conecta así: se conecta con su botón', String(doctora.status));
 
   aMeta.length = 0;
   const r = await conectar(pedido('/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: WABA_DOCTOR, phoneId: null } }), {
@@ -371,7 +371,7 @@ async function main() {
   ok(quitada.status === 200, 'se quita');
   ok(aMeta.some((l) => l.metodo === 'DELETE' && l.url.includes(`/${WABA_DOCTOR}/subscribed_apps`) && l.auth === 'Bearer TOKEN_DEL_DOCTOR'), 'Meta deja de mandarnos lo del número');
   ok(!(await prisma.setting.findUnique({ where: { key: `wa:conexion:${PHONE_CELULAR}` } })), 'y el token se borra');
-  ok((await prisma.professional.findUnique({ where: { id: 'prof_doctor' } }))?.whatsappPhoneId === null, 'y el doctor vuelve a contestar por el número principal');
+  ok((await prisma.professional.findUnique({ where: { id: 'prof_doctor' } }))?.whatsappPhoneId === null, 'y el doctor vuelve a contestar por el de la doctora');
 
   await limpiar();
   console.log(malos ? `\n${malos} FALLA(S)` : '\nTodo bien.');

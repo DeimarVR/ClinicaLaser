@@ -1,3 +1,4 @@
+import { dondeCitaDe, filtroDeMedico } from '@/server/modules/medicos/medicos.service';
 import { AppointmentStatus } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
 import { env } from '@/server/config/env';
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 /** Resumen para el tablero del panel. */
 export const GET = route(async (req) => {
-  requireAuth(req);
+  const deEseMedico = await dondeCitaDe(await filtroDeMedico(req, requireAuth(req)));
 
   const now = new Date();
 
@@ -40,19 +41,21 @@ export const GET = route(async (req) => {
   const [today, week, pending, upcoming, sinTelefono] = await Promise.all([
     prisma.appointment.count({
       where: {
+        ...deEseMedico,
         startsAt: { gte: startOfToday, lt: endOfToday },
         status: { notIn: [AppointmentStatus.CANCELADA] },
       },
     }),
     prisma.appointment.count({
       where: {
+        ...deEseMedico,
         startsAt: { gte: startOfToday, lt: endOfWeek },
         status: { notIn: [AppointmentStatus.CANCELADA] },
       },
     }),
-    prisma.appointment.count({ where: { status: AppointmentStatus.PENDIENTE } }),
+    prisma.appointment.count({ where: { ...deEseMedico, status: AppointmentStatus.PENDIENTE } }),
     prisma.appointment.findMany({
-      where: { startsAt: { gte: now }, status: { notIn: [AppointmentStatus.CANCELADA] } },
+      where: { ...deEseMedico, startsAt: { gte: now }, status: { notIn: [AppointmentStatus.CANCELADA] } },
       include: { service: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },
       take: 6,
@@ -65,6 +68,7 @@ export const GET = route(async (req) => {
      */
     prisma.appointment.findMany({
       where: {
+        ...deEseMedico,
         startsAt: { gte: now },
         status: { in: [AppointmentStatus.PENDIENTE, AppointmentStatus.CONFIRMADA] },
         contactPhone: '',

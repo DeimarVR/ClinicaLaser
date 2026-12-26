@@ -34,7 +34,9 @@ export default function LoginPage() {
         { auth: false },
       );
       setToken(data.token);
-      router.replace('/admin');
+      /* Solo a la pantalla de firmas: una dirección cualquiera en el enlace no lleva a ninguna parte. */
+      const volver = new URLSearchParams(window.location.search).get('volver');
+      router.replace(volver === '/firmar' ? '/firmar' : '/admin');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No pudimos iniciar sesión');
       setLoading(false);

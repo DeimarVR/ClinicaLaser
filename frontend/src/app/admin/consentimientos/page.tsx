@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Loader2 } from 'lucide-react';
 import { api } from '@/lib/apiClient';
+import { SITE } from '@/lib/config';
 import { formatDateShort } from '@/lib/format';
 import { FirmarConsentimiento } from '@/components/admin/FirmarConsentimiento';
 
@@ -87,6 +88,13 @@ export default function FirmarConsentimientoPage() {
       <p className="mt-2 text-muted">
         El paciente lee el documento y firma aquí mismo. Se guarda un PDF cerrado con su firma, su
         cédula y la hora, y ya no se puede cambiar.
+      </p>
+      <p className="mt-2 text-sm text-muted">
+        Para firmar en el celular de la clínica, abre en él{' '}
+        <Link href="/firmar" className="font-medium text-brand-700 underline underline-offset-2">
+          {SITE.url.replace('https://', '')}/firmar
+        </Link>
+        .
       </p>
 
       {listo && (

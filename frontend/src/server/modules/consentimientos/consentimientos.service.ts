@@ -283,9 +283,17 @@ export async function firmar(datos: FirmaEntrada, usuarioId?: string) {
   });
 }
 
-export function listarFirmados(params: { patientId?: string; take?: number } = {}) {
+export async function listarFirmados(params: { patientId?: string; take?: number; medicoId?: string | null } = {}) {
+  /*
+   * En la ficha del paciente salen TODOS sus firmados. En la lista general, los
+   * del médico elegido; el de una plantilla borrada no dice de quién era y sale.
+   */
+  const deQuien =
+    params.medicoId && !params.patientId
+      ? { OR: [{ template: await dondeConsentimientoDe(params.medicoId) }, { templateId: null }] }
+      : {};
   return prisma.signedConsent.findMany({
-    where: params.patientId ? { patientId: params.patientId } : {},
+    where: params.patientId ? { patientId: params.patientId } : deQuien,
     include: {
       patient: { select: { id: true, fullName: true } },
       signedBy: { select: { fullName: true } },

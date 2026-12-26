@@ -8,6 +8,8 @@ import type { AdminUser } from '@/lib/types';
 
 interface AuthGuardProps {
   children: (user: AdminUser) => React.ReactNode;
+  /** A dónde volver después de iniciar sesión, si no es al tablero. */
+  volver?: '/firmar';
 }
 
 /**
@@ -16,17 +18,18 @@ interface AuthGuardProps {
  * No basta con que exista un token en `localStorage`: puede estar vencido o
  * pertenecer a un usuario desactivado. Por eso se valida siempre con /auth/me.
  */
-export function AuthGuard({ children }: AuthGuardProps) {
+export function AuthGuard({ children, volver }: AuthGuardProps) {
   const router = useRouter();
   const [user, setUser] = useState<AdminUser | null>(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    const login = volver ? `/admin/login?volver=${encodeURIComponent(volver)}` : '/admin/login';
 
     async function check() {
       if (!getToken()) {
-        router.replace('/admin/login');
+        router.replace(login);
         return;
       }
 
@@ -38,7 +41,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
         }
       } catch {
         clearToken();
-        router.replace('/admin/login');
+        router.replace(login);
       }
     }
 
@@ -46,7 +49,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, volver]);
 
   if (checking || !user) {
     return (

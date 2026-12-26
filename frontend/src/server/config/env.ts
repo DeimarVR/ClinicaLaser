@@ -439,6 +439,11 @@ const schema = z.object({
    * una y rechaza otra, encenderlo rompe la que se quedó sin botón; en ese caso
    * hay que esperar a tener las tres con botón antes de encenderlo.
    */
+  /** El saludo de la primera vez en la línea de la doctora (ver `bot/bienvenida.ts`). Con «false» no sale. */
+  BOT_SALUDO_DE_BIENVENIDA: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
   WHATSAPP_TEMPLATES_CON_BOTON: z
     .string()
     .default('false')

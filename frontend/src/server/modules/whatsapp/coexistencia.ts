@@ -10,6 +10,7 @@ import {
   CLASE_DEL_RECORDATORIO,
   CLASE_IMPORTADA,
   CLASE_IMPORTADA_NUESTRA,
+  clasesNuestras,
 } from '@/lib/conversacionWhatsapp';
 import { olvidarMedicos } from '@/server/modules/medicos/medicos.service';
 import {
@@ -163,7 +164,7 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
   const medico = await prisma.professional.findUnique({ where: { id: datos.medicoId } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
   if (medico.isDefault) {
-    throw HttpError.unprocessable('La doctora usa el número principal del centro: ese no se conecta aquí.');
+    throw HttpError.unprocessable('El número de la doctora se conecta con «Conectar su número», no desde el celular.');
   }
 
   /* 1. El token del número. */
@@ -482,9 +483,6 @@ async function guardarEcos(phoneId: string, valor: ValorCoexistencia): Promise<n
 }
 
 const CONTACTOS = 'wa:contactos:';
-/* Las filas que escribimos nosotros: a esas no se les pone el nombre del paciente. */
-const CLASES_NUESTRAS = [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA_NUESTRA];
-
 async function contactosDe(phoneId: string): Promise<Record<string, string>> {
   const fila = await prisma.setting.findUnique({ where: { key: CONTACTOS + phoneId } });
   try {
@@ -581,7 +579,7 @@ async function guardarContactos(phoneId: string, valor: ValorCoexistencia): Prom
     cambios += 1;
     /* A los chats que ya están sin nombre se les pone el de la agenda del médico. */
     await prisma.whatsappMessage.updateMany({
-      where: { toPhoneId: phoneId, fromPhone: telefono, profileName: null, kind: { notIn: CLASES_NUESTRAS } },
+      where: { toPhoneId: phoneId, fromPhone: telefono, profileName: null, kind: { notIn: clasesNuestras() } },
       data: { profileName: nombre },
     });
   }

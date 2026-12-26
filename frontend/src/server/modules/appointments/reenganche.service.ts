@@ -1,4 +1,4 @@
-import { AppointmentStatus } from '@prisma/client';
+import { AppointmentStatus, type Prisma } from '@prisma/client';
 import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 
@@ -58,13 +58,14 @@ export interface ParaReenganchar {
 /** Hasta cuándo se mira hacia atrás. Más allá, el mensaje llega de un extraño. */
 const NO_MAS_VIEJAS_QUE_DIAS = 60;
 
-export async function paraReenganchar(ahora = new Date()): Promise<ParaReenganchar[]> {
+export async function paraReenganchar(ahora = new Date(), soloDe: Prisma.AppointmentWhereInput = {}): Promise<ParaReenganchar[]> {
   const UN_DIA = 86_400_000;
   const haceLosDias = new Date(ahora.getTime() - env.REENGANCHE_DIAS * UN_DIA);
   const elLimite = new Date(ahora.getTime() - NO_MAS_VIEJAS_QUE_DIAS * UN_DIA);
 
   const canceladas = await prisma.appointment.findMany({
     where: {
+      ...soloDe,
       status: AppointmentStatus.CANCELADA,
       cancelledAt: { not: null, lte: haceLosDias, gte: elLimite },
       whatsappWinBackSentAt: null,

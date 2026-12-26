@@ -74,7 +74,7 @@ const FALLBACK_CLINIC: Clinic = {
 
 export async function getClinic(): Promise<Clinic> {
   try {
-    return consultas.clinicInfo();
+    return await consultas.clinicInfo();
   } catch {
     return FALLBACK_CLINIC;
   }

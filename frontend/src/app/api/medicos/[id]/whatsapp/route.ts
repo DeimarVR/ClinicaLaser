@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
 import { body, requireRole, route } from '@/server/http';
+import { env } from '@/server/config/env';
+import { lineaDelMedico } from '@/server/modules/whatsapp/lineas';
 import { olvidarMedicos } from '@/server/modules/medicos/medicos.service';
 import { conectarNumero, numerosDeLaCuenta } from '@/server/modules/whatsapp/numerosDeMeta';
 import { desconectar } from '@/server/modules/whatsapp/coexistencia';
@@ -27,16 +29,17 @@ const esquema = z.object({
  * la línea del médico. Desde ese momento, lo que le escriban a ese número lo
  * contesta el bot de ese médico.
  *
- * La doctora no pasa por aquí: su línea es la principal, la de
- * `WHATSAPP_PHONE_NUMBER_ID`.
+ * Vale igual para la doctora y para el doctor: cada uno tiene su número. El que
+ * la doctora deja (el de `WHATSAPP_PHONE_NUMBER_ID`) no se le puede dar a otro:
+ * sus chats de antes están guardados con él.
  */
 export const POST = route<Ctx>(async (req, { params }) => {
   requireRole(req, Role.ADMIN);
   const { phoneId, pin } = await body(req, esquema);
   const medico = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
-  if (medico.isDefault) {
-    throw HttpError.unprocessable('La doctora usa el número principal del centro: ese no se cambia aquí.');
+  if (!medico.isDefault && (phoneId === env.WHATSAPP_PHONE_NUMBER_ID || phoneId === (await lineaDelMedico(null)).phoneId)) {
+    throw HttpError.conflict('Ese número es de la doctora: sus chats están guardados con él.');
   }
   const otro = await prisma.professional.findFirst({ where: { whatsappPhoneId: phoneId, NOT: { id: medico.id } } });
   if (otro) throw HttpError.conflict(`Ese número ya es la línea de ${otro.label.toLowerCase()}.`);
@@ -60,14 +63,14 @@ export const POST = route<Ctx>(async (req, { params }) => {
   return { ok: true, numero: elegido.numero, nombre: elegido.nombre, medico: actualizado.label };
 });
 
-/** Quitarle la línea: vuelve a contestar todo por el número principal. */
+/** Quitarle la línea: lo suyo vuelve a contestarse por el número de la doctora; y ella, por el que tenía antes. */
 export const DELETE = route<Ctx>(async (req, { params }) => {
   requireRole(req, Role.ADMIN);
   const medico = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
   /* Si estaba conectado con coexistencia: Meta deja de mandarnos lo del número y su token se borra. */
   await desconectar(medico.whatsappPhoneId);
-  await prisma.professional.update({ where: { id: medico.id }, data: { whatsappPhoneId: null } });
+  await prisma.professional.update({ where: { id: medico.id }, data: { whatsappPhoneId: null, whatsappNumber: null } });
   olvidarMedicos();
   return { ok: true };
 });

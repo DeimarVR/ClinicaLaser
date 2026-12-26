@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Loader2, MessageCircle, PhoneOff, RefreshCw, Smartphone } from 'lucide-react';
+import { CheckCircle2, Loader2, PhoneOff, RefreshCw, Smartphone } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import { formatPhone } from '@/lib/format';
 import { MigaConfiguracion } from '@/components/admin/MigaConfiguracion';
@@ -10,14 +10,13 @@ import { confirmar } from '@/components/admin/Dialogo';
 /**
  * LOS MÉDICOS Y SU WHATSAPP (26/12).
  *
- * Cada médico contesta por su número. La doctora usa el principal del centro
- * (el que está en Vercel) y aquí solo se ve. Al doctor se le conecta el suyo:
- * se escoge de la lista de números de la cuenta de WhatsApp —sin copiar
+ * Cada médico contesta por su número, la doctora y el doctor por igual: se
+ * escoge de la lista de números de la cuenta de WhatsApp —sin copiar
  * identificadores de Meta a mano— y se registra con el PIN de dos pasos.
  *
  * Desde que queda conectado, lo que le escriban a ese número lo contesta el bot
- * del doctor, con sus tratamientos y su agenda, y sus recordatorios salen por
- * ese número.
+ * de ese médico, con sus tratamientos y su agenda, y sus recordatorios salen
+ * por ese número.
  */
 
 interface Medico {
@@ -40,8 +39,10 @@ interface NumeroDeMeta {
   estado: string | null;
   calidad: string | null;
   verificacion: string | null;
-  principal: boolean;
+  /** De qué médico es hoy. */
   de: string | null;
+  /** El número que ese médico dejó: no se le puede dar a otro. */
+  eraDe: string | null;
 }
 
 interface Sincronizacion {
@@ -168,7 +169,7 @@ function TarjetaDelMedico({
     const si = await confirmar({
       titulo: `¿Quitarle el número a ${medico.label.toLowerCase()}?`,
       mensaje:
-        'Su bot deja de contestar por ese número y sus recordatorios vuelven a salir por el número principal. ' +
+        'Su bot deja de contestar por ese número y sus recordatorios vuelven a salir por el número de la doctora. ' +
         (conexion
           ? 'Su WhatsApp Business sigue funcionando en el celular, pero lo que le escriban ya no se ve aquí.'
           : 'Los mensajes que lleguen a ese número quedan sin respuesta hasta que se vuelva a conectar.'),
@@ -197,21 +198,7 @@ function TarjetaDelMedico({
         </span>
       </div>
 
-      {medico.isDefault ? (
-        <div className="mt-4 space-y-2 text-sm">
-          <p className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4 text-brand-700" strokeWidth={1.8} aria-hidden />
-            Contesta por el número principal del centro
-            {medico.whatsappNumber ? `: ${formatPhone(medico.whatsappNumber)}` : ''}.
-          </p>
-          <p className="text-muted">
-            Sus dudas médicas le llegan a{' '}
-            {medico.whatsappNotifyPhone ? formatPhone(medico.whatsappNotifyPhone) : 'nadie todavía'}. Ese número y el
-            principal se cambian en Vercel.
-          </p>
-        </div>
-      ) : (
-        <div className="mt-4 space-y-4 text-sm">
+      <div className="mt-4 space-y-4 text-sm">
           {conectado ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-leaf-100 px-4 py-3">
               <p className="flex items-center gap-2 text-leaf-700">
@@ -219,14 +206,18 @@ function TarjetaDelMedico({
                 Su WhatsApp: {medico.whatsappNumber ? formatPhone(medico.whatsappNumber) : 'conectado'}. Lo contesta
                 su bot{conexion ? ', y sigue en su celular' : ''}.
               </p>
-              <button type="button" onClick={() => void quitar()} className="btn-outline px-3 py-1.5 text-xs">
-                Quitar
-              </button>
+              {!medico.isDefault && (
+                <button type="button" onClick={() => void quitar()} className="btn-outline px-3 py-1.5 text-xs">
+                  Quitar
+                </button>
+              )}
             </div>
           ) : (
             <p className="flex items-center gap-2 text-muted">
               <PhoneOff className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-              Sin número propio: hoy lo {delMedico(medico)} se contesta por el número principal.
+              {medico.isDefault
+                ? 'Todavía no tiene un número conectado.'
+                : `Todavía no tiene su número. Mientras tanto, lo ${delMedico(medico)} se contesta por el de la doctora.`}
             </p>
           )}
 
@@ -234,7 +225,7 @@ function TarjetaDelMedico({
 
           {conectando === null && (
             <div className="flex flex-wrap gap-2">
-              {coexistencia?.disponible && (
+              {coexistencia?.disponible && !medico.isDefault && (
                 <button type="button" onClick={() => setConectando('celular')} className="btn-primary px-4 py-2 text-sm">
                   <Smartphone className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.8} aria-hidden />
                   {conexion ? 'Volver a conectar su celular' : 'Conectar el WhatsApp de su celular'}
@@ -243,17 +234,17 @@ function TarjetaDelMedico({
               <button
                 type="button"
                 onClick={() => setConectando('pin')}
-                className={`${coexistencia?.disponible ? 'btn-outline' : 'btn-primary'} px-4 py-2 text-sm`}
+                className={`${conectado || (coexistencia?.disponible && !medico.isDefault) ? 'btn-outline' : 'btn-primary'} px-4 py-2 text-sm`}
               >
-                {conectado ? 'Cambiar su número' : 'Conectar un número de la cuenta del centro'}
+                {conectado ? 'Cambiar su número' : 'Conectar su número'}
               </button>
             </div>
           )}
-          {conectando === null && coexistencia && !coexistencia.disponible && (
+          {conectando === null && !medico.isDefault && coexistencia && !coexistencia.disponible && (
             <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-xs text-muted">
               <Smartphone className="mr-1 inline h-3.5 w-3.5 align-[-2px]" strokeWidth={1.8} aria-hidden />
               Conectar su WhatsApp <strong>sin quitárselo del celular</strong> se activa cuando Meta apruebe a Solventra
-              como proveedor de tecnología. Falta en Vercel: {coexistencia.faltan.join(', ')}.
+              como proveedor de tecnología.
             </p>
           )}
           {conectando === 'pin' && (
@@ -280,6 +271,13 @@ function TarjetaDelMedico({
             />
           )}
 
+          {medico.isDefault ? (
+            <p className="text-muted">
+              {medico.whatsappNotifyPhone
+                ? `Las dudas médicas de sus pacientes llegan al ${formatPhone(medico.whatsappNotifyPhone)}.`
+                : 'Las dudas médicas de sus pacientes todavía no le llegan a nadie.'}
+            </p>
+          ) : (
           <div>
             <label htmlFor={`personal-${medico.id}`} className="field-label">
               Su WhatsApp personal (opcional)
@@ -307,8 +305,8 @@ function TarjetaDelMedico({
               </button>
             </div>
           </div>
-        </div>
-      )}
+          )}
+      </div>
 
       {aviso && (
         <p className={`mt-4 text-sm ${aviso.bien ? 'text-leaf-700' : 'text-red-700'}`} role="status">
@@ -340,7 +338,7 @@ function ConectarNumero({
     try {
       const datos = await api.get<{ items: NumeroDeMeta[] }>('/api/medicos/whatsapp/numeros');
       setNumeros(datos.items);
-      const libre = datos.items.find((n) => !n.principal && (!n.de || n.de === medico.label));
+      const libre = datos.items.find((n) => !n.de && (!n.eraDe || n.eraDe === medico.label));
       setElegido((actual) => actual || libre?.id || '');
     } catch (fallo) {
       setError(mensajeDe(fallo));
@@ -357,7 +355,7 @@ function ConectarNumero({
     try {
       const r = await api.post<{ numero: string }>(`/api/medicos/${medico.id}/whatsapp`, { phoneId: elegido, pin });
       setPin('');
-      await onListo(`Listo: el ${r.numero} ya es el WhatsApp de ${medico.label.toLowerCase() === 'doctor' ? 'el doctor' : medico.label.toLowerCase()}.`);
+      await onListo(`Listo: el ${r.numero} ya es el WhatsApp ${delMedico(medico)}.`);
     } catch (fallo) {
       setError(mensajeDe(fallo));
     } finally {
@@ -392,7 +390,7 @@ function ConectarNumero({
       {numeros && numeros.length > 0 && (
         <ul className="mt-2 space-y-2">
           {numeros.map((n) => {
-            const ocupado = n.principal || (n.de !== null && n.de !== medico.label);
+            const ocupado = [n.de, n.eraDe].some((m) => m !== null && m !== medico.label);
             return (
               <li key={n.id}>
                 <label
@@ -412,7 +410,13 @@ function ConectarNumero({
                     <span className="font-semibold">{n.numero}</span>
                     {n.nombre ? ` · ${n.nombre}` : ''}
                     <span className="block text-xs text-muted">
-                      {n.principal ? 'Número principal (doctora)' : n.de ? `Ya es de ${n.de.toLowerCase()}` : estadoLegible(n)}
+                      {n.de === medico.label
+                        ? 'Es el que usa hoy'
+                        : n.de
+                          ? `Es de ${n.de.toLowerCase()}`
+                          : n.eraDe
+                            ? `Lo usaba antes ${n.eraDe.toLowerCase()}`
+                            : estadoLegible(n)}
                     </span>
                   </span>
                 </label>
@@ -510,7 +514,8 @@ function cargarSdk(appId: string, version: string): Promise<FbSdk> {
 }
 
 function nombreDe(medico: Medico): string {
-  return medico.label.toLowerCase() === 'doctor' ? 'el doctor' : medico.label.toLowerCase();
+  const nombre = medico.label.toLowerCase();
+  return nombre === 'doctor' ? 'el doctor' : nombre === 'doctora' ? 'la doctora' : nombre;
 }
 
 /** «del doctor» y no «de el doctor». */

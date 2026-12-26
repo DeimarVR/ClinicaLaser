@@ -1,6 +1,6 @@
 import { env } from '@/server/config/env';
 import { dondeServicioDe, listarMedicos, medicoPorDefecto, medicoPorId } from '@/server/modules/medicos/medicos.service';
-import { hayVariasLineas, lineaActual, lineas } from '@/server/modules/whatsapp/lineas';
+import { hayVariasLineas, leerWhatsappDelCentro, lineaActual, lineas } from '@/server/modules/whatsapp/lineas';
 import { esValoracionVirtual } from '@/lib/valoracionVirtual';
 import { prisma } from '@/server/lib/prisma';
 import { DIAS, hoyEnLaClinica } from '../asistente/lenguaje';
@@ -255,7 +255,7 @@ export async function conocimiento(): Promise<Conocimiento> {
     nombre: env.CLINIC_NAME,
     direccion: env.CLINIC_ADDRESS,
     /* El número de ESTA línea: si piden «a qué número llamo», el de aquí. */
-    whatsapp: (linea && !linea.esDeLaDoctora ? linea.numero : null) || env.CLINIC_WHATSAPP,
+    whatsapp: (linea && !linea.esDeLaDoctora ? linea.numero : null) || (await leerWhatsappDelCentro()),
     web: env.PUBLIC_WEB_URL,
     horario: ordenados.map((h) => {
       const pausa =

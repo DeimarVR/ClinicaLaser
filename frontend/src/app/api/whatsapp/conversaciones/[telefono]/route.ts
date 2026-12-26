@@ -1,5 +1,6 @@
 import { enLaLineaDeLaConversacion, filtroDeLinea, hayVariasLineas, lineaActual } from '@/server/modules/whatsapp/lineas';
 import { parteHumana } from '@/lib/motivoEscalado';
+import { exigirQueSeaSuyo } from '@/server/modules/medicos/medicos.service';
 import { z } from 'zod';
 import {
   CLASE_DEL_RECORDATORIO,
@@ -251,7 +252,8 @@ async function laAgendoElBot(clave: string, citaId: string): Promise<boolean> {
 export const GET = route<Contexto>(async (req, { params }) =>
   /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
   enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
-  requireAuth(req);
+  const sesion = requireAuth(req);
+  if (await hayVariasLineas()) await exigirQueSeaSuyo(sesion, lineaActual()?.medicoId);
   const clave = claveSchema.parse(claveSinLinea);
 
   /*
@@ -471,6 +473,7 @@ export const PATCH = route<Contexto>(async (req, { params }) =>
   /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
   enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
+  if (await hayVariasLineas()) await exigirQueSeaSuyo(usuario, lineaActual()?.medicoId);
   const clave = claveSchema.parse(claveSinLinea);
   const { atendida } = await body(req, atenderSchema);
 
@@ -592,6 +595,7 @@ export const POST = route<Contexto>(async (req, { params }) =>
   /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
   enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
+  if (await hayVariasLineas()) await exigirQueSeaSuyo(usuario, lineaActual()?.medicoId);
   const clave = claveSchema.parse(claveSinLinea);
   const { texto, cita } = await body(req, enviarSchema);
 

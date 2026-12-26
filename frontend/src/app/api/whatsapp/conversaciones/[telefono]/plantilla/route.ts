@@ -1,4 +1,5 @@
-import { enLaLineaDeLaConversacion, filtroDeLinea } from '@/server/modules/whatsapp/lineas';
+import { enLaLineaDeLaConversacion, filtroDeLinea, hayVariasLineas, lineaActual } from '@/server/modules/whatsapp/lineas';
+import { exigirQueSeaSuyo } from '@/server/modules/medicos/medicos.service';
 import { z } from 'zod';
 import {
   FORMA_DE_CLAVE_DE_CONVERSACION,
@@ -112,6 +113,7 @@ export const POST = route<Contexto>(async (req, { params }) =>
   /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
   enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
+  if (await hayVariasLineas()) await exigirQueSeaSuyo(usuario, lineaActual()?.medicoId);
   const clave = claveSchema.parse(claveSinLinea);
   const { plantilla } = await body(req, enviarSchema);
   const definicion = PLANTILLAS[plantilla];

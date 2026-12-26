@@ -11,7 +11,7 @@ import {
   whatsappEnPalabras,
 } from '@/lib/mensajesCita';
 import { getToken, recordTokenError } from './tokenStore';
-import { phoneIdActual, tokenDeLaLinea } from '../modules/whatsapp/lineas';
+import { phoneIdDeSalida, tokenDeLaLinea, whatsappDelCentro } from '../modules/whatsapp/lineas';
 
 const log = createLogger('whatsapp');
 
@@ -36,7 +36,7 @@ export interface SendResult {
 
 async function callCloudApi(payload: Record<string, unknown>): Promise<{ id?: string }> {
   /* Por la línea fijada (la del médico de la conversación o de la cita); sin ninguna, la de la doctora. */
-  const phoneId = phoneIdActual();
+  const phoneId = await phoneIdDeSalida();
   const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${phoneId}/messages`;
   const response = await fetch(url, {
     method: 'POST',
@@ -264,7 +264,7 @@ export async function subirAMeta(bytes: Uint8Array, contentType: string, nombre:
   formulario.append('messaging_product', 'whatsapp');
   formulario.append('type', contentType);
   formulario.append('file', new Blob([new Uint8Array(bytes)], { type: contentType }), nombre);
-  const phoneId = phoneIdActual();
+  const phoneId = await phoneIdDeSalida();
   const respuesta = await fetch(grafo(`${phoneId}/media`), {
     method: 'POST',
     headers: { Authorization: `Bearer ${await tokenDeLaLinea(phoneId)}` },
@@ -498,7 +498,7 @@ function datosDelMensaje(data: AppointmentMessageData) {
     centro: env.CLINIC_NAME,
     sede: env.CLINIC_ADDRESS,
     cuando: fechaEnPalabras(data.startsAt, env.CLINIC_TIMEZONE),
-    whatsapp: whatsappEnPalabras(env.CLINIC_WHATSAPP),
+    whatsapp: whatsappEnPalabras(whatsappDelCentro()),
   };
 }
 
@@ -534,11 +534,11 @@ export async function sendValoracionVirtual(data: AppointmentMessageData): Promi
 export function buildCitaVirtualText(data: AppointmentMessageData): string {
   const datos = datosDelMensaje(data);
   return [
-    `Hola ${firstName(data.contactName)}, tu cita virtual con ${datos.centro} es el ${datos.cuando} y se hace por videollamada de Google Meet.`,
+    `Hola ${firstName(data.contactName)}, su cita virtual con ${datos.centro} es el ${datos.cuando} y se hace por videollamada de Google Meet.`,
     '',
-    `A la hora de la cita entra con este enlace: ${data.meetLink ?? ''}`,
+    `A la hora de la cita entre con este enlace: ${data.meetLink ?? ''}`,
     '',
-    'Busca un lugar bien iluminado y ten el cabello seco, limpio y sin productos. Si necesitas cambiar la cita, respóndenos por aquí.',
+    'Busque un lugar bien iluminado y tenga el cabello seco, limpio y sin productos. Si necesita cambiar la cita, respóndanos por aquí.',
   ].join('\n');
 }
 
@@ -647,12 +647,12 @@ export function buildSessionUpdateText(
   publicToken: string,
 ): string {
   return [
-    `Hola ${firstName(patientName)}, ya registramos tu sesión ${sessionNumber} de ${totalSessions} 💚`,
+    `Hola ${firstName(patientName)}, ya registramos su sesión ${sessionNumber} de ${totalSessions} 💚`,
     ``,
-    `Mira tus fotos de avance, las indicaciones de cuidado en casa y tu próxima cita aquí:`,
+    `Vea sus fotos de avance, las indicaciones de cuidado en casa y su próxima cita aquí:`,
     `${env.PUBLIC_WEB_URL}/seguimiento/${publicToken}`,
     ``,
-    `Este enlace es personal, no lo compartas.`,
+    `Este enlace es personal, no lo comparta.`,
   ].join('\n');
 }
 
@@ -730,7 +730,7 @@ export async function sendAppointmentReschedule(
 /** El texto de respaldo, para cuando no hay plantilla aprobada todavía. */
 export function buildRescheduleText(data: AppointmentMessageData): string {
   return [
-    `Hola ${firstName(data.contactName)}, reprogramamos tu cita en ${env.CLINIC_NAME}.`,
+    `Hola ${firstName(data.contactName)}, reprogramamos su cita en ${env.CLINIC_NAME}.`,
     '',
     `🧴 ${data.serviceName}`,
     `📅 Nueva fecha: ${formatLongEs(data.startsAt, env.CLINIC_TIMEZONE)}`,
@@ -854,7 +854,7 @@ export async function getStatus() {
     configured: whatsappConfigured,
     /** El mensaje de Meta tal cual, que es el que dice qué arreglar. */
     lastError: token?.lastError ?? null,
-    clinicNumber: env.CLINIC_WHATSAPP,
+    clinicNumber: whatsappDelCentro(),
     apiVersion: env.WHATSAPP_API_VERSION,
     templates: {
       confirmation: env.WHATSAPP_TEMPLATE_CONFIRMATION ?? null,

@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { toZonedDateKey } from '../lib/datetime';
 import * as inventario from '../modules/inventario/inventario.service';
+import { dondeCitaDe, medicoDelUsuario } from '../modules/medicos/medicos.service';
 import { paraReenganchar } from '../modules/appointments/reenganche.service';
 
 /**
@@ -163,6 +164,9 @@ export async function avisosDe(usuarioId: string): Promise<Avisos> {
   const limiteInminente = new Date(ahora.getTime() + HORAS_INMINENTE * HORA_EN_MS);
   const desdeCancelacion = new Date(ahora.getTime() - HORAS_CANCELACION * HORA_EN_MS);
 
+  /* El usuario que es un médico solo recibe avisos de sus citas. */
+  const suyas = await dondeCitaDe(await medicoDelUsuario(usuarioId));
+
   const [productos, lotes, sinConfirmar, canceladas, porReenganchar, vistos] = await Promise.all([
     inventario.listarInventario(),
     inventario.lotesPorVencer(),
@@ -185,7 +189,7 @@ export async function avisosDe(usuarioId: string): Promise<Avisos> {
      * problema ya no lo arregla un número en una campana.
      */
     prisma.appointment.findMany({
-      where: { status: AppointmentStatus.PENDIENTE, startsAt: { gte: ahora } },
+      where: { ...suyas, status: AppointmentStatus.PENDIENTE, startsAt: { gte: ahora } },
       select: { id: true, contactName: true, startsAt: true },
       orderBy: { startsAt: 'asc' },
       take: 50,
@@ -197,7 +201,7 @@ export async function avisosDe(usuarioId: string): Promise<Avisos> {
      * aprovechar hoy.
      */
     prisma.appointment.findMany({
-      where: { status: AppointmentStatus.CANCELADA, updatedAt: { gte: desdeCancelacion } },
+      where: { ...suyas, status: AppointmentStatus.CANCELADA, updatedAt: { gte: desdeCancelacion } },
       select: { id: true, contactName: true, startsAt: true },
       orderBy: { updatedAt: 'desc' },
       take: 50,
@@ -207,7 +211,7 @@ export async function avisosDe(usuarioId: string): Promise<Avisos> {
      * usa la pantalla. Tres sitios preguntando lo mismo por su cuenta es como
      * se llega a una campana que dice «3» y una lista con 5 dentro.
      */
-    paraReenganchar(ahora),
+    paraReenganchar(ahora, suyas),
     loQueYaVio(usuarioId),
   ]);
 

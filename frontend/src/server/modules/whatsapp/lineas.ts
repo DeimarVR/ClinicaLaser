@@ -2,13 +2,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 import { listarMedicos, medicoPorDefecto, medicoPorId, type Medico } from '@/server/modules/medicos/medicos.service';
+import { clasesNuestras } from '@/lib/conversacionWhatsapp';
 import { conexionDe } from './conexiones';
 
 /**
  * LAS LÍNEAS DE WHATSAPP (26/12). Clinilaser son dos consultas en un mismo
- * lugar, y cada médico tiene su número: la doctora el de siempre
- * (`WHATSAPP_PHONE_NUMBER_ID`) y el doctor el suyo, que se configura en
- * Configuración › Médicos.
+ * lugar, y cada médico tiene su número, en igualdad: los dos se conectan en
+ * Configuración › Médicos. Mientras la doctora no conecte uno ahí, el suyo es
+ * el de `WHATSAPP_PHONE_NUMBER_ID`, con el que nació el sistema.
  *
  * Una «línea» es eso: el número por el que se habla y el médico de quien es.
  * Lo que entra por la línea del doctor lo contesta el bot del doctor —sus
@@ -50,9 +51,36 @@ export function lineaActual(): Linea | undefined {
   return almacen.getStore();
 }
 
+/**
+ * La última línea de la doctora que se leyó de la base. Solo para lo que no
+ * puede esperar (textos y anotaciones); lo que de verdad ENVÍA pregunta con
+ * `phoneIdDeSalida`.
+ */
+let deLaDoctora: { phoneId: string; numero: string | null } | null = null;
+
 /** Por dónde sale lo que se mande ahora. Sin línea fijada, la de la doctora. */
 export function phoneIdActual(): string {
-  return almacen.getStore()?.phoneId || env.WHATSAPP_PHONE_NUMBER_ID || '';
+  return almacen.getStore()?.phoneId || deLaDoctora?.phoneId || env.WHATSAPP_PHONE_NUMBER_ID || '';
+}
+
+/** Lo mismo, leyendo la línea de la doctora si no hay ninguna fijada. */
+export async function phoneIdDeSalida(): Promise<string> {
+  const fijada = almacen.getStore()?.phoneId;
+  if (fijada) return fijada;
+  const doctora = await medicoPorDefecto().catch(() => null);
+  return doctora ? lineaPorDefecto(doctora).phoneId : phoneIdActual();
+}
+
+/** El WhatsApp que se le da a la gente (web, mensajes): el de la doctora. */
+export function whatsappDelCentro(): string {
+  return deLaDoctora?.numero || env.CLINIC_WHATSAPP;
+}
+
+/** Lo mismo, leyéndolo de la base. Si la base no contesta, el de siempre. */
+export async function leerWhatsappDelCentro(): Promise<string> {
+  const doctora = await medicoPorDefecto().catch(() => null);
+  if (doctora) lineaPorDefecto(doctora);
+  return whatsappDelCentro();
 }
 
 /**
@@ -77,22 +105,23 @@ export function esLineaDeOtroMedico(): boolean {
 }
 
 function lineaPorDefecto(doctora: Medico | null): Linea {
+  /* Su número solo vale junto con su identificador: los dos se ponen al conectarlo. */
+  const suya = doctora?.whatsappPhoneId ?? null;
+  const phoneId = suya || env.WHATSAPP_PHONE_NUMBER_ID || '';
+  const numero = (suya && doctora?.whatsappNumber) || env.CLINIC_WHATSAPP || null;
+  if (doctora) deLaDoctora = { phoneId, numero };
   return {
-    phoneId: env.WHATSAPP_PHONE_NUMBER_ID || '',
+    phoneId,
     medicoId: doctora?.id ?? null,
     esDeLaDoctora: true,
-    numero: doctora?.whatsappNumber || env.CLINIC_WHATSAPP || null,
+    numero,
     avisos: doctora?.whatsappNotifyPhone || env.BOT_NUMERO_DE_LA_DOCTORA || null,
     etiqueta: doctora?.label || 'Doctora',
   };
 }
 
 function lineaDe(medico: Medico, doctora: Medico | null): Linea {
-  /*
-   * La doctora habla SIEMPRE por la línea de `WHATSAPP_PHONE_NUMBER_ID`: lo que
-   * se manda sin línea fijada sale por ahí, y si su línea pudiera ser otra, un
-   * envío sin contexto saldría por un número que no es el suyo.
-   */
+  /* Lo que se manda sin línea fijada sale por la de la doctora: hay una sola forma de saber cuál es. */
   if (!medico.whatsappPhoneId || medico.id === doctora?.id) return lineaPorDefecto(doctora);
   return {
     phoneId: medico.whatsappPhoneId,
@@ -236,9 +265,42 @@ export function claveConLinea(clave: string, linea: string | null | undefined): 
  */
 export async function enLaLineaDeLaConversacion<T>(compuesta: string, fn: (clave: string) => Promise<T>): Promise<T> {
   const { clave, linea } = partirClave(compuesta);
-  if (!(await hayVariasLineas())) return fn(clave);
   const otras = await phoneIdsDeOtrosMedicos();
-  return conLinea(await lineaDelPhoneId(linea && otras.includes(linea) ? linea : ''), () => fn(clave));
+  if (linea && otras.includes(linea)) return conLinea(await lineaDelPhoneId(linea), () => fn(clave));
+  const anterior = await escribioAlNumeroAnterior(clave);
+  if (anterior) return conLinea(await lineaDelPhoneId(anterior), () => fn(clave));
+  if (!(await hayVariasLineas())) return fn(clave);
+  return conLinea(await lineaDelPhoneId(''), () => fn(clave));
+}
+
+/**
+ * EL NÚMERO ANTERIOR DE LA DOCTORA. Cuando conecta otro (el 318 en lugar del
+ * 314), quien le escribió al de antes tiene la ventana de 24 horas abierta con
+ * ESE número: por el nuevo, Meta rechaza el texto suelto. Se le contesta por
+ * donde escribió. Nulo si no cambió de número.
+ */
+export async function numeroAnteriorDeLaDoctora(): Promise<string | null> {
+  const deVercel = env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!deVercel) return null;
+  const suya = (await medicoPorDefecto().catch(() => null))?.whatsappPhoneId;
+  return suya && suya !== deVercel ? deVercel : null;
+}
+
+async function escribioAlNumeroAnterior(clave: string): Promise<string | null> {
+  const anterior = await numeroAnteriorDeLaDoctora();
+  if (!anterior) return null;
+  const otras = await phoneIdsDeOtrosMedicos();
+  const ultimo = await prisma.whatsappMessage.findFirst({
+    where: {
+      fromPhone: clave,
+      toPhoneId: { notIn: otras },
+      sentAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
+      kind: { notIn: clasesNuestras() },
+    },
+    orderBy: { sentAt: 'desc' },
+    select: { toPhoneId: true },
+  });
+  return ultimo?.toPhoneId === anterior ? anterior : null;
 }
 
 /**
