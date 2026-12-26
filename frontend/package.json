@@ -33,6 +33,7 @@
     "@fontsource/raleway": "^5.3.1",
     "@prisma/client": "^6.2.1",
     "bcryptjs": "^2.4.3",
+    "docx-preview": "^0.4.1",
     "fflate": "^0.8.4",
     "googleapis": "^144.0.0",
     "jsonwebtoken": "^9.0.2",

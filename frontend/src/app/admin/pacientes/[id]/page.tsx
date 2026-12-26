@@ -18,6 +18,7 @@ import { FUNCIONES } from '@/lib/config';
 import { buildWhatsAppLink, formatDateShort, formatPhone } from '@/lib/format';
 import { BorrarPacienteDialog } from '@/components/admin/BorrarPacienteDialog';
 import { ConsentimientosDelPaciente } from '@/components/admin/ConsentimientosDelPaciente';
+import { HistoriaEnWord } from '@/components/admin/HistoriaEnWord';
 import { HistorialPaciente } from '@/components/admin/HistorialPaciente';
 import { FichasDelPaciente } from '@/components/admin/FichasDelPaciente';
 import { FormatosDelPaciente } from '@/components/admin/FormatosDelPaciente';
@@ -253,6 +254,8 @@ export default function PacienteDetailPage({ params }: { params: { id: string } 
           documentId: patient.documentId,
         }}
       />
+
+      <HistoriaEnWord patientId={patient.id} />
 
       <FichasDelPaciente patientId={patient.id} />
 

@@ -213,6 +213,17 @@ export async function descargar(path: string, nombreDeReserva: string, cuerpo?: 
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Trae un archivo privado del panel para mostrarlo en la pantalla, sin descargarlo. */
+export async function traerArchivo(path: string): Promise<Blob> {
+  const token = getToken();
+  const response = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) {
+    if (response.status === 401) clearToken();
+    throw new ApiError(response.status, 'No pudimos abrir el archivo. Intenta de nuevo.', 'archivo_no_disponible');
+  }
+  return response.blob();
+}
+
 /** Saca el nombre del archivo de `Content-Disposition`, con tildes incluidas. */
 function nombreDelEncabezado(encabezado: string | null): string | null {
   if (!encabezado) return null;

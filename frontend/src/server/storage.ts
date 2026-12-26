@@ -6,6 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { TIPOS_WORD } from '@/lib/historiaEnWord';
 import { HttpError } from './lib/httpError';
 
 /**
@@ -28,7 +29,7 @@ import { HttpError } from './lib/httpError';
  * equipo lo vea en el panel. Las dos son privadas, como todo lo que no es
  * `sitio`: solo se ven con sesión del panel.
  */
-const CARPETAS = ['galeria', 'sesiones', 'sitio', 'consentimientos', 'preguntas', 'whatsapp', 'historial'] as const;
+const CARPETAS = ['galeria', 'sesiones', 'sitio', 'consentimientos', 'preguntas', 'whatsapp', 'historial', 'historias'] as const;
 export type Carpeta = (typeof CARPETAS)[number];
 
 export const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'] as const;
@@ -67,6 +68,8 @@ export const TIPOS_POR_CARPETA: Record<Carpeta, readonly string[]> = {
   whatsapp: TIPOS_DE_WHATSAPP,
   // Las fotos y audios de los chats viejos que se importan del celular (26/12).
   historial: TIPOS_DE_WHATSAPP,
+  // La historia clínica del paciente en Word (26/12).
+  historias: Object.keys(TIPOS_WORD).map((ext) => TIPOS_WORD[ext as keyof typeof TIPOS_WORD]),
 };
 
 /** Los tipos que se pueden SUBIR desde el navegador, en alguna carpeta. */
@@ -124,6 +127,8 @@ export function construirClave(carpeta: Carpeta, contentType: string): string {
       'audio/mp4': 'm4a',
       'audio/aac': 'aac',
       'audio/amr': 'amr',
+      [TIPOS_WORD.docx]: 'docx',
+      [TIPOS_WORD.doc]: 'doc',
     }[contentType.split(';')[0].trim()] ?? 'bin';
 
   const fecha = new Date().toISOString().slice(0, 7); // AAAA-MM

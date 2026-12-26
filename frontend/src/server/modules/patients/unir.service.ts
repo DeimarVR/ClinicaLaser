@@ -131,6 +131,8 @@ export async function unirFichas(
     await tx.signedConsent.updateMany({ where: donde, data: hacia });
     await tx.stockMove.updateMany({ where: donde, data: hacia });
     await tx.clinicalRecord.updateMany({ where: donde, data: hacia });
+    /* Los formatos del doctor y las historias en Word: sin esto se iban con la ficha borrada (26/12). */
+    await tx.clinicalForm.updateMany({ where: donde, data: hacia });
 
     /*
      * SIN PERDER NADA (24/11, el dueño): lo que la otra ficha tenía DISTINTO
@@ -211,7 +213,7 @@ const CON_HISTORIA = {
   birthDate: true,
   active: true,
   createdAt: true,
-  _count: { select: { appointments: true, plans: true, invoices: true, records: true, facialRecords: true, photoRecords: true } },
+  _count: { select: { appointments: true, plans: true, invoices: true, records: true, facialRecords: true, photoRecords: true, clinicalForms: true } },
 } as const;
 type ParaUnir = { id: string; fullName: string; documentId: string | null; birthDate: Date | null; active: boolean; createdAt: Date; _count: Record<string, number> };
 

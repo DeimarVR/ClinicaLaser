@@ -34,6 +34,8 @@ export interface LoQueTiene {
   citas: number;
   fichas: number;
   fichasFaciales: number;
+  /** Los formatos del doctor y las historias en Word. */
+  historias: number;
   facturas: number;
   fotos: number;
   planes: number;
@@ -58,6 +60,7 @@ const NOMBRES: Array<[keyof LoQueTiene, string, string]> = [
   ['citas', 'cita', 'citas'],
   ['fichas', 'ficha clínica', 'fichas clínicas'],
   ['fichasFaciales', 'ficha facial', 'fichas faciales'],
+  ['historias', 'documento de historia clínica', 'documentos de historia clínica'],
   ['facturas', 'factura', 'facturas'],
   ['fotos', 'registro de fotos', 'registros de fotos'],
   ['planes', 'plan de tratamiento', 'planes de tratamiento'],
@@ -95,6 +98,7 @@ async function contar(cliente: Cliente, id: string): Promise<EstadoDeBorrado> {
           appointments: true,
           records: true,
           facialRecords: true,
+          clinicalForms: true,
           invoices: true,
           photoRecords: true,
           plans: true,
@@ -111,6 +115,7 @@ async function contar(cliente: Cliente, id: string): Promise<EstadoDeBorrado> {
     citas: paciente._count.appointments,
     fichas: paciente._count.records,
     fichasFaciales: paciente._count.facialRecords,
+    historias: paciente._count.clinicalForms,
     facturas: paciente._count.invoices,
     fotos: paciente._count.photoRecords,
     planes: paciente._count.plans,
