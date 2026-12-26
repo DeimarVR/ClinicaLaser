@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import type { MedicoDelPanel } from '@/lib/medicoElegido';
 import type { Role } from '@/lib/types';
@@ -196,6 +196,7 @@ function UsuarioNuevo({
   const [datos, setDatos] = useState({ fullName: '', email: '', password: '', role: 'RECEPCION', professionalId: '' });
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [verClave, setVerClave] = useState(false);
   const poner = (campo: keyof typeof datos) => (valor: string) => setDatos((d) => ({ ...d, [campo]: valor }));
 
   async function crear(evento: React.FormEvent) {
@@ -247,14 +248,29 @@ function UsuarioNuevo({
           <label htmlFor="nuevo-password" className="field-label">
             Contraseña inicial
           </label>
-          <input
-            id="nuevo-password"
-            type="password"
-            autoComplete="new-password"
-            className="field"
-            value={datos.password}
-            onChange={(e) => poner('password')(e.target.value)}
-          />
+          <div className="relative">
+            <input
+              id="nuevo-password"
+              type={verClave ? 'text' : 'password'}
+              autoComplete="new-password"
+              className="field pr-12"
+              value={datos.password}
+              onChange={(e) => poner('password')(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => setVerClave((visible) => !visible)}
+              aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={verClave}
+              className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors hover:bg-brand-50 hover:text-brand-700"
+            >
+              {verClave ? (
+                <EyeOff className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.8} aria-hidden />
+              ) : (
+                <Eye className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.8} aria-hidden />
+              )}
+            </button>
+          </div>
           <p className="mt-1.5 text-xs text-muted">Mínimo 8 caracteres. Después la cambia en «Mi cuenta».</p>
         </div>
       </div>
