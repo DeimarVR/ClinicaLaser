@@ -1,3 +1,4 @@
+import { conLinea, filtroDeLinea, lineaDeLaCita, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { env } from '@/server/config/env';
 import { toZonedDateKey } from '@/server/lib/datetime';
@@ -5,12 +6,7 @@ import { createLogger } from '@/server/lib/logger';
 import { normalizePhone } from '@/server/lib/phone';
 import { prisma } from '@/server/lib/prisma';
 import { sendTemplate, sendText } from '@/server/services/whatsapp';
-import {
-  CLASE_DEL_AVISO_AL_EQUIPO,
-  CLASE_DEL_EQUIPO,
-  CLASE_DEL_PANEL,
-  CLASE_DEL_RECORDATORIO,
-} from '@/lib/conversacionWhatsapp';
+import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA } from '@/lib/conversacionWhatsapp';
 import { festivoDe } from '@/lib/festivos';
 import { fechaEnPalabras, primerNombre } from '@/lib/mensajesCita';
 import { anotarSegundoAviso, todasLasMarcasPorMover, type PorMover } from './cierres';
@@ -49,7 +45,7 @@ const PRONTO_MS = 36 * HORA;
 /** Marcas más viejas que esto no reciben segundo aviso. */
 const MAS_VIEJA_MS = 10 * DIA;
 
-const CLASES_NUESTRAS = [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO];
+const CLASES_NUESTRAS = [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA];
 
 interface CitaPorInsistir {
   id: string;
@@ -83,6 +79,7 @@ async function contestoDesde(telefono: string, desde: Date): Promise<boolean> {
 async function ventanaAbierta(telefono: string, ahora: Date): Promise<boolean> {
   const fila = await prisma.whatsappMessage.findFirst({
     where: {
+      ...(await filtroDeLinea()),
       fromPhone: { in: variantes(telefono) },
       kind: { notIn: CLASES_NUESTRAS },
       sentAt: { gte: new Date(ahora.getTime() - 23 * HORA) },
@@ -216,7 +213,9 @@ export async function mandarSegundosAvisos(ahora = new Date()): Promise<string> 
     let enviados = 0;
     let fallidos = 0;
     for (const citas of porPaciente.values()) {
-      const r = await escribirle(citas, ahora);
+      /* Por el WhatsApp del médico de la cita (26/12). */
+      const linea = await lineaDeLaCita(citas[0].id);
+      const r = await conLinea(linea, () => escribirle(citas, ahora));
       if (!r.ok) {
         // Se reintenta en la próxima pasada; al paciente no le llegó nada.
         fallidos += 1;
@@ -239,7 +238,7 @@ export async function mandarSegundosAvisos(ahora = new Date()): Promise<string> 
               wamid: i === 0 && r.messageId ? r.messageId : `segundo-aviso.${x.id}.${ahora.getTime()}`,
               fromPhone: c.contactPhone,
               fromUserId: null,
-              toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+              toPhoneId: linea.phoneId || phoneIdActual(),
               kind: CLASE_DEL_RECORDATORIO,
               body: null,
               replyText: r.texto,

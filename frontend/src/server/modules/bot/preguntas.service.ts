@@ -78,6 +78,8 @@ export interface PreguntaEntrada {
   question: string;
   answer: string;
   active?: boolean;
+  /** De qué médico es (26/12). Nulo = de los dos; sin decir, no se toca. */
+  professionalId?: string | null;
 }
 
 /**
@@ -124,6 +126,8 @@ export interface PreguntaDelPanel {
   numeroParaElBot: number | null;
   /** El archivo que sale detrás de la respuesta (video, imagen, PDF), si hay. */
   adjunto?: Adjunto | null;
+  /** De qué médico es (26/12). Nulo = de los dos. */
+  professionalId: string | null;
 }
 
 /**
@@ -184,6 +188,7 @@ export async function listar(): Promise<{
         avisoDelFiltro: fila.answer.trim() ? avisoDelFiltro(fila.answer, centro) : null,
         numeroParaElBot: laUsaElBot ? numero : null,
         adjunto: adjuntos.get(fila.id) ?? null,
+        professionalId: fila.professionalId,
       };
     }),
   };
@@ -232,6 +237,7 @@ function paraElPanel(
     sortOrder: number;
     active: boolean;
     updatedAt: Date;
+    professionalId?: string | null;
   },
   nombre: string | null,
 ): PreguntaDelPanel {
@@ -244,6 +250,7 @@ function paraElPanel(
     updatedAt: fila.updatedAt,
     updatedByName: nombre,
     avisoDelFiltro: fila.answer.trim() ? avisoDelFiltro(fila.answer, datosDelCentro()) : null,
+    professionalId: fila.professionalId ?? null,
     /*
      * Al crear o actualizar no se recalcula la numeración de toda la lista: eso
      * es otra consulta a la base para un dato que la pantalla va a refrescar de
@@ -291,6 +298,7 @@ export async function crear(datos: PreguntaEntrada, usuarioId?: string): Promise
       active,
       sortOrder: (ultima._max.sortOrder ?? 0) + 1,
       updatedById: usuarioId ?? null,
+      professionalId: await medicoValido(datos.professionalId),
     },
     include: { updatedBy: { select: { fullName: true } } },
   });
@@ -319,6 +327,7 @@ export async function actualizar(
       answer,
       active,
       updatedById: usuarioId ?? null,
+      ...(datos.professionalId !== undefined ? { professionalId: await medicoValido(datos.professionalId) } : {}),
     },
     include: { updatedBy: { select: { fullName: true } } },
   });
@@ -326,6 +335,14 @@ export async function actualizar(
   tirarLaCache();
   const item = paraElPanel(fila, fila.updatedBy?.fullName ?? null);
   return { item, aviso: active ? item.avisoDelFiltro : null };
+}
+
+/** Un médico que existe, o nulo (de los dos). */
+async function medicoValido(id: string | null | undefined): Promise<string | null> {
+  if (!id) return null;
+  const medico = await prisma.professional.findUnique({ where: { id }, select: { id: true } });
+  if (!medico) throw HttpError.badRequest('Ese médico no existe');
+  return medico.id;
 }
 
 export async function eliminar(id: string): Promise<{ ok: true }> {

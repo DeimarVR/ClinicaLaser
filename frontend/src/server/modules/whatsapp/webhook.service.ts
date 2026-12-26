@@ -4,6 +4,7 @@ import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
 import { createLogger } from '@/server/lib/logger';
 import { acusesDe, guardarAcuses, type Acuse } from './acuses';
+import { filtroDeLinea } from './lineas';
 
 const log = createLogger('whatsapp-webhook');
 
@@ -429,9 +430,10 @@ export async function recibir(cuerpoCrudo: string, firma: string | null): Promis
  */
 
 /** La conversación con un número, para leerla desde el panel. */
-export function conversacion(fromPhone: string, limite = 50) {
+export async function conversacion(fromPhone: string, limite = 50) {
   return prisma.whatsappMessage.findMany({
-    where: { fromPhone },
+    /* Con dos líneas, solo el chat de la línea en la que se está (26/12). */
+    where: { ...(await filtroDeLinea()), fromPhone },
     orderBy: { sentAt: 'desc' },
     take: limite,
   });

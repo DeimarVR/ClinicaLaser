@@ -1,5 +1,6 @@
 import { Role } from '@prisma/client';
 import { requireAuth, route } from '@/server/http';
+import { env } from '@/server/config/env';
 import { listarMedicos, medicoDelUsuario } from '@/server/modules/medicos/medicos.service';
 
 export const runtime = 'nodejs';
@@ -27,6 +28,8 @@ export const GET = route(async (req) => {
       specialty: m.specialty,
       color: m.color,
       isDefault: m.isDefault,
+      /* Si contesta por un WhatsApp suyo (la doctora, por el principal). */
+      conWhatsapp: m.isDefault || Boolean(m.whatsappPhoneId),
       ...(admin
         ? {
             horario: m.horario,
@@ -39,6 +42,10 @@ export const GET = route(async (req) => {
             billingPhone: m.billingPhone,
             billingEmail: m.billingEmail,
             invoiceSeries: m.invoiceSeries,
+            /* Su línea de WhatsApp (26/12). La de la doctora es la principal. */
+            whatsappPhoneId: m.isDefault ? null : m.whatsappPhoneId,
+            whatsappNumber: m.isDefault ? env.CLINIC_WHATSAPP || null : m.whatsappNumber,
+            whatsappNotifyPhone: m.isDefault ? env.BOT_NUMERO_DE_LA_DOCTORA || null : m.whatsappNotifyPhone,
           }
         : {}),
     })),

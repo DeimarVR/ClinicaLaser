@@ -13,6 +13,16 @@ import {
   type ArchivoEntrante,
 } from '../whatsapp/archivosDelChat';
 import type { MensajeEntrante } from '../whatsapp/webhook.service';
+import {
+  conLinea,
+  esLineaDeOtroMedico,
+  filtroDeLaLinea,
+  filtroDeLinea,
+  hayVariasLineas,
+  lineaDelPhoneId,
+  paraLaLinea,
+  phoneIdsDeOtrosMedicos,
+} from '../whatsapp/lineas';
 import { esSoloUnaCortesia, esUnAcuseDelAviso, responder, type Salida } from './cerebro.service';
 import {
   atenderAlEquipo,
@@ -150,7 +160,7 @@ async function sumarLoQueLlego(telefono: string, mensajes: MensajeEntrante[]): P
     const desde = Math.min(...mensajes.map((m) => m.sentAt.getTime()));
     const yaEstan = new Set(mensajes.map((m) => m.wamid));
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: telefono, handledAt: null, sentAt: { gte: new Date(desde) } },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, handledAt: null, sentAt: { gte: new Date(desde) } },
       orderBy: { sentAt: 'asc' },
       take: 20,
     });
@@ -191,7 +201,7 @@ async function siguioEscribiendo(
 ): Promise<boolean> {
   try {
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: telefono, handledAt: null, sentAt: { gte: ultimo.sentAt } },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, handledAt: null, sentAt: { gte: ultimo.sentAt } },
       select: { wamid: true, sentAt: true },
       take: 20,
     });
@@ -232,7 +242,7 @@ async function siguioEscribiendo(
 export async function leContestaAlPanel(telefono: string, antesDe: Date): Promise<string | null> {
   try {
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: telefono, sentAt: { gte: new Date(antesDe.getTime() - 24 * 60 * 60_000), lt: antesDe } },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, sentAt: { gte: new Date(antesDe.getTime() - 24 * 60 * 60_000), lt: antesDe } },
       orderBy: { sentAt: 'desc' },
       take: 15,
       select: { kind: true, replyText: true, raw: true, sentAt: true },
@@ -242,7 +252,7 @@ export async function leContestaAlPanel(telefono: string, antesDe: Date): Promis
     if ((ultimaNuestra.raw as { origen?: unknown } | null)?.origen === 'panel-plantilla') return null;
     // «Ya la atendí» después de escribirle: la conversación vuelve al bot.
     const liberada = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: telefono, humanHandledAt: { gt: ultimaNuestra.sentAt } },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, humanHandledAt: { gt: ultimaNuestra.sentAt } },
       select: { id: true },
     });
     if (liberada) return null;
@@ -255,7 +265,7 @@ export async function leContestaAlPanel(telefono: string, antesDe: Date): Promis
 async function hayAlguienAtendiendo(telefono: string): Promise<boolean> {
   try {
     const ultima = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: telefono, kind: CLASE_DEL_PANEL },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, kind: CLASE_DEL_PANEL },
       orderBy: { sentAt: 'desc' },
       select: { sentAt: true },
     });
@@ -276,7 +286,7 @@ async function hayAlguienAtendiendo(telefono: string): Promise<boolean> {
      * escribirle desde el panel, es que la retomó, y el bot se calla otra vez.
      */
     const liberada = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: telefono, humanHandledAt: { gt: ultima.sentAt } },
+      where: { ...(await filtroDeLinea()), fromPhone: telefono, humanHandledAt: { gt: ultima.sentAt } },
       select: { humanHandledAt: true },
     });
     return !liberada;
@@ -340,11 +350,12 @@ export async function esReaccionAlAviso(m: MensajeEntrante): Promise<boolean> {
   try {
     const aviso = await prisma.whatsappMessage.findFirst({
       where: { wamid: sobre, kind: { in: [CLASE_DEL_RECORDATORIO, CLASE_DEL_PANEL] }, appointmentId: { not: null } },
-      select: { fromPhone: true, sentAt: true },
+      select: { fromPhone: true, sentAt: true, toPhoneId: true },
     });
     if (!aviso) return false;
     const despues = await prisma.whatsappMessage.count({
       where: {
+        ...((await hayVariasLineas()) ? await filtroDeLaLinea(await lineaDelPhoneId(aviso.toPhoneId)) : {}),
         fromPhone: aviso.fromPhone,
         sentAt: { gt: aviso.sentAt },
         AND: [{ replyText: { not: null } }, { NOT: { replyText: '' } }],
@@ -454,6 +465,30 @@ export async function atenderEntrantes(
   opciones: { retomando?: boolean } = {},
 ): Promise<Atencion> {
   /*
+   * LAS DOS LÍNEAS (26/12). Con un solo número, todo como siempre. Con dos,
+   * cada mensaje se atiende en la línea a la que llegó: el bot del médico de
+   * ese número contesta, con lo suyo, y por ese mismo número.
+   */
+  if (!(await hayVariasLineas().catch(() => false))) return atenderEntrantesDeLaLinea(entrantes, opciones);
+  const porLinea = new Map<string, MensajeEntrante[]>();
+  for (const m of entrantes) porLinea.set(m.toPhoneId, [...(porLinea.get(m.toPhoneId) ?? []), m]);
+  /* Lo que no llegó por un número conocido (filas viejas sin número) es de la doctora. */
+  const total: Atencion = { contestados: 0, escalados: 0, enviados: 0, cedidos: 0 };
+  for (const [phoneId, lista] of porLinea) {
+    const r = await conLinea(await lineaDelPhoneId(phoneId), () => atenderEntrantesDeLaLinea(lista, opciones));
+    total.contestados += r.contestados;
+    total.escalados += r.escalados;
+    total.enviados += r.enviados;
+    total.cedidos += r.cedidos;
+  }
+  return total;
+}
+
+async function atenderEntrantesDeLaLinea(
+  entrantes: MensajeEntrante[],
+  opciones: { retomando?: boolean },
+): Promise<Atencion> {
+  /*
    * Lo que escribe el EQUIPO no es un paciente: es la respuesta a un aviso del
    * bot, y se le pasa al paciente que la esperaba (ver `equipo.ts`).
    */
@@ -480,7 +515,7 @@ export async function atenderEntrantes(
     /* Si escribe sin número pero es del equipo, se la reconoce igual. */
     const m = await conSuNumeroSiEsDelEquipo(llegado);
     /* La doctora cerrando o abriendo un día de su agenda (ver `doctora.ts`). */
-    if (await esOrdenDeLaDoctora(m).catch(() => false)) {
+    if (!esLineaDeOtroMedico() && (await esOrdenDeLaDoctora(m).catch(() => false))) {
       await atenderALaDoctora(m);
     } else if (await esRespuestaDelEquipo(m).catch(() => false)) {
       await atenderAlEquipo(m);
@@ -786,6 +821,19 @@ export async function atenderEntrantes(
         conversacion: charla.completa,
       });
 
+      /*
+       * En la línea del doctor, las frases FIJAS del bot que hablan de «la
+       * doctora» se dicen de él (26/12). Lo que redactó el modelo no se toca:
+       * ya leyó un prompt dicho del doctor, y si nombra a la doctora es porque
+       * habla de ella (por ejemplo, para darle su número).
+       */
+      if (salida.origen !== 'ia') {
+        salida = {
+          ...salida,
+          respuesta: paraLaLinea(salida.respuesta),
+          motivoEscalado: salida.motivoEscalado && paraLaLinea(salida.motivoEscalado),
+        };
+      }
       resultado.contestados += 1;
 
       /*
@@ -984,12 +1032,19 @@ export async function retomarLasQueEsperan(ahora = new Date()): Promise<string> 
   });
   if (!filas.length) return 'ninguna esperando';
 
+  /* Con dos líneas, el chat con la doctora y el chat con el doctor son dos conversaciones. */
+  const varias = await hayVariasLineas();
+  const otras = varias ? await phoneIdsDeOtrosMedicos() : [];
   const porNumero = new Map<string, typeof filas>();
-  for (const fila of filas) porNumero.set(fila.fromPhone, [...(porNumero.get(fila.fromPhone) ?? []), fila]);
+  for (const fila of filas) {
+    const clave = varias ? `${fila.fromPhone}|${otras.includes(fila.toPhoneId) ? fila.toPhoneId : ''}` : fila.fromPhone;
+    porNumero.set(clave, [...(porNumero.get(clave) ?? []), fila]);
+  }
 
   const reclamados: MensajeEntrante[] = [];
   let conversaciones = 0;
-  for (const [telefono, lista] of porNumero) {
+  for (const [, lista] of porNumero) {
+    const telefono = lista[0].fromPhone;
     if (conversaciones >= RETOMADAS_POR_PASADA) break;
     const ultimo = lista[lista.length - 1];
     /*
@@ -997,13 +1052,14 @@ export async function retomarLasQueEsperan(ahora = new Date()): Promise<string> 
      * mensaje nuevo de la persona (ese lo atiende el camino normal y arrastra
      * lo de antes). Si alguien del centro escribió después, sigue siendo suyo.
      */
+    const deSuLinea = varias ? await filtroDeLaLinea(await lineaDelPhoneId(ultimo.toPhoneId)) : {};
     const despues = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: telefono, sentAt: { gt: ultimo.sentAt } },
+      where: { ...deSuLinea, fromPhone: telefono, sentAt: { gt: ultimo.sentAt } },
       select: { wamid: true },
     });
     if (despues) continue;
     const delPanel = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: telefono, kind: CLASE_DEL_PANEL },
+      where: { ...deSuLinea, fromPhone: telefono, kind: CLASE_DEL_PANEL },
       orderBy: { sentAt: 'desc' },
       select: { sentAt: true },
     });
@@ -1053,11 +1109,14 @@ export async function atenderPendientes(): Promise<Atencion | null> {
   });
   if (!filas.length) return null;
 
+  const varias = await hayVariasLineas();
+  const otras = varias ? await phoneIdsDeOtrosMedicos() : [];
   const porNumero = new Map<string, typeof filas>();
   for (const fila of filas) {
-    const lista = porNumero.get(fila.fromPhone) ?? [];
+    const clave = varias ? `${fila.fromPhone}|${otras.includes(fila.toPhoneId) ? fila.toPhoneId : ''}` : fila.fromPhone;
+    const lista = porNumero.get(clave) ?? [];
     lista.push(fila);
-    porNumero.set(fila.fromPhone, lista);
+    porNumero.set(clave, lista);
   }
 
   const reclamados: MensajeEntrante[] = [];
@@ -1134,7 +1193,7 @@ async function rezagadosDe(nuevos: MensajeEntrante[]): Promise<MensajeEntrante[]
 
   try {
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: { in: telefonos }, handledAt: null, kind: { not: TIPO_REACCION } },
+      where: { ...(await filtroDeLinea()), fromPhone: { in: telefonos }, handledAt: null, kind: { not: TIPO_REACCION } },
       orderBy: { sentAt: 'asc' },
       take: 30,
     });
@@ -1258,7 +1317,7 @@ export async function conversacionDe(
 
   const filas = await prisma.whatsappMessage.findMany({
     /* Las reacciones no son turnos de la conversación: el modelo no las ve. */
-    where: { fromPhone: telefono, sentAt: { gte: desde, lt: antesDe }, kind: { not: TIPO_REACCION } },
+    where: { ...(await filtroDeLinea()), fromPhone: telefono, sentAt: { gte: desde, lt: antesDe }, kind: { not: TIPO_REACCION } },
     orderBy: { sentAt: 'desc' },
     take: FILAS_A_LEER,
     select: { body: true, replyText: true, sentAt: true },

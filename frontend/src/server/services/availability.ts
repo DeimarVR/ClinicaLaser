@@ -27,6 +27,7 @@ import {
 import { getBusyIntervals, ocupadosDelCalendario } from './googleCalendar';
 import { festivoDe, festivosEntre } from '@/lib/festivos';
 import { dondeServicioDe, medicoDelServicio, type HorarioDelDia, type Medico } from '@/server/modules/medicos/medicos.service';
+import { medicoDeLaLinea } from '@/server/modules/whatsapp/lineas';
 
 /** Granularidad de la grilla de horarios que se ofrece en la web. */
 const SLOT_STEP_MINUTES = 30;
@@ -437,7 +438,10 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
   const maxBookable = query.desdeElPanel ? null : addDays(ahora, MAX_ADVANCE_DAYS);
   const earliest = query.desdeElPanel ? ahora : addMinutes(ahora, MIN_LEAD_TIME_MINUTES);
 
-  const medico = await medicoDelServicio(query.servicio ? { name: query.servicio } : null).catch(() => null);
+  /* Sin tratamiento dicho, el médico de la línea por la que se habla (26/12); si no, la doctora. */
+  const medico = query.servicio
+    ? await medicoDelServicio({ name: query.servicio }).catch(() => null)
+    : ((await medicoDeLaLinea()) ?? (await medicoDelServicio(null).catch(() => null)));
   const { paso, cupos } = pasoYCupos(medico);
   const [busy, hoursByDay, cerradosParaLaDoctora, conTrasplante] = await Promise.all([
     collectBusyRanges(rangeStart, rangeEnd, medico),
@@ -716,7 +720,9 @@ export async function assertSlotIsFree(
     }
   }
 
-  const medico = await medicoDelServicio(opciones.servicio ? { name: opciones.servicio } : null).catch(() => null);
+  const medico = opciones.servicio
+    ? await medicoDelServicio({ name: opciones.servicio }).catch(() => null)
+    : ((await medicoDeLaLinea()) ?? (await medicoDelServicio(null).catch(() => null)));
   const { cupos } = pasoYCupos(medico);
   const hoursByDay = await horarioDe(medico, publico);
   const hours = hoursByDay[dayOfWeek];

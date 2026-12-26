@@ -1,3 +1,4 @@
+import { conLinea, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { DocumentStatus, DocumentType } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
@@ -32,6 +33,7 @@ export const POST = route(async (req) => {
       clientName: true,
       clientPhone: true,
       patientId: true,
+      professionalId: true,
       items: { select: { description: true }, orderBy: { sortOrder: 'asc' }, take: 1 },
     },
     orderBy: { issueDate: 'asc' },
@@ -52,7 +54,9 @@ export const POST = route(async (req) => {
       : `las facturas ${facturas.map(numero).join(', ')}`;
   const datos = { contactName: facturas[0].clientName, contactPhone: telefono, saldo, concepto: concepto.slice(0, 200) };
 
-  const envio = await sendSaldoPendiente(datos);
+  /* Por el WhatsApp del médico que facturó (26/12): cada uno cobra lo suyo. */
+  const linea = await lineaDelMedico(facturas[0].professionalId);
+  const envio = await conLinea(linea, () => sendSaldoPendiente(datos));
   if (!envio.sent) {
     throw HttpError.unprocessable(
       `No salió el mensaje: ${envio.reason ?? 'WhatsApp no respondió'}. Puedes usar «Recordar» para mandarlo desde tu celular.`,
@@ -60,7 +64,7 @@ export const POST = route(async (req) => {
   }
   await registrarRecordatorio({
     telefono,
-    toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    toPhoneId: linea.phoneId || phoneIdActual(),
     texto: buildSaldoPendienteText(datos),
     messageId: envio.messageId ?? null,
     citaId: null,

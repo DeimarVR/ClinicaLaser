@@ -1,3 +1,4 @@
+import { conLinea, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { env } from '@/server/config/env';
 import { prisma } from '@/server/lib/prisma';
@@ -59,7 +60,7 @@ export async function confirmarCitasDelCalendario(ahora = new Date()): Promise<s
     },
     orderBy: { startsAt: 'asc' },
     take: POR_PASADA * 2,
-    include: { service: { select: { name: true } } },
+    include: { service: { select: { name: true, professionalId: true } } },
   });
   if (!candidatas.length) return 'ninguna por confirmar';
 
@@ -98,7 +99,9 @@ export async function confirmarCitasDelCalendario(ahora = new Date()): Promise<s
     };
     /* La valoración virtual lleva sus instrucciones, no «lo esperamos en la sede» (13/11). */
     const virtual = esValoracionVirtual(cita.service.name);
-    const envio = await (virtual ? sendValoracionVirtual(datos) : sendAppointmentConfirmation(datos)).catch((fallo: unknown) => ({
+    /* Por el WhatsApp del médico de la cita (26/12). */
+    const linea = await lineaDelMedico(cita.service.professionalId);
+    const envio = await conLinea(linea, () => (virtual ? sendValoracionVirtual(datos) : sendAppointmentConfirmation(datos))).catch((fallo: unknown) => ({
       sent: false,
       reason: String(fallo).slice(0, 160),
       messageId: undefined,
@@ -122,7 +125,7 @@ export async function confirmarCitasDelCalendario(ahora = new Date()): Promise<s
 
     await registrarRecordatorio({
       telefono: cita.contactPhone,
-      toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+      toPhoneId: linea.phoneId || phoneIdActual(),
       texto: virtual ? buildValoracionVirtualText(datos) : buildConfirmationText(datos),
       messageId: envio.messageId ?? null,
       citaId: cita.id,

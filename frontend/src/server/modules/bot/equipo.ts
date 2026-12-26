@@ -1,3 +1,4 @@
+import { esLineaDeOtroMedico, filtroDeLinea, lineaActual, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { env } from '@/server/config/env';
 import { createLogger } from '@/server/lib/logger';
 import { normalizePhone } from '@/server/lib/phone';
@@ -6,12 +7,7 @@ import { festivoDe } from '@/lib/festivos';
 import { fechaEnPalabras, primerNombre } from '@/lib/mensajesCita';
 import { prisma } from '@/server/lib/prisma';
 import { sendTemplate, sendText } from '@/server/services/whatsapp';
-import {
-  CLASE_DEL_AVISO_AL_EQUIPO,
-  CLASE_DEL_EQUIPO,
-  CLASE_DEL_PANEL,
-  CLASE_DEL_RECORDATORIO,
-} from '@/lib/conversacionWhatsapp';
+import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA } from '@/lib/conversacionWhatsapp';
 import type { MensajeEntrante } from '../whatsapp/webhook.service';
 import { normalizar } from '../asistente/lenguaje';
 import { respuestaPermitida } from './politica';
@@ -138,7 +134,12 @@ export function numerosDelEquipo(): string[] {
  * (`doctora.ts`), y a él solo llegan los pacientes de esas citas.
  */
 export function numeroDeLaDoctora(): string | null {
-  const crudo = (env.BOT_NUMERO_DE_LA_DOCTORA ?? '').trim();
+  /*
+   * En la línea del doctor (26/12), «el médico» es él: sus dudas médicas van a
+   * su WhatsApp personal, si se configuró, y si no, al equipo.
+   */
+  const linea = lineaActual();
+  const crudo = (linea && !linea.esDeLaDoctora ? linea.avisos ?? '' : env.BOT_NUMERO_DE_LA_DOCTORA ?? '').trim();
   if (!crudo) return null;
   try {
     return normalizePhone(crudo);
@@ -169,6 +170,8 @@ export function esDeLaDoctora(
   /** El BSUID del mensaje. Si la clave ES el BSUID, no hay teléfono que comprobar. */
   userId?: string | null,
 ): boolean {
+  /* Lo que solo puede la doctora (cerrar su agenda) no se hace desde la línea de otro médico. */
+  if (esLineaDeOtroMedico()) return false;
   const suyo = numeroDeLaDoctora();
   if (!suyo || !telefono) return false;
   if (userId && telefono === userId) return false;
@@ -315,7 +318,10 @@ function enUnaLinea(texto: string, tope: number): string {
 
 /** «Fulano (+57…)», o «Un paciente» si no se sabe el nombre. */
 function quienEs(caso: CasoParaElEquipo): string {
-  return `${caso.nombre?.trim() || 'Un paciente'}${caso.telefono ? ` (+${caso.telefono})` : ''}`;
+  /* Con dos números, el equipo tiene que saber por cuál escribió (26/12). */
+  const linea = lineaActual();
+  const deLinea = linea && !linea.esDeLaDoctora ? ` · línea del ${linea.etiqueta.toLowerCase()}` : '';
+  return `${caso.nombre?.trim() || 'Un paciente'}${caso.telefono ? ` (+${caso.telefono})` : ''}${deLinea}`;
 }
 
 /** Lo que va en la variable {{1}} de la plantilla del aviso. */
@@ -339,9 +345,10 @@ async function tieneLaVentanaAbierta(numero: string): Promise<boolean> {
   try {
     const telefonos = [...new Set([numero, normalizePhone(numero)].filter(Boolean))];
     const desde = new Date(Date.now() - VENTANA_MS);
-    const propias = { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO] };
+    const propias = { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA] };
     const suyo = await prisma.whatsappMessage.findFirst({
-      where: { fromPhone: { in: telefonos }, kind: propias, sentAt: { gte: desde } },
+      /* La ventana es con UN número del centro: con el del doctor se abre aparte (26/12). */
+      where: { ...(await filtroDeLinea()), fromPhone: { in: telefonos }, kind: propias, sentAt: { gte: desde } },
       select: { id: true },
     });
     if (suyo) return true;
@@ -353,7 +360,7 @@ async function tieneLaVentanaAbierta(numero: string): Promise<boolean> {
     });
     if (!conocido?.fromUserId) return false;
     const porBsuid = await prisma.whatsappMessage.findFirst({
-      where: { fromUserId: conocido.fromUserId, kind: propias, sentAt: { gte: desde } },
+      where: { ...(await filtroDeLinea()), fromUserId: conocido.fromUserId, kind: propias, sentAt: { gte: desde } },
       select: { id: true },
     });
     return Boolean(porBsuid);
@@ -459,7 +466,7 @@ async function pedirleQueReagende(
           wamid: envio.messageId ?? `reagendar.${cita.id}.${ahora.getTime()}`,
           fromPhone: caso.clave,
           fromUserId: caso.bsuid,
-          toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+          toPhoneId: phoneIdActual(),
           kind: CLASE_DEL_RECORDATORIO,
           body: null,
           replyText: texto,
@@ -609,7 +616,7 @@ async function anotarElAviso(numero: string, messageId: string | null, texto: st
         wamid: messageId ?? `aviso-equipo.${numero}.${ahora.getTime()}`,
         fromPhone: numero,
         fromUserId: null,
-        toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        toPhoneId: phoneIdActual(),
         kind: CLASE_DEL_AVISO_AL_EQUIPO,
         body: null,
         replyText: texto,
@@ -878,7 +885,7 @@ export async function atenderAlEquipo(m: MensajeEntrante): Promise<void> {
           wamid: envio.messageId ?? `equipo.${m.wamid}`,
           fromPhone: caso.clave,
           fromUserId: caso.bsuid,
-          toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+          toPhoneId: phoneIdActual(),
           kind: CLASE_DEL_EQUIPO,
           body: null,
           replyText: paraElPaciente,

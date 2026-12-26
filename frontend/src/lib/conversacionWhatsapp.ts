@@ -151,8 +151,27 @@ export function esNuestra(kind: string): boolean {
     kind === CLASE_DEL_PANEL ||
     kind === CLASE_DEL_RECORDATORIO ||
     kind === CLASE_DEL_EQUIPO ||
-    kind === CLASE_DEL_AVISO_AL_EQUIPO
+    kind === CLASE_DEL_AVISO_AL_EQUIPO ||
+    kind === CLASE_IMPORTADA_NUESTRA
   );
+}
+
+/**
+ * EL HISTORIAL ANTERIOR (26/12): lo que se habló por el celular antes de pasar
+ * el número al sistema, subido desde el chat exportado de WhatsApp.
+ *
+ * Dos clases: lo que escribió el paciente (`importado`, con el texto en `body`)
+ * y lo que le escribió el centro (`importado-nuestro`, con el texto en
+ * `replyText`, como las filas del panel). Entran ya atendidas: el bot no las
+ * contesta, no piden a nadie, y NO abren la ventana de 24 horas —esa ventana
+ * es de Meta y lo que pasó en el celular no cuenta para ella—.
+ */
+export const CLASE_IMPORTADA = 'importado';
+export const CLASE_IMPORTADA_NUESTRA = 'importado-nuestro';
+
+/** ¿Es del historial anterior subido desde el celular? */
+export function esImportada(kind: string): boolean {
+  return kind === CLASE_IMPORTADA || kind === CLASE_IMPORTADA_NUESTRA;
 }
 
 /**

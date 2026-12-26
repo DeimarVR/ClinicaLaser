@@ -1,3 +1,4 @@
+import { filtroDeLinea } from '../whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
 import { normalizePhone } from '@/server/lib/phone';
@@ -429,6 +430,7 @@ export async function citaDelUltimoAviso(
   try {
     const aviso = await prisma.whatsappMessage.findFirst({
       where: {
+        ...(await filtroDeLinea()),
         fromPhone: clave,
         kind: { in: [CLASE_DEL_RECORDATORIO, CLASE_DEL_PANEL] },
         appointmentId: { not: null },
@@ -492,6 +494,7 @@ export async function avisoAlQueContesta(
   try {
     const aviso = await prisma.whatsappMessage.findFirst({
       where: {
+        ...(await filtroDeLinea()),
         fromPhone: clave,
         kind: { in: [CLASE_DEL_RECORDATORIO, CLASE_DEL_PANEL] },
         appointmentId: { not: null },
@@ -502,7 +505,7 @@ export async function avisoAlQueContesta(
     });
     if (!aviso?.replyText) return null;
     const despues = await prisma.whatsappMessage.count({
-      where: { fromPhone: clave, sentAt: { gt: aviso.sentAt }, AND: [{ replyText: { not: null } }, { NOT: { replyText: '' } }] },
+      where: { ...(await filtroDeLinea()), fromPhone: clave, sentAt: { gt: aviso.sentAt }, AND: [{ replyText: { not: null } }, { NOT: { replyText: '' } }] },
     });
     if (despues > 0) return null;
     const cita = await citaDelUltimoAviso(clave);
@@ -535,7 +538,7 @@ export async function citasDeEstaConversacion(
   if (!clave) return [];
   try {
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: clave, appointmentId: { not: null } },
+      where: { ...(await filtroDeLinea()), fromPhone: clave, appointmentId: { not: null } },
       select: { appointmentId: true },
       orderBy: { sentAt: 'desc' },
       take: 20,

@@ -1,10 +1,11 @@
+import { phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { env } from '@/server/config/env';
 import { addDays, parseZonedDateTime, toZonedDateKey } from '@/server/lib/datetime';
 import { createLogger } from '@/server/lib/logger';
 import { prisma } from '@/server/lib/prisma';
 import { sendTemplate, sendText } from '@/server/services/whatsapp';
-import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO } from '@/lib/conversacionWhatsapp';
+import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA } from '@/lib/conversacionWhatsapp';
 import { fechaEnPalabras, horaEnPalabras } from '@/lib/mensajesCita';
 import { laHaceLaDoctora } from '../agenda/quienAtiendeLaCita';
 import type { MensajeEntrante } from '../whatsapp/webhook.service';
@@ -477,7 +478,7 @@ async function ventanaAbierta(telefono: string): Promise<boolean> {
   const fila = await prisma.whatsappMessage.findFirst({
     where: {
       fromPhone: telefono,
-      kind: { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO] },
+      kind: { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA] },
       sentAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
     },
     select: { wamid: true },
@@ -538,7 +539,7 @@ async function avisarAlPaciente(citas: CitaDelDia[]): Promise<{ ok: true } | { o
             wamid: i === 0 && envio.messageId ? envio.messageId : `por-mover.${x.id}.${ahora.getTime()}`,
             fromPhone: c.contactPhone,
             fromUserId: null,
-            toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+            toPhoneId: phoneIdActual(),
             kind: CLASE_DEL_RECORDATORIO,
             body: null,
             replyText: texto,

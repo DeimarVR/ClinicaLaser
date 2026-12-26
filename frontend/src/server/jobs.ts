@@ -1,3 +1,4 @@
+import { conLinea, lineaDeLaCita, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { marcasPorMover } from '@/server/modules/agenda/cierres';
 import { AppointmentStatus } from '@prisma/client';
 import { prisma } from './lib/prisma';
@@ -98,7 +99,9 @@ export async function runAppointmentReminders(): Promise<string> {
       data: { whatsappReminderSentAt: apartada },
     });
     if (count !== 1) continue;
-    const result = await sendAppointmentReminder({
+    /* Por el WhatsApp del médico de la cita (26/12). */
+    const linea = await lineaDelMedico(appointment.service.professionalId);
+    const result = await conLinea(linea, () => sendAppointmentReminder({
       contactName: appointment.contactName,
       contactPhone: appointment.contactPhone,
       serviceName: appointment.service.name,
@@ -106,7 +109,7 @@ export async function runAppointmentReminders(): Promise<string> {
       manageToken: appointment.manageToken,
       /* La virtual: la víspera le llega otra vez el enlace de Meet (23/12). */
       meetLink: appointment.meetLink,
-    }).catch((fallo: unknown) => ({ sent: false, reason: String(fallo).slice(0, 160), messageId: undefined }));
+    })).catch((fallo: unknown) => ({ sent: false, reason: String(fallo).slice(0, 160), messageId: undefined }));
 
     if (!result.sent) {
       log.warn('no salió el recordatorio: se reintenta en la próxima pasada', {
@@ -142,7 +145,7 @@ export async function runAppointmentReminders(): Promise<string> {
        */
       await registrarRecordatorio({
         telefono: appointment.contactPhone,
-        toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        toPhoneId: linea.phoneId || phoneIdActual(),
         texto: (appointment.meetLink ? buildCitaVirtualText : buildReminderText)({
           contactName: appointment.contactName,
           contactPhone: appointment.contactPhone,
@@ -196,13 +199,16 @@ export async function runWinBack(): Promise<string> {
 
   let enviados = 0;
   for (const quien of candidatos) {
-    const salida = await sendWinBack({
-      contactName: quien.nombre,
-      contactPhone: quien.telefono,
-      serviceName: quien.tratamiento,
-      startsAt: quien.cuandoEra,
-      manageToken: quien.manageToken,
-    });
+    const linea = await lineaDeLaCita(quien.citaId);
+    const salida = await conLinea(linea, () =>
+      sendWinBack({
+        contactName: quien.nombre,
+        contactPhone: quien.telefono,
+        serviceName: quien.tratamiento,
+        startsAt: quien.cuandoEra,
+        manageToken: quien.manageToken,
+      }),
+    );
 
     if (!salida.sent) {
       log.warn('no se pudo mandar el reenganche', { cita: quien.citaId, razon: salida.reason });
@@ -218,7 +224,7 @@ export async function runWinBack(): Promise<string> {
      */
     await registrarRecordatorio({
       telefono: quien.telefono,
-      toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+      toPhoneId: linea.phoneId || phoneIdActual(),
       texto: buildWinBackText({ contactName: quien.nombre, serviceName: quien.tratamiento }),
       messageId: salida.messageId ?? null,
       citaId: quien.citaId,

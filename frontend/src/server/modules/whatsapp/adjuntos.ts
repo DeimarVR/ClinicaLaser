@@ -1,6 +1,7 @@
 import { prisma } from '@/server/lib/prisma';
 import { createLogger } from '@/server/lib/logger';
 import { claveDesdeRuta, leerBytes } from '@/server/storage';
+import { lineaActual } from './lineas';
 import { sendMedia, subirAMeta, tipoDeArchivo, type Destino, type SendResult } from '@/server/services/whatsapp';
 
 const log = createLogger('whatsapp-adjuntos');
@@ -65,7 +66,9 @@ export async function guardarAdjuntoDePregunta(id: string, adjunto: Adjunto | nu
 async function idEnMeta(adjunto: Adjunto, renovar = false): Promise<string> {
   const clave = claveDesdeRuta(adjunto.ruta);
   if (!clave) throw new Error(`Ruta de archivo no válida: ${adjunto.ruta}`);
-  const key = `${PREFIJO_MEDIA}${clave}`;
+  /* El id de Meta se sube por una línea: el de la del doctor se guarda aparte (26/12). */
+  const linea = lineaActual();
+  const key = linea && !linea.esDeLaDoctora ? `${PREFIJO_MEDIA}${linea.phoneId}:${clave}` : `${PREFIJO_MEDIA}${clave}`;
   if (!renovar) {
     const guardado = leer<{ id: string; creado: number }>(
       (await prisma.setting.findUnique({ where: { key } }))?.value,

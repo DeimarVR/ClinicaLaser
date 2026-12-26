@@ -1,3 +1,4 @@
+import { conLinea, enLaLineaDelMedico, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { quitarMarcaPorMover } from '@/server/modules/agenda/cierres';
 import { marcarAgendadaEnFestivo } from '@/server/modules/agenda/festivosMarcas';
 import { AppointmentSource, AppointmentStatus, type Appointment } from '@prisma/client';
@@ -422,13 +423,17 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
     appointment.status !== AppointmentStatus.CONFIRMADA &&
     (await esPrimeraCita(appointment.id, appointment.contactPhone, appointment.patientId ?? null));
   const virtual = esValoracionVirtual(service.name);
-  const whatsappResult = await (avisar
-    ? conPago
-      ? whatsapp.sendValoracionPago(messageData, service.priceCop ?? 0)
-      : virtual
-        ? whatsapp.sendCitaVirtual({ ...messageData, meetLink })
-        : whatsapp.sendAppointmentConfirmation(messageData)
-    : Promise.resolve<whatsapp.SendResult>({ sent: false, reason: 'Avisado en la conversación', fallbackLink: '' }));
+  /* Sale por el WhatsApp del médico de la cita (26/12): la del doctor, por el suyo. */
+  const lineaDeLaCita = await lineaDelMedico(medico?.id ?? null);
+  const whatsappResult = await conLinea(lineaDeLaCita, () =>
+    avisar
+      ? conPago
+        ? whatsapp.sendValoracionPago(messageData, service.priceCop ?? 0)
+        : virtual
+          ? whatsapp.sendCitaVirtual({ ...messageData, meetLink })
+          : whatsapp.sendAppointmentConfirmation(messageData)
+      : Promise.resolve<whatsapp.SendResult>({ sent: false, reason: 'Avisado en la conversación', fallbackLink: '' }),
+  );
 
   /*
    * Aquí iba un WhatsApp al número del propio centro, «🔔 Nueva reserva desde
@@ -470,7 +475,7 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
   if (whatsappResult.sent) {
     await registrarRecordatorio({
       telefono: appointment.contactPhone,
-      toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+      toPhoneId: lineaDeLaCita.phoneId || phoneIdActual(),
       texto: conPago
         ? whatsapp.buildValoracionPagoText(messageData, service.priceCop ?? 0)
         : virtual
@@ -705,14 +710,15 @@ export async function reschedule(
    */
   if (opciones.avisarAlPaciente === false) return updated;
 
-  void whatsapp
-    .sendAppointmentReschedule({
+  void enLaLineaDelMedico(servicio.professionalId, () =>
+    whatsapp.sendAppointmentReschedule({
       contactName: appointment.contactName,
       contactPhone: appointment.contactPhone,
       serviceName: servicio.name,
       startsAt: newStartsAt,
       manageToken: appointment.manageToken,
-    })
+    }),
+  )
     .then((envio) => {
       if (!envio.sent) {
         log.warn('no se pudo avisar de la reprogramación', {

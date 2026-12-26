@@ -77,6 +77,7 @@ import { cancelByToken, confirmByToken, reschedule } from '../appointments/appoi
 import { formatPhone } from '@/lib/format';
 import { esControlDeTrasplante, quienAtiende, ultimoDiaDelControlDeLaAuxiliar } from '@/lib/quienAtiende';
 import { avisoAbiertoDe, numeroDeLaDoctora } from './equipo';
+import { paraLaLinea } from '../whatsapp/lineas';
 import {
   MOTIVO_CONSULTA_A_LA_DOCTORA,
   RESPUESTA_CONSULTA_A_LA_DOCTORA,
@@ -85,7 +86,7 @@ import {
   pideAlgoDeSuCita,
   preguntaConLoQueConto,
 } from './consultaALaDoctora';
-import { conocimiento, indiceDePreguntas, tratamientoQueDijo } from './conocimiento';
+import { conocimiento, indiceDePreguntas, tratamientoQueDijo, type Conocimiento } from './conocimiento';
 import { enFrasesConHora, esVerdadLoQueDice, horaDeLaFrase } from './loQueDaPorHecho';
 import {
   confirmaQueAsiste,
@@ -495,8 +496,21 @@ function instrucciones(
   const c = ctx.conocimiento;
   const indice = indiceDePreguntas(c.preguntas);
 
-  return [
-    `Eres quien contesta los mensajes de ${c.nombre}, un centro de rehabilitación e implante capilar en Pasto, Nariño.`,
+  /*
+   * LAS DOS LÍNEAS (26/12). En la del doctor el bot es de SU consulta: el
+   * prompt entero se dice de él (`paraLaLinea`), y lo que es del otro médico se
+   * manda a su número en vez de agendarlo aquí.
+   */
+  /*
+   * Lo de los otros médicos va FUERA de `paraLaLinea`: ahí «la doctora» es la
+   * doctora de verdad, y cambiarla por «el doctor» le diría al paciente que el
+   * doctor ve lo capilar.
+   */
+  const otros = lineaDeLosOtros(c);
+  return paraLaLinea([
+    c.linea && !c.linea.esDeLaDoctora
+      ? `Eres quien contesta los mensajes de la consulta del ${c.linea.etiqueta.toLowerCase()}${c.linea.especialidad ? ` (${c.linea.especialidad})` : ''} en ${c.nombre}, en Pasto, Nariño.`
+      : `Eres quien contesta los mensajes de ${c.nombre}, un centro de rehabilitación e implante capilar en Pasto, Nariño.`,
     `Hoy es ${c.hoy}. La zona horaria del centro es ${env.CLINIC_TIMEZONE}.`,
     /*
      * El nombre del perfil de WhatsApp sirve para SALUDAR, no para identificar,
@@ -671,7 +685,23 @@ function instrucciones(
     `Contacto del centro, si lo piden: WhatsApp ${c.whatsapp}, web ${c.web}.`,
   ]
     .filter((linea) => linea !== '')
-    .join('\n');
+    .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
+}
+
+/**
+ * Lo que este número NO atiende y a dónde se manda (26/12): cada médico tiene
+ * su WhatsApp, y una cita del otro se agenda por el suyo.
+ */
+function lineaDeLosOtros(c: Conocimiento): string[] {
+  const otros = (c.linea?.otros ?? []).filter((o) => o.whatsapp);
+  if (!c.linea || !otros.length) return [];
+  const aquien = otros
+    .map((o) => `${o.etiqueta.toLowerCase()}${o.especialidad ? ` (${o.especialidad})` : ''}: WhatsApp ${formatPhone(o.whatsapp!)}`)
+    .join('; ');
+  return [
+    `Este número es solo de la consulta del ${c.linea.etiqueta.toLowerCase()}. Los otros médicos del centro tienen su propio WhatsApp — ${aquien}.`,
+    'Si preguntan por un tratamiento que no está en tu lista y es de otro médico, dales ese número para que le escriban allá. No lo agendes por aquí.',
+  ];
 }
 
 /* ------------------------------------------------------------------ *

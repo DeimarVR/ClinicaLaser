@@ -188,6 +188,11 @@ const schema = z.object({
   // WhatsApp Cloud API ----------------------------------------------------
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  /**
+   * La cuenta de WhatsApp (WABA) donde están los números (26/12). Opcional: sin
+   * ella, el panel la saca del propio token para listar los números.
+   */
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().optional(),
   /*
    * v26.0, y no la v21.0 que había, por dos motivos que apuntan al mismo sitio.
    *

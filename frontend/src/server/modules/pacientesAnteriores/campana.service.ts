@@ -23,6 +23,7 @@
  * Lo que NO hace: escribirle a nadie mientras esté en pausa, que es como queda
  * al importar. Encenderlo es una decisión de una persona, en el panel.
  */
+import { phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { prisma } from '@/server/lib/prisma';
 import { createLogger } from '@/server/lib/logger';
 import { env, whatsappConfigured } from '@/server/config/env';
@@ -30,12 +31,7 @@ import { sendTemplate } from '@/server/services/whatsapp';
 import { acusesDeLosMensajes, motivoDelFallo, type EstadoDeEntrega } from '@/server/modules/whatsapp/acuses';
 import { getZonedParts, toZonedDateKey } from '@/server/lib/datetime';
 import { tokenDeEnlace } from '@/server/lib/tokens';
-import {
-  CLASE_DEL_AVISO_AL_EQUIPO,
-  CLASE_DEL_EQUIPO,
-  CLASE_DEL_PANEL,
-  CLASE_DEL_RECORDATORIO,
-} from '@/lib/conversacionWhatsapp';
+import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA } from '@/lib/conversacionWhatsapp';
 import { notaDeLaBase, prepararImportacion, type FilaDeLaBase } from './base';
 
 const log = createLogger('pacientes-anteriores');
@@ -301,7 +297,7 @@ export function textoPara(config: Pick<Config, 'texto'>, nombre: string): string
   return config.texto.replace(/\{\{\s*1\s*\}\}/g, primerNombre(nombre));
 }
 
-const CLASES_NUESTRAS = [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO];
+const CLASES_NUESTRAS = [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA];
 const DIA_MS = 86_400_000;
 
 /**
@@ -345,7 +341,7 @@ async function dejarEnLaConversacion(e: Entrada, texto: string, wamid: string | 
         wamid: wamid ?? `pacientes-anteriores.${e.telefono}`,
         fromPhone: e.telefono,
         fromUserId: null,
-        toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        toPhoneId: phoneIdActual(),
         kind: CLASE_DEL_RECORDATORIO,
         body: null,
         replyText: texto,

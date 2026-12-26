@@ -1,3 +1,4 @@
+import { conLinea, lineaDeLaCita, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { z } from 'zod';
 import { env, whatsappConfigured } from '@/server/config/env';
@@ -122,9 +123,12 @@ export const POST = route<{ params: { id: string } }>(async (req, { params }) =>
     prisma.appointment
       .updateMany({ where: { id: cita.id, whatsappReminderSentAt: ahora }, data: { whatsappReminderSentAt: cita.whatsappReminderSentAt } })
       .catch(() => {});
-  const envio = await sendTemplate(cita.contactPhone, eleccion.plantilla, variables, {
-    sufijoDelBoton: cita.manageToken,
-  }).catch(async (fallo: unknown) => {
+  /* Por el WhatsApp del médico de la cita (26/12). */
+  const linea = await lineaDeLaCita(cita.id);
+  const plantilla = eleccion.plantilla;
+  const envio = await conLinea(linea, () =>
+    sendTemplate(cita.contactPhone, plantilla, variables, { sufijoDelBoton: cita.manageToken }),
+  ).catch(async (fallo: unknown) => {
     await devolver();
     throw fallo;
   });
@@ -136,7 +140,7 @@ export const POST = route<{ params: { id: string } }>(async (req, { params }) =>
   // En la conversación: ahí se ve si Meta lo entregó, y el bot sabe a qué contesta el «sí».
   await registrarRecordatorio({
     telefono: cita.contactPhone,
-    toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    toPhoneId: linea.phoneId || phoneIdActual(),
     texto:
       textoDeLaPlantilla(eleccion.tipo, {
         nombre: variables[0],

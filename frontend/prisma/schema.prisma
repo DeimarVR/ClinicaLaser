@@ -98,9 +98,25 @@ model Professional {
   billingEmail    String?
   invoiceSeries   String  @default("CL")
 
+  /**
+   * SU LÍNEA DE WHATSAPP (26/12). Cada médico contesta por su número: lo que le
+   * escriben al doctor lo atiende el bot del doctor, con sus tratamientos y su
+   * agenda, y sus recordatorios salen por ese número.
+   *
+   * `whatsappPhoneId` es el «Identificador del número de teléfono» de Meta, no
+   * el número: es lo que viene en cada mensaje que entra y a donde se manda.
+   * Vacío = usa la línea de la doctora (la de `WHATSAPP_PHONE_NUMBER_ID`).
+   */
+  whatsappPhoneId     String? @unique
+  /// El número como lo ve la gente («324 855 8688»), para decirlo y mostrarlo.
+  whatsappNumber      String?
+  /// Su WhatsApp personal: a donde el bot le pasa las dudas médicas de su línea.
+  whatsappNotifyPhone String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  clinicFaqs       ClinicFaq[]
   services         Service[]
   users            User[]
   invoices         Invoice[]
@@ -1531,6 +1547,10 @@ model ClinicFaq {
   /// porque la respuesta sigue siendo válida sin él.
   updatedById String?
   updatedBy   User?   @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  /// De qué médico es la respuesta (26/12). Vacío = la dicen los dos bots.
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
 
   /// El índice de lo único que consulta el bot: activas, en orden.
   @@index([active, sortOrder])

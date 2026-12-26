@@ -28,7 +28,7 @@ import { HttpError } from './lib/httpError';
  * equipo lo vea en el panel. Las dos son privadas, como todo lo que no es
  * `sitio`: solo se ven con sesión del panel.
  */
-const CARPETAS = ['galeria', 'sesiones', 'sitio', 'consentimientos', 'preguntas', 'whatsapp'] as const;
+const CARPETAS = ['galeria', 'sesiones', 'sitio', 'consentimientos', 'preguntas', 'whatsapp', 'historial'] as const;
 export type Carpeta = (typeof CARPETAS)[number];
 
 export const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'] as const;
@@ -65,6 +65,8 @@ export const TIPOS_POR_CARPETA: Record<Carpeta, readonly string[]> = {
   preguntas: ['image/jpeg', 'image/png', 'video/mp4', 'application/pdf'],
   // Esta la llena el servidor con lo que llega de Meta; el navegador no sube aquí.
   whatsapp: TIPOS_DE_WHATSAPP,
+  // Las fotos y audios de los chats viejos que se importan del celular (26/12).
+  historial: TIPOS_DE_WHATSAPP,
 };
 
 /** Los tipos que se pueden SUBIR desde el navegador, en alguna carpeta. */

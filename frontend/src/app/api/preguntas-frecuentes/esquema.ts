@@ -47,6 +47,9 @@ export const preguntaSchema = z.object({
     .default(''),
 
   active: z.boolean().optional(),
+
+  /** De qué médico es (26/12). Nulo = la dicen los dos bots. */
+  professionalId: z.string().trim().min(1).max(60).nullable().optional(),
 });
 
 /**

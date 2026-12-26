@@ -1,3 +1,4 @@
+import { conLinea, lineaDeLaCita, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
@@ -87,7 +88,9 @@ export const PATCH = route<{ params: { id: string } }>(async (req, { params }) =
       manageToken: cita.manageToken ?? '',
       meetLink: cita.meetLink,
     };
-    const envio = await sendCitaVirtual(datos).catch((fallo: unknown) => {
+    /* Por el WhatsApp del médico de la cita (26/12). */
+    const linea = await lineaDeLaCita(params.id);
+    const envio = await conLinea(linea, () => sendCitaVirtual(datos)).catch((fallo: unknown) => {
       log.warn('no salió el enlace de la cita virtual', { cita: params.id, fallo: String(fallo).slice(0, 160) });
       return { sent: false as const, messageId: undefined };
     });
@@ -95,7 +98,7 @@ export const PATCH = route<{ params: { id: string } }>(async (req, { params }) =
     if (envio.sent) {
       await registrarRecordatorio({
         telefono: cita.contactPhone,
-        toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        toPhoneId: linea.phoneId || phoneIdActual(),
         texto: buildCitaVirtualText(datos),
         messageId: envio.messageId ?? null,
         citaId: params.id,

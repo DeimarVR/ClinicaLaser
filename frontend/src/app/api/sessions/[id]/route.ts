@@ -1,3 +1,4 @@
+import { enLaLineaDelMedico } from '@/server/modules/whatsapp/lineas';
 import { Prisma, Role, SessionStatus } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
@@ -17,7 +18,7 @@ export const PUT = route<Ctx>(async (req, { params }) => {
 
   const existing = await prisma.treatmentSession.findUnique({
     where: { id: params.id },
-    include: { plan: { include: { patient: true } } },
+    include: { plan: { include: { patient: true, service: { select: { professionalId: true } } } } },
   });
   if (!existing) throw HttpError.notFound('Sesión no encontrada');
 
@@ -54,13 +55,16 @@ export const PUT = route<Ctx>(async (req, { params }) => {
 
   let whatsappResult: whatsapp.SendResult | null = null;
   if (notifyPatient) {
-    whatsappResult = await whatsapp.sendText(
-      existing.plan.patient.phone,
-      whatsapp.buildSessionUpdateText(
-        existing.plan.patient.fullName,
-        session.sessionNumber,
-        existing.plan.totalSessions,
-        existing.plan.patient.publicToken,
+    /* Por el WhatsApp del médico del tratamiento (26/12). */
+    whatsappResult = await enLaLineaDelMedico(existing.plan.service?.professionalId, () =>
+      whatsapp.sendText(
+        existing.plan.patient.phone,
+        whatsapp.buildSessionUpdateText(
+          existing.plan.patient.fullName,
+          session.sessionNumber,
+          existing.plan.totalSessions,
+          existing.plan.patient.publicToken,
+        ),
       ),
     );
   }

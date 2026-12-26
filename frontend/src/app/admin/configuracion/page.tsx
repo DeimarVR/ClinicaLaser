@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileSignature, MessageCircleQuestion, Palette, Plug, Stethoscope } from 'lucide-react';
+import { FileSignature, MessageCircle, MessageCircleQuestion, Palette, Plug, Stethoscope } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import type { AdminUser, Role } from '@/lib/types';
 
@@ -60,6 +60,13 @@ const APARTADOS: Array<{
     resumen:
       'Parqueadero, cómo se paga, qué llevar a la primera consulta. Lo que escribas aquí lo repite el bot.',
     icon: MessageCircleQuestion,
+  },
+  {
+    href: '/admin/configuracion/medicos',
+    titulo: 'Médicos y su WhatsApp',
+    resumen: 'El número de cada médico: lo que le escriben lo contesta su propio bot, con su agenda.',
+    icon: MessageCircle,
+    roles: ['ADMIN'],
   },
   {
     href: '/admin/configuracion/consentimientos',

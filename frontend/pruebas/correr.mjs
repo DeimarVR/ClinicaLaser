@@ -50,6 +50,10 @@ if (!lista.length) {
     await cliente.query(
       'UPDATE "professionals" SET "hours" = NULL, "slotStepMin" = 30, "capacity" = 2, "usesGoogleCalendar" = true',
     );
+    /* Y con UN solo número de WhatsApp (26/12): `t-dos-lineas` conecta el del doctor y lo prueba. */
+    await cliente.query(
+      'UPDATE "professionals" SET "whatsappPhoneId" = NULL, "whatsappNumber" = NULL, "whatsappNotifyPhone" = NULL',
+    );
   } catch {
     /* Una base sin la tabla todavía: nada que ajustar. */
   } finally {

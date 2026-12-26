@@ -1,15 +1,11 @@
+import { enLaLineaDeLaCita, filtroDeLinea, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { AppointmentStatus } from '@prisma/client';
 import { env } from '@/server/config/env';
 import { addDays, toZonedDateKey } from '@/server/lib/datetime';
 import { createLogger } from '@/server/lib/logger';
 import { prisma } from '@/server/lib/prisma';
 import { sendTemplate, sendText } from '@/server/services/whatsapp';
-import {
-  CLASE_DEL_AVISO_AL_EQUIPO,
-  CLASE_DEL_EQUIPO,
-  CLASE_DEL_PANEL,
-  CLASE_DEL_RECORDATORIO,
-} from '@/lib/conversacionWhatsapp';
+import { CLASE_DEL_AVISO_AL_EQUIPO, CLASE_DEL_EQUIPO, CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA } from '@/lib/conversacionWhatsapp';
 import { festivoDe, type Festivo } from '@/lib/festivos';
 import { fechaEnPalabras, primerNombre } from '@/lib/mensajesCita';
 import { marcarPorMover, marcasPorMover } from './cierres';
@@ -52,8 +48,9 @@ const AVISAR_AL_EQUIPO_DESDE_MS = 2 * 24 * 60 * 60_000;
 async function ventanaAbierta(telefono: string): Promise<boolean> {
   const fila = await prisma.whatsappMessage.findFirst({
     where: {
+      ...(await filtroDeLinea()),
       fromPhone: telefono,
-      kind: { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO] },
+      kind: { notIn: [CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO, CLASE_DEL_EQUIPO, CLASE_DEL_AVISO_AL_EQUIPO, CLASE_IMPORTADA, CLASE_IMPORTADA_NUESTRA] },
       sentAt: { gte: new Date(Date.now() - 23 * 60 * 60_000) },
     },
     select: { wamid: true },
@@ -82,8 +79,17 @@ async function guardar(key: string, valor: unknown): Promise<void> {
   await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
 }
 
-/** Le escribe al paciente. Nunca lanza. */
+/** Le escribe al paciente, por el WhatsApp del médico de la cita (26/12). Nunca lanza. */
 async function escribirle(
+  citas: CitaEnFestivo[],
+): Promise<{ ok: true } | { ok: false; porque: string }> {
+  return enLaLineaDeLaCita(citas[0]?.id, () => escribirleEnSuLinea(citas)).catch((fallo: unknown) => ({
+    ok: false as const,
+    porque: String(fallo).slice(0, 120),
+  }));
+}
+
+async function escribirleEnSuLinea(
   citas: CitaEnFestivo[],
 ): Promise<{ ok: true } | { ok: false; porque: string }> {
   const c = citas[0];
@@ -114,7 +120,7 @@ async function escribirle(
             wamid: i === 0 && envio.messageId ? envio.messageId : `festivo.${x.id}`,
             fromPhone: c.contactPhone,
             fromUserId: null,
-            toPhoneId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+            toPhoneId: phoneIdActual(),
             kind: CLASE_DEL_RECORDATORIO,
             body: null,
             replyText: texto,

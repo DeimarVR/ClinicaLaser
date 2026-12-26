@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   TAMANO_MAXIMO,
-  TIPOS_PERMITIDOS,
   construirClave,
   esCarpetaValida,
   firmarSubida,
@@ -20,7 +19,12 @@ export const dynamic = 'force-dynamic';
 
 const subidaSchema = z.object({
   carpeta: z.string().refine(esCarpetaValida, 'Carpeta no válida'),
-  contentType: z.enum(TIPOS_PERMITIDOS),
+  /*
+   * Cualquier texto corto: lo que decide si se admite es la CARPETA (abajo,
+   * `tipoAdmitido`). Con la lista global no entraban los audios del historial
+   * que se importa del celular (26/12), que son de la carpeta `historial`.
+   */
+  contentType: z.string().trim().min(3).max(80),
   /** Tamaño declarado por el navegador, para rechazar antes de subir. */
   size: z.coerce.number().int().positive(),
 });

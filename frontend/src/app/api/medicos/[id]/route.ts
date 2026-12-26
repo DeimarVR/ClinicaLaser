@@ -4,6 +4,7 @@ import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
 import { body, requireRole, route } from '@/server/http';
 import { leerHorario, olvidarMedicos } from '@/server/modules/medicos/medicos.service';
+import { normalizePhone } from '@/server/lib/phone';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,8 @@ const medicoSchema = z.object({
   billingPhone: z.string().trim().max(40).nullable().optional(),
   billingEmail: z.string().trim().email('Correo inválido').max(120).nullable().optional().or(z.literal('')),
   invoiceSeries: z.string().trim().min(1).max(6).regex(/^[A-Z0-9]+$/, 'La serie va en mayúsculas y números').optional(),
+  /** Su WhatsApp personal, a donde el bot le pasa las dudas médicas de su línea (26/12). */
+  whatsappNotifyPhone: z.string().trim().max(30).nullable().optional(),
 });
 
 /**
@@ -63,12 +66,24 @@ export const PUT = route<Ctx>(async (req, { params }) => {
     }
   }
 
-  const { horario, billingEmail, ...resto } = datos;
+  const { horario, billingEmail, whatsappNotifyPhone, ...resto } = datos;
+  let personal: string | null | undefined = undefined;
+  if (whatsappNotifyPhone !== undefined) {
+    if (!whatsappNotifyPhone) personal = null;
+    else {
+      try {
+        personal = normalizePhone(whatsappNotifyPhone);
+      } catch {
+        throw HttpError.badRequest('Ese WhatsApp personal no parece un celular.');
+      }
+    }
+  }
   const actualizado = await prisma.professional.update({
     where: { id: params.id },
     data: {
       ...resto,
       ...(billingEmail !== undefined ? { billingEmail: billingEmail || null } : {}),
+      ...(personal !== undefined ? { whatsappNotifyPhone: personal } : {}),
       ...(horario !== undefined ? { hours: horario === null ? undefined : (leerHorario(horario) as object) } : {}),
     },
   });

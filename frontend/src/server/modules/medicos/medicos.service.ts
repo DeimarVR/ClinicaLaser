@@ -50,6 +50,10 @@ export interface Medico {
   billingPhone: string | null;
   billingEmail: string | null;
   invoiceSeries: string;
+  /** Su línea de WhatsApp (ver `whatsapp/lineas.ts`). Nulo = la de la doctora. */
+  whatsappPhoneId: string | null;
+  whatsappNumber: string | null;
+  whatsappNotifyPhone: string | null;
 }
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -96,6 +100,9 @@ function aMedico(fila: FilaMedico): Medico {
     billingPhone: fila.billingPhone,
     billingEmail: fila.billingEmail,
     invoiceSeries: fila.invoiceSeries,
+    whatsappPhoneId: fila.whatsappPhoneId?.trim() || null,
+    whatsappNumber: fila.whatsappNumber?.trim() || null,
+    whatsappNotifyPhone: fila.whatsappNotifyPhone?.trim() || null,
   };
 }
 

@@ -71,6 +71,29 @@ interface Pregunta {
   numeroParaElBot: number | null;
   /** El archivo que sale detrás de la respuesta (video de cómo llegar, medios de pago). */
   adjunto?: AdjuntoDeLaPregunta | null;
+  /** De qué médico es (26/12). Nulo = la dicen los dos bots. */
+  professionalId?: string | null;
+}
+
+interface MedicoDeLaPregunta {
+  id: string;
+  label: string;
+}
+
+/**
+ * LOS MÉDICOS, para decir de quién es cada respuesta (26/12). Cada médico tiene
+ * su WhatsApp y su bot: lo que es de la doctora (el precio de su valoración, sus
+ * cuentas) no lo dice el bot del doctor.
+ */
+function useMedicos(): MedicoDeLaPregunta[] {
+  const [medicos, setMedicos] = useState<MedicoDeLaPregunta[]>([]);
+  useEffect(() => {
+    void api
+      .get<{ items: MedicoDeLaPregunta[] }>('/api/medicos')
+      .then((d) => setMedicos(d.items))
+      .catch(() => setMedicos([]));
+  }, []);
+  return medicos;
 }
 
 interface Respuesta {
@@ -80,6 +103,7 @@ interface Respuesta {
 }
 
 export default function PreguntasDelCentroPage() {
+  const medicos = useMedicos();
   const [items, setItems] = useState<Pregunta[]>([]);
   const [tope, setTope] = useState(12);
   const [topeRespuesta, setTopeRespuesta] = useState(600);
@@ -346,6 +370,11 @@ export default function PreguntasDelCentroPage() {
                           {pregunta.question}
                         </h2>
                         <EstadoDeLaPregunta pregunta={pregunta} tope={tope} />
+                        {pregunta.professionalId && medicos.length > 1 && (
+                          <span className="rounded-full border border-line px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                            Solo {medicos.find((m) => m.id === pregunta.professionalId)?.label.toLowerCase() ?? 'un médico'}
+                          </span>
+                        )}
                       </div>
 
                       {pregunta.answer.trim() ? (
@@ -547,9 +576,11 @@ function PreguntaDialog({
   onCerrar: () => void;
   onGuardado: (aviso: string | null) => void;
 }) {
+  const medicos = useMedicos();
   const [form, setForm] = useState({
     question: pregunta?.question ?? preguntaSugerida,
     answer: pregunta?.answer ?? '',
+    professionalId: pregunta?.professionalId ?? null,
     /*
      * Al crear arranca DESACTIVADA y al editar se respeta lo que tenía.
      *
@@ -672,6 +703,30 @@ function PreguntaDialog({
               tres frases.
             </p>
           </div>
+
+          {medicos.length > 1 && (
+            <div>
+              <label htmlFor="p-medico" className="field-label">
+                ¿Qué bot la contesta?
+              </label>
+              <select
+                id="p-medico"
+                className="field"
+                value={form.professionalId ?? ''}
+                onChange={(evento) => setForm({ ...form, professionalId: evento.target.value || null })}
+              >
+                <option value="">Los dos (la doctora y el doctor)</option>
+                {medicos.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    Solo el de {m.label.toLowerCase() === 'doctora' ? 'la doctora' : m.label.toLowerCase() === 'doctor' ? 'el doctor' : m.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs text-muted">
+                Cada médico tiene su WhatsApp. Lo que es de uno solo (su precio, sus cuentas) no lo dice el otro.
+              </p>
+            </div>
+          )}
 
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3">
             <input

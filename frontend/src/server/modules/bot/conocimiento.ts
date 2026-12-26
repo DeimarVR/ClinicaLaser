@@ -1,5 +1,6 @@
 import { env } from '@/server/config/env';
-import { medicoPorDefecto } from '@/server/modules/medicos/medicos.service';
+import { dondeServicioDe, listarMedicos, medicoPorDefecto, medicoPorId } from '@/server/modules/medicos/medicos.service';
+import { hayVariasLineas, lineaActual, lineas } from '@/server/modules/whatsapp/lineas';
 import { esValoracionVirtual } from '@/lib/valoracionVirtual';
 import { prisma } from '@/server/lib/prisma';
 import { DIAS, hoyEnLaClinica } from '../asistente/lenguaje';
@@ -130,6 +131,19 @@ export interface Conocimiento {
    */
   preguntas: PreguntaDelCentro[];
   hoy: string;
+  /**
+   * DE QUIÉN ES ESTE NÚMERO (26/12). Con dos líneas, el bot del doctor habla
+   * de la consulta del doctor y el de la doctora de lo capilar. Nulo = un solo
+   * número para todo el centro, como antes.
+   */
+  linea?: {
+    /** «Doctora» / «Doctor». */
+    etiqueta: string;
+    especialidad: string;
+    esDeLaDoctora: boolean;
+    /** Los otros médicos y por dónde se les escribe, para mandar allá lo que no es de aquí. */
+    otros: Array<{ etiqueta: string; especialidad: string; whatsapp: string | null }>;
+  } | null;
 }
 
 /**
@@ -141,11 +155,27 @@ export interface Conocimiento {
  * que tarda alguien en probarlo. En Vercel cada instancia tiene su propia copia
  * y eso está bien: no es un dato que haya que ver igual en todas a la vez.
  */
-let memoria: { dato: Conocimiento; vence: number } | null = null;
+const memorias = new Map<string, { dato: Conocimiento; vence: number }>();
 const VIDA_MS = 5 * 60_000;
 
+/**
+ * Lo que sabe el bot de la línea por la que se habla (26/12).
+ *
+ * Con UN solo número, todo como antes: un bot para todo el centro, con todos
+ * los tratamientos y todas las preguntas. Con DOS, cada bot sabe lo de su
+ * médico: sus tratamientos, su horario y las preguntas que son suyas o de los
+ * dos; y sabe a qué número mandar lo que es del otro.
+ */
 export async function conocimiento(): Promise<Conocimiento> {
+  const varias = await hayVariasLineas().catch(() => false);
+  const linea = varias ? lineaActual() : undefined;
+  const clave = linea?.medicoId ?? '';
+  const memoria = memorias.get(clave);
   if (memoria && memoria.vence > Date.now()) return memoria.dato;
+
+  const porDefecto = await medicoPorDefecto().catch(() => null);
+  const deLaLinea = varias ? (linea?.medicoId ? await medicoPorId(linea.medicoId).catch(() => null) : porDefecto) : null;
+  const deSuMedico = deLaLinea ? await dondeServicioDe(deLaLinea.id) : {};
 
   const [horas, servicios, preguntas] = await Promise.all([
     prisma.businessHour.findMany({
@@ -162,7 +192,7 @@ export async function conocimiento(): Promise<Conocimiento> {
        * solo conocía los publicados. «Publicado» decide qué sale en la web;
        * lo que se hace en el centro lo decide «activo».
        */
-      where: { active: true },
+      where: { active: true, ...deSuMedico },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, shortDesc: true, durationMin: true },
       /*
@@ -181,7 +211,12 @@ export async function conocimiento(): Promise<Conocimiento> {
      * Postgres sobre las filas que de verdad sirven.
      */
     prisma.clinicFaq.findMany({
-      where: { active: true, answer: { not: '' } },
+      where: {
+        active: true,
+        answer: { not: '' },
+        /* Con dos líneas, las de los dos y las de este médico (26/12). */
+        ...(deLaLinea ? { OR: [{ professionalId: null }, { professionalId: deLaLinea.id }] } : {}),
+      },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       select: { id: true, question: true, answer: true },
       take: TOPE_PREGUNTAS,
@@ -200,7 +235,7 @@ export async function conocimiento(): Promise<Conocimiento> {
    * su horario: citas a la hora en punto, mañana y tarde, sábado hasta las 11.
    * Sin horario propio, el de «Horarios» del panel, como siempre.
    */
-  const deLaDoctora = await medicoPorDefecto().catch(() => null);
+  const deLaDoctora = deLaLinea ?? porDefecto;
   const horasDelBot = deLaDoctora?.horario
     ? Object.entries(deLaDoctora.horario)
         .filter(([, h]) => Boolean(h))
@@ -219,7 +254,8 @@ export async function conocimiento(): Promise<Conocimiento> {
   const dato: Conocimiento = {
     nombre: env.CLINIC_NAME,
     direccion: env.CLINIC_ADDRESS,
-    whatsapp: env.CLINIC_WHATSAPP,
+    /* El número de ESTA línea: si piden «a qué número llamo», el de aquí. */
+    whatsapp: (linea && !linea.esDeLaDoctora ? linea.numero : null) || env.CLINIC_WHATSAPP,
     web: env.PUBLIC_WEB_URL,
     horario: ordenados.map((h) => {
       const pausa =
@@ -253,10 +289,26 @@ export async function conocimiento(): Promise<Conocimiento> {
       ...(adjuntos.get(p.id) ? { adjunto: adjuntos.get(p.id) } : {}),
     })),
     hoy: hoyEnLaClinica(),
+    linea: deLaLinea ? await laLinea(deLaLinea.id).catch(() => null) : null,
   };
 
-  memoria = { dato, vence: Date.now() + VIDA_MS };
+  memorias.set(clave, { dato, vence: Date.now() + VIDA_MS });
   return dato;
+}
+
+/** De quién es la línea y a dónde se manda lo de los otros médicos. */
+async function laLinea(medicoId: string): Promise<NonNullable<Conocimiento['linea']>> {
+  const [medicos, todas] = await Promise.all([listarMedicos(), lineas()]);
+  const suyo = medicos.find((m) => m.id === medicoId);
+  const numeroDe = (id: string) => todas.find((l) => l.medicoId === id)?.numero ?? null;
+  return {
+    etiqueta: suyo?.label || 'Doctora',
+    especialidad: suyo?.specialty || '',
+    esDeLaDoctora: Boolean(suyo?.isDefault),
+    otros: medicos
+      .filter((m) => m.id !== medicoId)
+      .map((m) => ({ etiqueta: m.label, especialidad: m.specialty, whatsapp: numeroDe(m.id) })),
+  };
 }
 
 /**
@@ -532,5 +584,5 @@ function enPalabras(texto: string): string[] {
 
 /** Vacía la memoria. Lo usan las pruebas y el panel cuando cambia el horario. */
 export function olvidar(): void {
-  memoria = null;
+  memorias.clear();
 }

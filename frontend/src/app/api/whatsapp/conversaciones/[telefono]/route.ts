@@ -1,3 +1,4 @@
+import { enLaLineaDeLaConversacion, filtroDeLinea, hayVariasLineas, lineaActual } from '@/server/modules/whatsapp/lineas';
 import { parteHumana } from '@/lib/motivoEscalado';
 import { z } from 'zod';
 import {
@@ -10,6 +11,7 @@ import {
   esDelPanel,
   esNuestra,
   telefonoDeLaConversacion,
+  esImportada,
 } from '@/lib/conversacionWhatsapp';
 import { env, whatsappConfigured } from '@/server/config/env';
 import { toZonedDateKey } from '@/server/lib/datetime';
@@ -156,7 +158,7 @@ async function nombresDe(ids: string[]): Promise<Map<string, string>> {
  */
 async function firmaDe(clave: string): Promise<{ por: string | null; en: Date | null }> {
   const mensajes = await prisma.whatsappMessage.findMany({
-    where: { fromPhone: clave, needsHuman: true, humanHandledAt: { not: null } },
+    where: { ...(await filtroDeLinea()), fromPhone: clave, needsHuman: true, humanHandledAt: { not: null } },
     select: { humanHandledAt: true, humanHandledById: true },
     orderBy: { humanHandledAt: 'desc' },
     take: 1,
@@ -205,7 +207,7 @@ function destinoDe(clave: string, filas: FilaDeDestino[]) {
   const telefono = telefonoDeLaConversacion(clave, bsuid);
 
   /* Ver `esNuestra`: el recordatorio es nuestro y no reabre la ventana. */
-  const delPaciente = filas.filter((fila) => !esNuestra(fila.kind));
+  const delPaciente = filas.filter((fila) => !esNuestra(fila.kind) && !esImportada(fila.kind));
   const ultimoDelPaciente = delPaciente.length
     ? delPaciente.reduce((a, b) => (a.sentAt > b.sentAt ? a : b)).sentAt
     : null;
@@ -237,7 +239,7 @@ function destinoDe(clave: string, filas: FilaDeDestino[]) {
  */
 async function laAgendoElBot(clave: string, citaId: string): Promise<boolean> {
   const filas = await prisma.whatsappMessage.findMany({
-    where: { fromPhone: clave, appointmentId: citaId },
+    where: { ...(await filtroDeLinea()), fromPhone: clave, appointmentId: citaId },
     select: { kind: true, raw: true },
   });
   return filas.some((fila) => {
@@ -246,9 +248,11 @@ async function laAgendoElBot(clave: string, citaId: string): Promise<boolean> {
   });
 }
 
-export const GET = route<Contexto>(async (req, { params }) => {
+export const GET = route<Contexto>(async (req, { params }) =>
+  /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
+  enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   requireAuth(req);
-  const clave = claveSchema.parse(params.telefono);
+  const clave = claveSchema.parse(claveSinLinea);
 
   /*
    * Se reutiliza `conversacion()` del servicio del webhook, que es donde vive
@@ -327,6 +331,8 @@ export const GET = route<Contexto>(async (req, { params }) => {
      * no tiene que adivinarlo del aspecto del valor.
      */
     telefonoReal: destino.telefono,
+    /* Con dos números, de qué médico es este chat (26/12). */
+    linea: (await hayVariasLineas()) ? (lineaActual()?.etiqueta ?? null) : null,
     esBsuid: destino.esBsuid,
     nombre: ultimo((fila) => fila.profileName),
     pendiente: sinAtender.length > 0,
@@ -433,7 +439,8 @@ export const GET = route<Contexto>(async (req, { params }) => {
         }
       : null,
   };
-});
+  }),
+);
 
 /**
  * «Ya la atendí», y su vuelta atrás.
@@ -455,13 +462,15 @@ export const GET = route<Contexto>(async (req, { params }) => {
  * un sábado, y «lo atendió Ivonne hace dos minutos» evita la llamada repetida
  * al mismo paciente.
  */
-export const PATCH = route<Contexto>(async (req, { params }) => {
+export const PATCH = route<Contexto>(async (req, { params }) =>
+  /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
+  enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
-  const clave = claveSchema.parse(params.telefono);
+  const clave = claveSchema.parse(claveSinLinea);
   const { atendida } = await body(req, atenderSchema);
 
   const escalados = await prisma.whatsappMessage.findMany({
-    where: { fromPhone: clave, needsHuman: true },
+    where: { ...(await filtroDeLinea()), fromPhone: clave, needsHuman: true },
     select: { id: true, humanHandledAt: true, humanHandledById: true },
     orderBy: { sentAt: 'desc' },
   });
@@ -473,7 +482,7 @@ export const PATCH = route<Contexto>(async (req, { params }) => {
      * En el segundo no hay nada que marcar porque no hay nada pendiente, y
      * decir «no encontrado» sonaría a que se perdió la conversación.
      */
-    const existe = await prisma.whatsappMessage.count({ where: { fromPhone: clave } });
+    const existe = await prisma.whatsappMessage.count({ where: { ...(await filtroDeLinea()), fromPhone: clave } });
     if (existe === 0) throw HttpError.notFound('No hay ninguna conversación con ese número');
 
     throw HttpError.unprocessable(
@@ -500,7 +509,7 @@ export const PATCH = route<Contexto>(async (req, { params }) => {
      */
     const ahora = new Date();
     const { count } = await prisma.whatsappMessage.updateMany({
-      where: { fromPhone: clave, needsHuman: true, humanHandledAt: null },
+      where: { ...(await filtroDeLinea()), fromPhone: clave, needsHuman: true, humanHandledAt: null },
       data: { humanHandledAt: ahora, humanHandledById: usuario.sub },
     });
 
@@ -528,12 +537,13 @@ export const PATCH = route<Contexto>(async (req, { params }) => {
   const { por, en } = await firmaDe(clave);
 
   const { count } = await prisma.whatsappMessage.updateMany({
-    where: { fromPhone: clave, needsHuman: true, humanHandledAt: { not: null } },
+    where: { ...(await filtroDeLinea()), fromPhone: clave, needsHuman: true, humanHandledAt: { not: null } },
     data: { humanHandledAt: null, humanHandledById: null },
   });
 
   return { ok: true, marcados: count, yaEstaba: false, atendidaPor: por, atendidaEn: en };
-});
+  }),
+);
 
 /**
  * Contestarle al paciente desde el panel, por la Cloud API.
@@ -573,9 +583,11 @@ export const PATCH = route<Contexto>(async (req, { params }) => {
  *    —`cita.creada: true` dentro de un 502— para que la pantalla pueda separar
  *    qué quedó hecho de qué no.
  */
-export const POST = route<Contexto>(async (req, { params }) => {
+export const POST = route<Contexto>(async (req, { params }) =>
+  /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
+  enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
-  const clave = claveSchema.parse(params.telefono);
+  const clave = claveSchema.parse(claveSinLinea);
   const { texto, cita } = await body(req, enviarSchema);
 
   /*
@@ -594,7 +606,7 @@ export const POST = route<Contexto>(async (req, { params }) => {
   }
 
   const filas = await prisma.whatsappMessage.findMany({
-    where: { fromPhone: clave },
+    where: { ...(await filtroDeLinea()), fromPhone: clave },
     select: { kind: true, fromUserId: true, toPhoneId: true, sentAt: true },
     orderBy: { sentAt: 'desc' },
     take: CUANTOS,
@@ -735,4 +747,5 @@ export const POST = route<Contexto>(async (req, { params }) => {
      */
     cita: citaCreada ? { id: citaCreada.id, cuando: citaCreada.startsAt } : null,
   };
-});
+  }),
+);

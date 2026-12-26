@@ -2,6 +2,7 @@ import { CLASE_DEL_PANEL, CLASE_DEL_RECORDATORIO } from '@/lib/conversacionWhats
 import { env } from '@/server/config/env';
 import { createLogger } from '@/server/lib/logger';
 import { prisma } from '@/server/lib/prisma';
+import { phoneIdActual } from './lineas';
 
 const log = createLogger('whatsapp-salida');
 
@@ -345,7 +346,7 @@ export async function registrarRecordatorio(datos: RecordatorioEnviado): Promise
          * id el envío ni sale y no se llega aquí; el respaldo está para que
          * siga sin poder pasar el día que el envío cambie de camino.
          */
-        toPhoneId: datos.toPhoneId || (env.WHATSAPP_PHONE_NUMBER_ID ?? ''),
+        toPhoneId: datos.toPhoneId || phoneIdActual(),
         kind: CLASE_DEL_RECORDATORIO,
         /* El paciente no dijo nada: esta fila no es un mensaje entrante. */
         body: null,

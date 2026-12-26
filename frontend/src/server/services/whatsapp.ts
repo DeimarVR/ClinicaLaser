@@ -11,6 +11,7 @@ import {
   whatsappEnPalabras,
 } from '@/lib/mensajesCita';
 import { getToken, recordTokenError } from './tokenStore';
+import { phoneIdActual } from '../modules/whatsapp/lineas';
 
 const log = createLogger('whatsapp');
 
@@ -34,7 +35,8 @@ export interface SendResult {
 }
 
 async function callCloudApi(payload: Record<string, unknown>): Promise<{ id?: string }> {
-  const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  /* Por la línea fijada (la del médico de la conversación o de la cita); sin ninguna, la de la doctora. */
+  const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${phoneIdActual()}/messages`;
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -259,7 +261,7 @@ export async function subirAMeta(bytes: Uint8Array, contentType: string, nombre:
   formulario.append('messaging_product', 'whatsapp');
   formulario.append('type', contentType);
   formulario.append('file', new Blob([new Uint8Array(bytes)], { type: contentType }), nombre);
-  const respuesta = await fetch(grafo(`${env.WHATSAPP_PHONE_NUMBER_ID}/media`), {
+  const respuesta = await fetch(grafo(`${phoneIdActual()}/media`), {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` },
     body: formulario,

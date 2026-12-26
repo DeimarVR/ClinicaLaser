@@ -1,3 +1,4 @@
+import { filtroDeLinea } from './lineas';
 import { AppointmentSource } from '@prisma/client';
 import { z } from 'zod';
 import { esNuestra } from '@/lib/conversacionWhatsapp';
@@ -206,7 +207,7 @@ export async function enlazarCitaConLaConversacion(
 ): Promise<boolean> {
   try {
     const filas = await prisma.whatsappMessage.findMany({
-      where: { fromPhone: clave },
+      where: { ...(await filtroDeLinea()), fromPhone: clave },
       select: { id: true, kind: true, raw: true },
       orderBy: { sentAt: 'desc' },
       take: 50,

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { ApiError, api } from '@/lib/apiClient';
 import { BandejaWeb } from '@/components/admin/BandejaWeb';
+import { ImportarChat } from '@/components/admin/ImportarChat';
 import { CampoQueCrece } from '@/components/ui/CampoQueCrece';
 import { CompletarHuecosDialog } from '@/components/admin/CompletarHuecosDialog';
 import { RecordatoriosDeManana } from '@/components/admin/RecordatoriosDeManana';
@@ -158,6 +159,8 @@ interface Conversacion {
   telefono: string;
   /** El teléfono de verdad, o `null` si Meta no nos lo dio. Este sí se enseña. */
   telefonoReal: string | null;
+  /** Con dos números (26/12), de qué médico es el chat: «Doctora» / «Doctor». */
+  linea?: string | null;
   nombre: string | null;
   mensajes: number;
   ultimoEn: string;
@@ -234,6 +237,8 @@ interface MensajeDelHilo {
 interface Hilo {
   telefono: string;
   telefonoReal: string | null;
+  /** Con dos números (26/12), de qué médico es el chat. */
+  linea?: string | null;
   esBsuid: boolean;
   nombre: string | null;
   pendiente: boolean;
@@ -1087,6 +1092,11 @@ function HiloDeConversacion({
                 <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
                   {hilo.esBsuid && <PhoneOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />}
                   {comoSeVeElNumero(hilo.telefonoReal)}
+                  {hilo.linea && (
+                    <span className="text-xs">
+                      · {hilo.linea.toLowerCase() === 'doctora' ? 'WhatsApp de la doctora' : `WhatsApp del ${hilo.linea.toLowerCase()}`}
+                    </span>
+                  )}
                 </p>
               )}
             </div>
@@ -1837,6 +1847,8 @@ export default function WhatsappPage() {
   const [sinAtender, setSinAtender] = useState(0);
   const [soloPendientes, setSoloPendientes] = useState(false);
   const [busqueda, setBusqueda] = useState('');
+  /* Importar un chat exportado del celular (26/12). */
+  const [importando, setImportando] = useState(false);
   const [cuantas, setCuantas] = useState(DE_ENTRADA);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2218,7 +2230,28 @@ export default function WhatsappPage() {
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setImportando(true)}
+          className="btn-outline whitespace-nowrap px-3 py-2 text-sm"
+          title="Subir un chat exportado del WhatsApp del celular"
+        >
+          Importar chat
+        </button>
       </div>
+
+      {importando && (
+        <ImportarChat
+          onCerrar={() => setImportando(false)}
+          onListo={(conversacion) => {
+            setImportando(false);
+            setSoloPendientes(false);
+            abrir(conversacion);
+            void cargar(undefined, true);
+          }}
+        />
+      )}
 
       {/*
         El aviso de que la pantalla dejó de actualizarse sola.
@@ -2289,8 +2322,14 @@ export default function WhatsappPage() {
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="truncate font-display text-lg leading-tight">
-                  {comoSeLlama(conversacion)}
+                <h2 className="flex min-w-0 items-center gap-2 font-display text-lg leading-tight">
+                  <span className="truncate">{comoSeLlama(conversacion)}</span>
+                  {/* Con dos números, de quién es el chat (26/12). */}
+                  {conversacion.linea && (
+                    <span className="shrink-0 rounded-full border border-line px-2 py-0.5 font-sans text-[0.65rem] font-semibold text-muted">
+                      {conversacion.linea}
+                    </span>
+                  )}
                 </h2>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
                   {/*

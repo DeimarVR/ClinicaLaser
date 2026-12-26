@@ -6,6 +6,8 @@ import {
   CLASE_DEL_RECORDATORIO,
   CLASE_DEL_EQUIPO,
   CLASE_DEL_AVISO_AL_EQUIPO,
+  CLASE_IMPORTADA,
+  CLASE_IMPORTADA_NUESTRA,
   esNuestra,
   telefonoDeLaConversacion,
 } from '@/lib/conversacionWhatsapp';
@@ -15,6 +17,8 @@ import { prisma } from '@/server/lib/prisma';
 import { booleanoDeConsulta, query, requireAuth, route } from '@/server/http';
 import { avisosDeLasFilas } from '@/server/modules/whatsapp/avisosDeLaConversacion';
 import { acusesDeLosMensajes } from '@/server/modules/whatsapp/acuses';
+import { filtroDeMedico } from '@/server/modules/medicos/medicos.service';
+import { claveConLinea, hayVariasLineas, lineaDelMedico, lineas, phoneIdsDeOtrosMedicos } from '@/server/modules/whatsapp/lineas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,6 +59,8 @@ const consultaSchema = z.object({
  */
 interface FilaDeConversacion {
   telefono: string;
+  /** '' = la línea de la doctora; si no, el número de Meta del otro médico. */
+  linea: string | null;
   nombre: string | null;
   mensajes: number;
   ultimoEn: Date;
@@ -99,10 +105,29 @@ export const GET = route(async (req) => {
    * quien está en el mostrador contestando el teléfono, que es la única
    * persona que puede hacer algo con un «quiere agendar y el bot no pudo».
    */
-  requireAuth(req);
+  const sesion = requireAuth(req);
   const q = query(req, consultaSchema);
 
   const patron = q.q ? `%${literal(q.q)}%` : null;
+
+  /*
+   * LAS DOS LÍNEAS (26/12). Con un solo número, nada cambia. Con dos, el chat de
+   * un paciente con la doctora y el suyo con el doctor son dos conversaciones:
+   * la lista agrupa por número Y línea, y el selector de médico del panel
+   * enseña solo las de la línea de ese médico. La línea de una fila es la del
+   * doctor si llegó por su número, y la de la doctora en cualquier otro caso
+   * (también las filas viejas, de antes de las líneas).
+   */
+  const otras = await phoneIdsDeOtrosMedicos();
+  const varias = otras.length > 0 && (await hayVariasLineas());
+  const lineaDe = (alias: string) =>
+    varias
+      ? Prisma.sql`(CASE WHEN ${Prisma.raw(alias)}."toPhoneId" IN (${Prisma.join(otras)}) THEN ${Prisma.raw(alias)}."toPhoneId" ELSE '' END)`
+      : Prisma.sql`''::text`;
+  const medicoId = varias ? await filtroDeMedico(req, sesion) : null;
+  const lineaElegida = medicoId ? await lineaDelMedico(medicoId) : null;
+  const claveElegida = lineaElegida ? (lineaElegida.esDeLaDoctora ? '' : lineaElegida.phoneId) : null;
+  const etiquetas = new Map((await lineas()).map((l) => [l.esDeLaDoctora ? '' : l.phoneId, l.etiqueta]));
 
   /*
    * Los filtros se aplican con `IN (SELECT …)` y NO en el `WHERE` de la
@@ -132,9 +157,18 @@ export const GET = route(async (req) => {
     )`);
   }
 
+  if (claveElegida !== null) {
+    condiciones.push(Prisma.sql`${lineaDe('m')} = ${claveElegida}`);
+  }
+
   const donde = condiciones.length
     ? Prisma.sql`WHERE ${Prisma.join(condiciones, ' AND ')}`
     : Prisma.empty;
+  /* Postgres no deja agrupar por una constante: la línea entra al GROUP BY solo con dos números. */
+  const agrupar = varias ? Prisma.sql`GROUP BY m."fromPhone", ${lineaDe('m')}` : Prisma.sql`GROUP BY m."fromPhone"`;
+  const cuantas = varias ? Prisma.sql`COUNT(DISTINCT (m."fromPhone", ${lineaDe('m')}))::int` : Prisma.sql`COUNT(DISTINCT m."fromPhone")::int`;
+  const sinAtenderDe = varias ? Prisma.sql`COUNT(DISTINCT (p."fromPhone", ${lineaDe('p')}))::int` : Prisma.sql`COUNT(DISTINCT p."fromPhone")::int`;
+  const sinAtenderDonde = claveElegida !== null ? Prisma.sql`AND ${lineaDe('p')} = ${claveElegida}` : Prisma.empty;
 
   /*
    * Se agrupa en SQL y no en JavaScript a propósito.
@@ -176,6 +210,7 @@ export const GET = route(async (req) => {
       WITH conversaciones AS (
         SELECT
           m."fromPhone"                                            AS telefono,
+          MIN(${lineaDe('m')})                                     AS linea,
           COUNT(*)::int                                            AS mensajes,
           MAX(m."sentAt")                                          AS "ultimoEn",
           /*
@@ -198,14 +233,14 @@ export const GET = route(async (req) => {
            * panel —recepción escribiendo primero, con la ventana abierta por un
            * mensaje que ya se borró— existe y no tiene ningún mensaje entrante.
            */
-          MAX(m."sentAt") FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO}))
+          MAX(m."sentAt") FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO}, ${CLASE_IMPORTADA}, ${CLASE_IMPORTADA_NUESTRA}))
                                                                    AS "ultimoDelPacienteEn",
           (array_agg(m."profileName" ORDER BY m."sentAt" DESC)
              FILTER (WHERE m."profileName" IS NOT NULL))[1]        AS nombre,
           (array_agg(m.body ORDER BY m."sentAt" DESC)
-             FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO})))[1]  AS texto,
+             FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO}, ${CLASE_IMPORTADA_NUESTRA})))[1]  AS texto,
           (array_agg(m.kind ORDER BY m."sentAt" DESC)
-             FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO})))[1]  AS tipo,
+             FILTER (WHERE m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO}, ${CLASE_IMPORTADA_NUESTRA})))[1]  AS tipo,
           (array_agg(m."replyText" ORDER BY m."sentAt" DESC)
              FILTER (WHERE m."replyText" IS NOT NULL))[1]          AS respuesta,
           (array_agg(m.kind ORDER BY m."sentAt" DESC)
@@ -237,12 +272,12 @@ export const GET = route(async (req) => {
            */
           (array_agg(m."appointmentId" ORDER BY m."sentAt" DESC)
              FILTER (WHERE m."appointmentId" IS NOT NULL
-                AND m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO})
+                AND m.kind NOT IN (${CLASE_DEL_PANEL}, ${CLASE_DEL_RECORDATORIO}, ${CLASE_DEL_EQUIPO}, ${CLASE_DEL_AVISO_AL_EQUIPO}, ${CLASE_IMPORTADA_NUESTRA})
                 AND COALESCE(m.raw->>'citaDelPanel', '') <> m."appointmentId"))[1]
                                                                    AS "citaDelBotId"
         FROM whatsapp_messages m
         ${donde}
-        GROUP BY m."fromPhone"
+        ${agrupar}
       )
       SELECT * FROM conversaciones
        /*
@@ -263,12 +298,13 @@ export const GET = route(async (req) => {
      */
     prisma.$queryRaw<Array<{ total: number; sinAtender: number }>>`
       SELECT
-        (SELECT COUNT(DISTINCT m."fromPhone")::int
+        (SELECT ${cuantas}
            FROM whatsapp_messages m ${donde})                AS total,
-        (SELECT COUNT(DISTINCT p."fromPhone")::int
+        (SELECT ${sinAtenderDe}
            FROM whatsapp_messages p
           WHERE p."needsHuman" = true
-            AND p."humanHandledAt" IS NULL)                  AS "sinAtender"
+            AND p."humanHandledAt" IS NULL
+            ${sinAtenderDonde})                              AS "sinAtender"
     `,
   ]);
 
@@ -327,7 +363,10 @@ export const GET = route(async (req) => {
 
       return {
         /** La clave de la conversación: un teléfono o un BSUID. Ver abajo. */
-        telefono: fila.telefono,
+        /* El chat del otro médico lleva su línea pegada (ver `claveConLinea`, 26/12). */
+        telefono: claveConLinea(fila.telefono, fila.linea),
+        /* Con dos números, de quién es el chat («Doctor»): sale como etiqueta en la lista. */
+        linea: varias ? (etiquetas.get(fila.linea ?? '') ?? null) : null,
         /**
          * El teléfono DE VERDAD, o `null` si Meta nunca nos lo dio.
          *

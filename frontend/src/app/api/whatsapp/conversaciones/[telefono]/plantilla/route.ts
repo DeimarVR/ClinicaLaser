@@ -1,3 +1,4 @@
+import { enLaLineaDeLaConversacion, filtroDeLinea } from '@/server/modules/whatsapp/lineas';
 import { z } from 'zod';
 import {
   FORMA_DE_CLAVE_DE_CONVERSACION,
@@ -107,9 +108,11 @@ const enviarSchema = z.object({
 
 type Contexto = { params: { telefono: string } };
 
-export const POST = route<Contexto>(async (req, { params }) => {
+export const POST = route<Contexto>(async (req, { params }) =>
+  /* En la línea de la conversación (26/12): con dos números, cada chat es de uno. */
+  enLaLineaDeLaConversacion(params.telefono, async (claveSinLinea) => {
   const usuario = requireAuth(req);
-  const clave = claveSchema.parse(params.telefono);
+  const clave = claveSchema.parse(claveSinLinea);
   const { plantilla } = await body(req, enviarSchema);
   const definicion = PLANTILLAS[plantilla];
 
@@ -148,7 +151,7 @@ export const POST = route<Contexto>(async (req, { params }) => {
    * leídos para nada.
    */
   const filas = await prisma.whatsappMessage.findMany({
-    where: { fromPhone: clave },
+    where: { ...(await filtroDeLinea()), fromPhone: clave },
     select: {
       kind: true,
       fromUserId: true,
@@ -403,4 +406,5 @@ export const POST = route<Contexto>(async (req, { params }) => {
     atendidaEn: ahora,
     marcados: salida.marcados,
   };
-});
+  }),
+);
