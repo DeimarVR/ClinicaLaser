@@ -139,7 +139,7 @@ async function main() {
   ] as const) {
     await prisma.professional.upsert({
       where: { id },
-      create: { id, slug, name: label, label, specialty: 'x', isDefault, sortOrder: isDefault ? 0 : 1 },
+      create: { id, slug, name: label, label, specialty: 'x', isDefault, sortOrder: isDefault ? 0 : 1, capacity: 2, usesGoogleCalendar: true },
       update: { isDefault, active: true },
     });
   }

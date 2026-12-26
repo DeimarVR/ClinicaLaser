@@ -148,12 +148,12 @@ async function main() {
   await limpiar();
   await prisma.professional.upsert({
     where: { id: 'prof_doctora' },
-    create: { id: 'prof_doctora', slug: 'doctora', name: 'Dra. Prueba', label: 'Doctora', specialty: 'Capilar', isDefault: true, sortOrder: 1 },
+    create: { id: 'prof_doctora', slug: 'doctora', name: 'Dra. Prueba', label: 'Doctora', specialty: 'Capilar', isDefault: true, sortOrder: 1, capacity: 2, usesGoogleCalendar: true },
     update: { isDefault: true, active: true },
   });
   await prisma.professional.upsert({
     where: { id: 'prof_doctor' },
-    create: { id: 'prof_doctor', slug: 'doctor', name: 'Dr. Prueba', label: 'Doctor', specialty: 'Estética', sortOrder: 2 },
+    create: { id: 'prof_doctor', slug: 'doctor', name: 'Dr. Prueba', label: 'Doctor', specialty: 'Estética', sortOrder: 2, capacity: 2, usesGoogleCalendar: true },
     update: { isDefault: false, active: true },
   });
   olvidarMedicos();
