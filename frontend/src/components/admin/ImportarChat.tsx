@@ -214,7 +214,7 @@ export function ImportarChat({
         setProgreso(`Guardando chats: ${hechos + 1} de ${varios.chats.length}…`);
         for (let i = 0; i < c.mensajes.length; i += POR_TANDA) {
           const r = await api.post<{ guardados: number; repetidos: number; conversacion: string }>('/api/whatsapp/importar', {
-            telefono: c.telefono,
+            ...(c.telefono ? { telefono: c.telefono } : { usuario: c.nombre }),
             medicoId: medicoId || null,
             nombre: c.nombre,
             mensajes: c.mensajes.slice(i, i + POR_TANDA),

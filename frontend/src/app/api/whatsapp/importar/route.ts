@@ -47,7 +47,9 @@ const mensajeSchema = z.object({
 });
 
 const importarSchema = z.object({
-  telefono: z.string().trim().min(7).max(30),
+  telefono: z.string().trim().min(7).max(30).optional(),
+  /** Quien usa nombre de usuario y no muestra su número: su chat queda sin teléfono. */
+  usuario: z.string().trim().min(1).max(120).optional(),
   /** De qué médico era el chat (su línea). Nulo = la doctora. */
   medicoId: z.string().trim().max(60).nullable().optional(),
   nombre: z.string().trim().max(120).nullable().optional(),
@@ -67,11 +69,19 @@ export const POST = route(async (req) => {
   const datos = await body(req, importarSchema);
 
   let telefono: string;
-  try {
-    telefono = normalizePhone(datos.telefono);
-  } catch {
-    throw HttpError.badRequest('Ese número no parece un celular. Escríbelo con sus 10 dígitos.');
+  /** Igual que con el BSUID de Meta: si la clave es esta misma, la conversación no tiene teléfono. */
+  let sinTelefono: string | null = null;
+  if (!datos.telefono && datos.usuario) {
+    const huella = createHash('sha256').update(datos.usuario.toLowerCase()).digest('hex').slice(0, 20);
+    telefono = sinTelefono = `usuario.${huella}`;
+  } else {
+    try {
+      telefono = normalizePhone(datos.telefono ?? '');
+    } catch {
+      throw HttpError.badRequest('Ese número no parece un celular. Escríbelo con sus 10 dígitos.');
+    }
   }
+  const nombre = datos.nombre || (sinTelefono ? datos.usuario : null) || null;
 
   const linea = await lineaDelMedico(datos.medicoId ?? null);
   /*
@@ -113,12 +123,12 @@ export const POST = route(async (req) => {
     filas.push({
       wamid,
       fromPhone: telefono,
-      fromUserId: null,
+      fromUserId: sinTelefono,
       toPhoneId: linea.phoneId,
       kind: delPaciente ? CLASE_IMPORTADA : CLASE_IMPORTADA_NUESTRA,
       body: delPaciente ? visible || null : null,
       replyText: delPaciente ? null : visible || (archivo ? `📎 ${archivo.nombre}` : null),
-      profileName: delPaciente ? datos.nombre || null : null,
+      profileName: delPaciente || sinTelefono ? nombre : null,
       sentAt: en,
       handledAt: ahora,
       needsHuman: false,

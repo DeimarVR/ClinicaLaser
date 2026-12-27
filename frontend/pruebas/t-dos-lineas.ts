@@ -326,6 +326,23 @@ async function main() {
   const orden = enLista.items.map((c) => c.telefono).filter((t) => t.startsWith('57311000000'));
   ok(orden.join() === '573110000002,573110000001', 'en el panel salen en el mismo orden de WhatsApp', orden.join());
 
+  const conUsuario = leerChatsDeWeb(
+    JSON.stringify({
+      formato: 'clinilaser-chats',
+      chats: [],
+      omitidos: [
+        { telefono: '', nombre: '@pepita', mensajes: [{ id: 'U1', de: 'centro', en: '2026-12-03T15:00:00Z', texto: 'Buenos días' }] },
+        { telefono: '', nombre: null, mensajes: [{ id: 'U2', de: 'centro', en: '2026-12-03T15:00:00Z', texto: 'x' }] },
+      ],
+    }),
+  );
+  ok(conUsuario.chats.length === 1 && conUsuario.chats[0].telefono === null, 'quien usa nombre de usuario también entra', JSON.stringify(conUsuario));
+  await importar(pedido('/api/whatsapp/importar', { metodo: 'POST', cuerpo: { usuario: '@pepita', nombre: '@pepita', medicoId: null, mensajes: conUsuario.chats[0].mensajes } }));
+  const suya = ((await (await listaDeConversaciones(pedido('/api/whatsapp/conversaciones?take=20', { medico: 'doctora' }))).json()) as { items: Array<{ nombre: string | null; telefonoReal: string | null }> }).items.find((c) => c.nombre === '@pepita');
+  ok(suya !== undefined && suya.telefonoReal === null, 'y queda con su nombre y sin teléfono inventado', JSON.stringify(suya));
+  const sinNada = await importar(pedido('/api/whatsapp/importar', { metodo: 'POST', cuerpo: { nombre: 'x', medicoId: null, mensajes: conUsuario.chats[0].mensajes } }));
+  ok(sinNada.status === 400, 'sin celular ni usuario no se guarda', String(sinNada.status));
+
   const sinNumero = await importar(pedido('/api/whatsapp/importar', { metodo: 'POST', cuerpo: { ...cuerpo, medicoId: 'prof_tercero' } }));
   ok(sinNumero.status >= 400, 'un médico que no existe o sin número no recibe chats', String(sinNumero.status));
 
