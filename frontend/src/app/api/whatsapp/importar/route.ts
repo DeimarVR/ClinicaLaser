@@ -30,6 +30,8 @@ export const dynamic = 'force-dynamic';
 const ARCHIVO = 'wa:archivo:';
 
 const mensajeSchema = z.object({
+  /** El identificador de WhatsApp, si se conoce (los chats sacados de WhatsApp Web lo traen). */
+  id: z.string().trim().min(1).max(120).optional(),
   de: z.enum(['paciente', 'centro']),
   en: z.coerce.date(),
   texto: z.string().max(8000).default(''),
@@ -104,7 +106,8 @@ export const POST = route(async (req) => {
       .update([linea.phoneId, telefono, en.toISOString(), m.de, texto, archivo?.nombre ?? ''].join('\u0001'))
       .digest('hex')
       .slice(0, 40);
-    const wamid = `importado.${huella}`;
+    /* Con el identificador de WhatsApp no se duplica aunque la doctora cambie de número entre una subida y otra. */
+    const wamid = m.id ? `importado.wa.${m.id}` : `importado.${huella}`;
     const delPaciente = m.de === 'paciente';
 
     filas.push({

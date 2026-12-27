@@ -21,6 +21,7 @@ import { GET as listaDeConversaciones } from '../src/app/api/whatsapp/conversaci
 import { GET as unaConversacion, POST as escribirle } from '../src/app/api/whatsapp/conversaciones/[telefono]/route.ts';
 import { POST as importar } from '../src/app/api/whatsapp/importar/route.ts';
 import { leerChatExportado, contactoDelArchivo } from '../src/lib/chatExportado.ts';
+import { leerChatsDeWeb } from '../src/lib/chatsDeWhatsappWeb.ts';
 import { sendText } from '../src/server/services/whatsapp.ts';
 
 /**
@@ -281,6 +282,49 @@ async function main() {
   };
   ok(hiloImportado.mensajes.length === 3, 'el historial se ve en el panel');
   ok(hiloImportado.ventana.abierta === false, 'y NO abre la ventana de 24 horas (es de Meta, no del celular)');
+
+  console.log('\n— Todos los chats de un número, en un archivo');
+  const crudo = JSON.stringify({
+    formato: 'clinilaser-chats',
+    numero: '+57 318 000 0000',
+    chats: [
+      { telefono: '+57 311 000 0001', nombre: 'Vieja', mensajes: [{ id: 'A1', de: 'paciente', en: '2026-12-01T15:00:00Z', texto: 'Hola' }] },
+      {
+        telefono: '573110000002',
+        nombre: 'Reciente',
+        mensajes: [
+          { id: 'B2', de: 'centro', en: '2026-12-02T15:05:00Z', texto: 'Con gusto' },
+          { id: 'B1', de: 'paciente', en: '2026-12-02T15:00:00Z', texto: '¿Precio?' },
+          { id: 'B3', de: 'paciente', en: 'sin fecha', texto: 'x' },
+        ],
+      },
+      { telefono: 'grupo', mensajes: [{ id: 'C1', de: 'paciente', en: '2026-12-02T15:00:00Z', texto: 'x' }] },
+    ],
+  });
+  const varios = leerChatsDeWeb(crudo);
+  ok(varios.chats.map((c) => c.nombre).join() === 'Reciente,Vieja' && varios.mensajes === 3, 'el más reciente primero, sin grupos ni mensajes sin fecha', JSON.stringify(varios));
+  ok(varios.chats[0].mensajes[0].id === 'B1', 'cada chat, del más viejo al más nuevo');
+  let rechazo = '';
+  try {
+    leerChatsDeWeb('{"otra":1}');
+  } catch (e) {
+    rechazo = (e as Error).message;
+  }
+  ok(rechazo.length > 0, 'otro .json no se acepta');
+  const subir = async () => {
+    let guardados = 0;
+    for (const c of varios.chats) {
+      const r = (await (
+        await importar(pedido('/api/whatsapp/importar', { metodo: 'POST', cuerpo: { telefono: c.telefono, nombre: c.nombre, medicoId: null, mensajes: c.mensajes } }))
+      ).json()) as { guardados: number };
+      guardados += r.guardados;
+    }
+    return guardados;
+  };
+  ok((await subir()) === 3 && (await subir()) === 0, 'se guardan una sola vez aunque se suba dos veces');
+  const enLista = (await (await listaDeConversaciones(pedido('/api/whatsapp/conversaciones?take=20', { medico: 'doctora' }))).json()) as { items: Array<{ telefono: string }> };
+  const orden = enLista.items.map((c) => c.telefono).filter((t) => t.startsWith('57311000000'));
+  ok(orden.join() === '573110000002,573110000001', 'en el panel salen en el mismo orden de WhatsApp', orden.join());
 
   const sinNumero = await importar(pedido('/api/whatsapp/importar', { metodo: 'POST', cuerpo: { ...cuerpo, medicoId: 'prof_tercero' } }));
   ok(sinNumero.status >= 400, 'un médico que no existe o sin número no recibe chats', String(sinNumero.status));

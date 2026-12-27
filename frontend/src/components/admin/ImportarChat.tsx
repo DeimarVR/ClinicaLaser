@@ -6,6 +6,7 @@ import { unzipSync } from 'fflate';
 import { api } from '@/lib/apiClient';
 import { medicoElegido } from '@/lib/medicoElegido';
 import { contactoDelArchivo, leerChatExportado, tipoDelAdjunto, type ChatExportado } from '@/lib/chatExportado';
+import { leerChatsDeWeb, type ChatsDeWeb } from '@/lib/chatsDeWhatsappWeb';
 
 /**
  * IMPORTAR UN CHAT DEL CELULAR (26/12).
@@ -15,6 +16,9 @@ import { contactoDelArchivo, leerChatExportado, tipoDelAdjunto, type ChatExporta
  * .zip: el navegador lo lee —el archivo entero no viaja al servidor—, sube las
  * fotos y audios al almacenamiento del panel y guarda los mensajes en la
  * conversación del paciente como «historial anterior».
+ *
+ * También recibe el .json con TODOS los chats de un número, sacados de WhatsApp
+ * Web (`lib/chatsDeWhatsappWeb.ts`): cada uno va a la conversación de su paciente.
  */
 
 interface MedicoParaImportar {
@@ -50,6 +54,7 @@ export function ImportarChat({
   const [medicos, setMedicos] = useState<MedicoParaImportar[]>([]);
   const [nombreArchivo, setNombreArchivo] = useState('');
   const [chat, setChat] = useState<ChatExportado | null>(null);
+  const [varios, setVarios] = useState<ChatsDeWeb | null>(null);
   const zip = useRef<Uint8Array | null>(null);
   const [centro, setCentro] = useState('');
   const [telefono, setTelefono] = useState(telefonoInicial ? soloDigitos(telefonoInicial).replace(/^57(?=3\d{9}$)/, '') : '');
@@ -58,7 +63,7 @@ export function ImportarChat({
   const [leyendo, setLeyendo] = useState(false);
   const [progreso, setProgreso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<{ guardados: number; repetidos: number; conversacion: string } | null>(null);
+  const [resultado, setResultado] = useState<{ guardados: number; repetidos: number; conversacion: string; chats?: number } | null>(null);
 
   useEffect(() => {
     void api
@@ -83,11 +88,16 @@ export function ImportarChat({
   async function leer(archivo: File) {
     setError(null);
     setChat(null);
+    setVarios(null);
     setResultado(null);
     setLeyendo(true);
     zip.current = null;
     setNombreArchivo(archivo.name);
     try {
+      if (/\.json$/i.test(archivo.name)) {
+        setVarios(leerChatsDeWeb(await archivo.text()));
+        return;
+      }
       let texto: string;
       if (/\.zip$/i.test(archivo.name)) {
         const bytes = new Uint8Array(await archivo.arrayBuffer());
@@ -191,9 +201,65 @@ export function ImportarChat({
     }
   }
 
+  /** Todos los chats del archivo, uno por uno. Si se corta, se sube otra vez: lo ya guardado no se repite. */
+  async function importarVarios() {
+    if (!varios) return;
+    setError(null);
+    let guardados = 0;
+    let repetidos = 0;
+    let conversacion = '';
+    let hechos = 0;
+    try {
+      for (const c of varios.chats) {
+        setProgreso(`Guardando chats: ${hechos + 1} de ${varios.chats.length}…`);
+        for (let i = 0; i < c.mensajes.length; i += POR_TANDA) {
+          const r = await api.post<{ guardados: number; repetidos: number; conversacion: string }>('/api/whatsapp/importar', {
+            telefono: c.telefono,
+            medicoId: medicoId || null,
+            nombre: c.nombre,
+            mensajes: c.mensajes.slice(i, i + POR_TANDA),
+          });
+          guardados += r.guardados;
+          repetidos += r.repetidos;
+          conversacion ||= r.conversacion;
+        }
+        hechos += 1;
+      }
+      setResultado({ guardados, repetidos, conversacion, chats: hechos });
+    } catch (fallo) {
+      const motivo = fallo instanceof Error ? fallo.message : 'No se pudo importar.';
+      setError(`Se guardaron ${hechos} de ${varios.chats.length} chats. ${motivo} Puede subir el archivo otra vez: no se repite nada.`);
+    } finally {
+      setProgreso(null);
+    }
+  }
+
   const medicoDelChat = medicos.find((m) => m.id === medicoId);
   const sinSuNumero = medicoDelChat && !medicoDelChat.isDefault && medicoDelChat.conWhatsapp === false;
-  const listoParaImportar = Boolean(chat && centro && soloDigitos(telefono).length >= 10 && !sinSuNumero && !progreso);
+  const listoParaImportar = Boolean(
+    (varios || (chat && centro && soloDigitos(telefono).length >= 10)) && !sinSuNumero && !progreso,
+  );
+
+  const deQueWhatsapp = medicos.length > 1 ? (
+                  <div>
+                    <label htmlFor="imp-medico" className="field-label">
+                      ¿De qué WhatsApp era este chat?
+                    </label>
+                    <select id="imp-medico" className="field" value={medicoId} onChange={(e) => setMedicoId(e.target.value)}>
+                      {medicos.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.isDefault ? 'El de la doctora (principal)' : `El ${m.label.toLowerCase() === 'doctor' ? 'del doctor' : `de ${m.label}`}`}
+                        </option>
+                      ))}
+                    </select>
+                    {sinSuNumero && (
+                      <p className="mt-1.5 text-xs text-accent-700">
+                        Ese médico todavía no tiene su WhatsApp conectado. Conéctalo primero en Configuración › Médicos y su
+                        WhatsApp, y después importa sus chats.
+                      </p>
+                    )}
+                  </div>
+                ) : null;
 
   return (
     <div
@@ -223,6 +289,7 @@ export function ImportarChat({
             <p className="rounded-2xl bg-leaf-100 px-4 py-3 text-sm text-leaf-700">
               Listo: {resultado.guardados} {resultado.guardados === 1 ? 'mensaje quedó' : 'mensajes quedaron'} en el
               historial
+              {resultado.chats ? `, en ${resultado.chats} ${resultado.chats === 1 ? 'conversación' : 'conversaciones'}` : ''}
               {resultado.repetidos ? ` (${resultado.repetidos} ya estaban de antes)` : ''}.
             </p>
             <div className="flex gap-2">
@@ -235,6 +302,7 @@ export function ImportarChat({
                 onClick={() => {
                   setResultado(null);
                   setChat(null);
+                  setVarios(null);
                   setNombreArchivo('');
                   setTelefono('');
                   setNombre('');
@@ -252,10 +320,10 @@ export function ImportarChat({
               ) : (
                 <FileUp className="h-5 w-5 text-brand-700" strokeWidth={1.8} aria-hidden />
               )}
-              <span className="min-w-0 truncate">{nombreArchivo || 'Escoger el archivo del chat (.txt o .zip)'}</span>
+              <span className="min-w-0 truncate">{nombreArchivo || 'Escoger el archivo del chat (.txt, .zip o .json)'}</span>
               <input
                 type="file"
-                accept=".txt,.zip,text/plain,application/zip"
+                accept=".txt,.zip,.json,text/plain,application/zip,application/json"
                 className="sr-only"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -264,6 +332,18 @@ export function ImportarChat({
                 }}
               />
             </label>
+
+            {varios && (
+              <>
+                <p className="text-sm text-muted">
+                  {varios.chats.length} {varios.chats.length === 1 ? 'conversación' : 'conversaciones'} y {varios.mensajes}{' '}
+                  mensajes{varios.numero ? ` del número ${varios.numero}` : ''}, del{' '}
+                  {fechaCorta(varios.desde ? new Date(varios.desde) : null)} al{' '}
+                  {fechaCorta(varios.hasta ? new Date(varios.hasta) : null)}. Quedan solo para leer: no se le escribe a nadie.
+                </p>
+                {deQueWhatsapp}
+              </>
+            )}
 
             {chat && (
               <>
@@ -306,26 +386,7 @@ export function ImportarChat({
                   </div>
                 </div>
 
-                {medicos.length > 1 && (
-                  <div>
-                    <label htmlFor="imp-medico" className="field-label">
-                      ¿De qué WhatsApp era este chat?
-                    </label>
-                    <select id="imp-medico" className="field" value={medicoId} onChange={(e) => setMedicoId(e.target.value)}>
-                      {medicos.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.isDefault ? 'El de la doctora (principal)' : `El ${m.label.toLowerCase() === 'doctor' ? 'del doctor' : `de ${m.label}`}`}
-                        </option>
-                      ))}
-                    </select>
-                    {sinSuNumero && (
-                      <p className="mt-1.5 text-xs text-accent-700">
-                        Ese médico todavía no tiene su WhatsApp conectado. Conéctalo primero en Configuración › Médicos y su
-                        WhatsApp, y después importa sus chats.
-                      </p>
-                    )}
-                  </div>
-                )}
+                {deQueWhatsapp}
               </>
             )}
 
@@ -335,7 +396,7 @@ export function ImportarChat({
               <button
                 type="button"
                 disabled={!listoParaImportar}
-                onClick={() => void importar()}
+                onClick={() => void (varios ? importarVarios() : importar())}
                 className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
               >
                 {progreso ?? 'Importar'}
