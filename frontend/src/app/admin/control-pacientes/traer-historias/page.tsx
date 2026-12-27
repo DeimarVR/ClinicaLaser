@@ -73,8 +73,10 @@ export default function TraerHistoriasPage() {
           .map((p, i): Fila => {
             const cruce = items[i];
             /* El mismo celular con otro nombre es otra persona (27/12, juan): va en su propia ficha. */
-            const puedeSer = cruce.candidatos.some((c) => c.porque.includes('nombre') || c.porque.includes('cédula'));
-            return { ...p, celular: cruce.celularDeSuCita ? telefonoLocal(cruce.celularDeSuCita) : p.celular, cruce, destino: cruce.seguro ?? (puedeSer ? '' : 'nuevo'), estado: 'pendiente', hechos: 0 };
+            const porNombre = cruce.candidatos.filter((c) => c.porque.includes('nombre') || c.porque.includes('cédula'));
+            /* Un solo paciente con ese nombre y sin otra cédula: se propone ese, y se puede cambiar. */
+            const unico = porNombre.length === 1 && (!porNombre[0].documentId || porNombre[0].documentId === p.documento) ? porNombre[0].id : '';
+            return { ...p, celular: cruce.celularDeSuCita ? telefonoLocal(cruce.celularDeSuCita) : p.celular, cruce, destino: cruce.seguro ?? (porNombre.length ? unico : 'nuevo'), estado: 'pendiente', hechos: 0 };
           })
           .sort((a, b) => Number(b.destino === '') - Number(a.destino === '') || Number(b.avisos.length > 0) - Number(a.avisos.length > 0) || a.nombre.localeCompare(b.nombre)),
       );
