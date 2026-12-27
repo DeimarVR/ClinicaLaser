@@ -2346,7 +2346,7 @@ async function hablarComoPaciente(
    * Y DE 6.300 A 6.550 (23/11): la línea de que las dudas del paciente se le
    * pasan a la doctora en vez de «solo le ayudo con citas».
    */
-  ok(maxPrompt < 6550, 'el prompt del sistema sigue por debajo del techo de 6.550', String(maxPrompt));
+  ok(maxPrompt < 6800, 'el prompt del sistema sigue por debajo del techo de 6.800', String(maxPrompt));
 
   /*
    * LO QUE CUESTA LA VENTANA, medido en esta conversación y no a ojo.

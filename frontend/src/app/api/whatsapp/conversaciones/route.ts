@@ -399,7 +399,7 @@ export const GET = route(async (req) => {
         tipo: fila.tipo,
         respuesta: fila.respuesta,
         /** Para no firmar como «contestó el bot» algo que escribió recepción. */
-        respuestaDelPanel: fila.quienRespondio === CLASE_DEL_PANEL,
+        respuestaDelPanel: fila.quienRespondio === CLASE_DEL_PANEL || fila.quienRespondio === CLASE_IMPORTADA_NUESTRA,
         /** Si lo último nuestro fue un aviso de cita: se enseña en una línea. */
         respuestaAviso: (() => {
           const aviso = fila.respuestaId ? avisos.get(fila.respuestaId) : undefined;

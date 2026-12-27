@@ -210,6 +210,8 @@ interface MensajeDelHilo {
   esRecordatorio: boolean;
   /** La respuesta del equipo que el bot le pasó al paciente. */
   esDelEquipo?: boolean;
+  /** Del historial anterior, copiado del celular: lo contestó una persona, no el bot. */
+  esHistorial?: boolean;
   /** El aviso que el bot le mandó a esta persona del equipo. */
   esAvisoAlEquipo?: boolean;
   texto: string | null;
@@ -1227,6 +1229,11 @@ function HiloDeConversacion({
                             <User className="h-3 w-3" strokeWidth={1.8} aria-hidden />
                             Respuesta del equipo, enviada por el bot · {formatDateTime(mensaje.enviadoEn)}
                           </>
+                        ) : mensaje.esHistorial ? (
+                          <>
+                            <User className="h-3 w-3" strokeWidth={1.8} aria-hidden />
+                            Contestó el centro · {formatDateTime(mensaje.enviadoEn)}
+                          </>
                         ) : mensaje.delPanel ? (
                           <>
                             <User className="h-3 w-3" strokeWidth={1.8} aria-hidden />
@@ -1239,7 +1246,7 @@ function HiloDeConversacion({
                             Contestó el bot
                           </>
                         )}
-                        {mensaje.esNuestra && <EstadoDeEntrega entrega={mensaje.entrega} />}
+                        {mensaje.esNuestra && !mensaje.esHistorial && <EstadoDeEntrega entrega={mensaje.entrega} />}
                       </p>
                       {mensaje.entrega?.estado === 'failed' && (
                         <p className="mt-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[0.75rem] font-medium text-red-700">

@@ -391,6 +391,8 @@ export const GET = route<Contexto>(async (req, { params }) =>
       esRecordatorio: fila.kind === CLASE_DEL_RECORDATORIO,
       /** La respuesta del equipo que el bot le reenvió al paciente. */
       esDelEquipo: fila.kind === CLASE_DEL_EQUIPO,
+      /** Lo escribió una persona del centro en el celular, antes de pasar el número al sistema. */
+      esHistorial: esImportada(fila.kind),
       /** El aviso que el bot le mandó a esta persona del equipo (24/10). */
       esAvisoAlEquipo: fila.kind === CLASE_DEL_AVISO_AL_EQUIPO,
       /** Lo que escribió la persona. Nulo en un audio o una foto sin pie. */
