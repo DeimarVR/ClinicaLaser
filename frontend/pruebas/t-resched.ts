@@ -1,5 +1,5 @@
 import { env, ponerWhatsappConfigurado } from './dobles/env.ts';
-import { sendAppointmentConfirmation, sendAppointmentReschedule, buildRescheduleText } from '../src/server/services/whatsapp.ts';
+import { sendAppointmentConfirmation, sendAppointmentReschedule, sendValoracionVirtual, buildRescheduleText } from '../src/server/services/whatsapp.ts';
 
 let malos = 0;
 function ok(c: boolean, t: string, e = '') { console.log(c ? '  OK  ' : '  MAL ', t, e); if (!c) malos += 1; }
@@ -56,7 +56,8 @@ const datos = {
   /* 27/12: al editarla en Meta, la plantilla queda en revisión y se rechaza. */
   enRevision = true;
   env.WHATSAPP_TEMPLATE_CONFIRMATION = 'confirmacion_cita';
-  for (const [nombre, mandar] of [['cambio de hora', sendAppointmentReschedule], ['confirmación', sendAppointmentConfirmation]] as const) {
+  env.WHATSAPP_TEMPLATE_VALORACION_VIRTUAL = 'valoracion_virtual';
+  for (const [nombre, mandar] of [['cambio de hora', sendAppointmentReschedule], ['confirmación', sendAppointmentConfirmation], ['valoración virtual', sendValoracionVirtual]] as const) {
     vistos.length = 0;
     const r = await mandar(datos);
     ok(r.sent && vistos.at(-1)?.type === 'text', `con la plantilla en revisión, el aviso de ${nombre} sale como texto`, r.reason);

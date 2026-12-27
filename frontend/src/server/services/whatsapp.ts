@@ -520,7 +520,9 @@ export function buildValoracionVirtualText(data: AppointmentMessageData): string
 export async function sendValoracionVirtual(data: AppointmentMessageData): Promise<SendResult> {
   if (whatsappConfigured && env.WHATSAPP_TEMPLATE_VALORACION_VIRTUAL) {
     const datos = datosDelMensaje(data);
-    return sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_VALORACION_VIRTUAL, [datos.cuando, datos.whatsapp]);
+    const conPlantilla = await sendTemplate(data.contactPhone, env.WHATSAPP_TEMPLATE_VALORACION_VIRTUAL, [datos.cuando, datos.whatsapp]);
+    if (conPlantilla.sent) return conPlantilla;
+    /* Mientras Meta la revisa, el texto suelto: llega si el paciente escribió en las últimas 24 h. */
   }
   return sendText(data.contactPhone, buildValoracionVirtualText(data));
 }
