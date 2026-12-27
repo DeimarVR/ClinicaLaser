@@ -92,7 +92,7 @@ export function HistoriaAbierta({
         if (!vigente) return;
         setPaciente(ficha);
         setItems(lista.items);
-        const primero = inicial ?? lista.items[0]?.id ?? 'nueva';
+        const primero = inicial ?? (lista.items.find((h) => h.fecha) ?? lista.items[0])?.id ?? 'nueva';
         setVista(primero === 'nueva' ? { tipo: 'nueva' } : { tipo: 'ver', id: primero });
         setEditando(primero === 'nueva');
       })
@@ -120,7 +120,8 @@ export function HistoriaAbierta({
         let archivo: Blob;
         if (vista.tipo === 'nueva') {
           /* Con una visita anterior se parte de ella, como hace la clínica: se repite casi todo. */
-          const anterior = items.find((h) => seVeEnPantalla(h.nombre));
+          /* Sin fecha en el nombre suele ser una fórmula o unas recomendaciones, no una visita. */
+          const anterior = items.find((h) => h.fecha && seVeEnPantalla(h.nombre));
           setCopiaDe(anterior ? fechaDeHistoria(anterior) : null);
           const [base, yo] = await Promise.all([
             traerArchivo(anterior?.ruta ?? FORMATO_EN_BLANCO),

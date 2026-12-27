@@ -25,7 +25,7 @@ const CAMPOS = { id: true, fullName: true, phone: true, documentId: true } as co
 export async function pacientesConHistoria(q: string): Promise<{ items: PacienteConHistoria[]; conHistoria: number; total: number }> {
   const grupos = await prisma.$queryRaw<Array<{ patientId: string; historias: number; ultima: string | null }>>`
     SELECT "patientId", count(*)::int AS historias,
-           max(coalesce(nullif(data->>'fecha', ''), to_char("createdAt", 'YYYY-MM-DD'))) AS ultima
+           coalesce(max(nullif(data->>'fecha', '')), to_char(max("createdAt"), 'YYYY-MM-DD')) AS ultima
     FROM clinical_forms WHERE kind = ${CLAVE_WORD}
     GROUP BY "patientId"
   `;
