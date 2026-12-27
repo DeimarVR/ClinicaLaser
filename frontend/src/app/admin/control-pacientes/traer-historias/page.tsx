@@ -25,7 +25,7 @@ interface Fila extends PersonaPorTraer {
   fallo?: string;
 }
 
-const PORQUE: Record<string, string> = { cédula: 'misma cédula', celular: 'mismo celular', nombre: 'mismo nombre' };
+const PORQUE: Record<string, string> = { cédula: 'misma cédula', celular: 'mismo celular', nombre: 'nombre igual o parecido' };
 
 export default function TraerHistoriasPage() {
   const entrada = useRef<HTMLInputElement>(null);
@@ -58,7 +58,9 @@ export default function TraerHistoriasPage() {
         personas
           .map((p, i): Fila => {
             const cruce = items[i];
-            return { ...p, celular: cruce.celularDeSuCita ? telefonoLocal(cruce.celularDeSuCita) : p.celular, cruce, destino: cruce.seguro ?? (cruce.candidatos.length ? '' : 'nuevo'), estado: 'pendiente', hechos: 0 };
+            /* El mismo celular con otro nombre es otra persona (27/12, juan): va en su propia ficha. */
+            const puedeSer = cruce.candidatos.some((c) => c.porque.includes('nombre') || c.porque.includes('cédula'));
+            return { ...p, celular: cruce.celularDeSuCita ? telefonoLocal(cruce.celularDeSuCita) : p.celular, cruce, destino: cruce.seguro ?? (puedeSer ? '' : 'nuevo'), estado: 'pendiente', hechos: 0 };
           })
           .sort((a, b) => Number(b.destino === '') - Number(a.destino === '') || Number(b.avisos.length > 0) - Number(a.avisos.length > 0) || a.nombre.localeCompare(b.nombre)),
       );

@@ -360,6 +360,16 @@ function palabrasDelNombre(nombre: string): string[] {
     .filter((p) => p.length >= 2);
 }
 
+/** Cuántas letras hay que cambiar para pasar de una palabra a la otra. */
+function distancia(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j += 1) d[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1)
+    for (let j = 1; j <= b.length; j += 1)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
 /**
  * LA CÉDULA SOLO CON SUS NÚMEROS (24/11): en el panel se guardaba como la
  * escribían, y «1.085.123.456» y «1085123456» eran dos cédulas distintas para
@@ -379,14 +389,6 @@ export function cedulaLimpia(cedula: string): string {
 export function puedeSerSuNombre(dicho: string, deLaFicha: string): boolean {
   const [primero] = palabrasDelNombre(dicho);
   if (!primero) return true;
-  const distancia = (a: string, b: string): number => {
-    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
-    for (let j = 1; j <= b.length; j += 1) d[0][j] = j;
-    for (let i = 1; i <= a.length; i += 1)
-      for (let j = 1; j <= b.length; j += 1)
-        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    return d[a.length][b.length];
-  };
   return palabrasDelNombre(deLaFicha).some(
     (p) =>
       (primero.length >= 3 && p.length >= 3 && (p.startsWith(primero.slice(0, 4)) || primero.startsWith(p.slice(0, 4)))) ||
@@ -407,6 +409,17 @@ export function esElMismoNombre(a: string, b: string): boolean {
   if (pa.join(' ') === pb.join(' ')) return true;
   const [corto, largo] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
   return corto.length >= 2 && corto.every((p) => largo.includes(p));
+}
+
+/**
+ * Como `esElMismoNombre`, pero perdona una letra por palabra: «David Yandar» y
+ * «David Orlando Yandal Rodríguez». Sirve para proponer, no para decidir solo.
+ */
+export function esNombreParecido(a: string, b: string): boolean {
+  const pa = palabrasDelNombre(a);
+  const pb = palabrasDelNombre(b);
+  const [corto, largo] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  return corto.length >= 2 && corto.every((p) => largo.some((q) => p === q || (p.length >= 4 && distancia(p, q) <= 1)));
 }
 
 /**

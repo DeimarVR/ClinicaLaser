@@ -105,6 +105,7 @@ const cruzar = async (nombre: string, documento: string, celular: string) => (aw
 ok((await cruzar('Paciente Word', '', '3001230001')).seguro === b.id, 'mismo nombre y mismo celular: es esa ficha');
 const soloCelular = await cruzar('Otra Persona', '', '3001230001');
 ok(soloCelular.seguro === null && soloCelular.candidatos.length > 0, 'el mismo celular con otro nombre no decide: se escoge');
+ok((await cruzar('Pasiente Marcela Word', '', '3007777777')).candidatos[0]?.id === b.id, 'con una letra distinta en el nombre, se propone y no se decide');
 const completa = await fichaParaHistoria({ patientId: b.id, nombre: 'Paciente Word', documento: '99.000.111', celular: '3009999999', nacimiento: '1990-01-02', avisos: ['Por confirmar: algo'] });
 const quedo = await prisma.patient.findUniqueOrThrow({ where: { id: b.id } });
 ok(completa.yaTiene.length === 1 && quedo.documentId === '99000111' && quedo.birthDate?.toISOString().slice(0, 10) === '1990-01-02' && quedo.phone === '573001230001', 'completa lo vacío y no toca el celular que ya estaba');

@@ -10,6 +10,7 @@ import { tokenDeEnlace } from '@/server/lib/tokens';
 import {
   cedulaLimpia,
   esElMismoNombre,
+  esNombreParecido,
   puedeSerSuNombre,
   telefonoONada,
   whereDePaciente,
@@ -69,7 +70,7 @@ export async function cruzarPersonas(
       const porque = [
         cedula && f.documentId && cedulaLimpia(f.documentId) === cedula ? 'cédula' : '',
         celular && f.phone === celular ? 'celular' : '',
-        esElMismoNombre(p.nombre, f.fullName) ? 'nombre' : '',
+        esNombreParecido(p.nombre, f.fullName) ? 'nombre' : '',
       ].filter(Boolean);
       if (porque.length) candidatos.push({ ...f, porque });
     }
