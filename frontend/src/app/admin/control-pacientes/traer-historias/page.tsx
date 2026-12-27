@@ -7,7 +7,7 @@ import type JSZip from 'jszip';
 import { subirWord } from '@/components/admin/HistoriaAbierta';
 import { api } from '@/lib/apiClient';
 import { telefonoLocal } from '@/lib/format';
-import { tipoDeWord, type PersonaCruzada, type PersonaPorTraer } from '@/lib/historiaEnWord';
+import { TIPOS_WORD, tipoDeWord, type PersonaCruzada, type PersonaPorTraer } from '@/lib/historiaEnWord';
 
 /**
  * Traer las historias que la clínica tenía en su computador (27/12). Primero se
@@ -26,6 +26,20 @@ interface Fila extends PersonaPorTraer {
 }
 
 const PORQUE: Record<string, string> = { cédula: 'misma cédula', celular: 'mismo celular', nombre: 'nombre igual o parecido' };
+
+/** El Word completo: con sus imágenes comunes puestas otra vez en su sitio. */
+async function sacarWord(zip: JSZip, a: PersonaPorTraer['archivos'][number]): Promise<Blob | null> {
+  const contenido = await zip.file(a.en)?.async('arraybuffer');
+  if (!contenido) return null;
+  const { default: Zip } = await import('jszip');
+  const word = await Zip.loadAsync(contenido);
+  for (const [donde, cual] of Object.entries(a.comunes ?? {})) {
+    const imagen = await zip.file(cual)?.async('arraybuffer');
+    if (!imagen) return null;
+    word.file(donde, imagen);
+  }
+  return word.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: TIPOS_WORD.docx });
+}
 
 export default function TraerHistoriasPage() {
   const entrada = useRef<HTMLInputElement>(null);
@@ -91,7 +105,7 @@ export default function TraerHistoriasPage() {
       for (const a of f.archivos) {
         if (!yaTiene.includes(a.nombre)) {
           const tipo = tipoDeWord(a.nombre);
-          const contenido = await zip.current?.file(a.en)?.async('blob');
+          const contenido = zip.current && (await sacarWord(zip.current, a));
           if (!tipo || !contenido) throw new Error(`Falta «${a.nombre}» en el archivo.`);
           const subido = await subirWord(contenido, tipo);
           await api.post(`/api/patients/${id}/historias`, { ...subido, nombre: a.nombre, ...(a.fecha ? { fecha: a.fecha } : {}) });

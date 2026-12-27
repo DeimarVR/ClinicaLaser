@@ -83,7 +83,11 @@ export interface PersonaPorTraer {
   nacimiento: string;
   /** Lo que hay que revisar con la clínica («la misma cédula que…»). Queda en las notas del paciente. */
   avisos: string[];
-  archivos: Array<{ en: string; nombre: string; fecha: string }>;
+  /**
+   * `comunes`: las imágenes repetidas en casi todos los Word (logo y sello) van
+   * una sola vez en el zip, y aquí dice cuál va en cada sitio: 188 MB quedan en 4.
+   */
+  archivos: Array<{ en: string; nombre: string; fecha: string; comunes?: Record<string, string> }>;
 }
 
 export interface CandidatoParaHistoria {
