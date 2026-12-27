@@ -664,7 +664,7 @@ export async function sendAppointmentConfirmation(
   // Fuera de la ventana de 24 h Meta exige plantilla, así que si hay una
   // configurada se usa esa; si no, se intenta texto libre.
   if (whatsappConfigured && env.WHATSAPP_TEMPLATE_CONFIRMATION) {
-    return sendTemplate(
+    const conPlantilla = await sendTemplate(
       data.contactPhone,
       env.WHATSAPP_TEMPLATE_CONFIRMATION,
       [
@@ -680,6 +680,8 @@ export async function sendAppointmentConfirmation(
        */
       { sufijoDelBoton: data.manageToken },
     );
+    if (conPlantilla.sent) return conPlantilla;
+    /* Mientras Meta la revisa, el texto suelto: llega si el paciente escribió en las últimas 24 h. */
   }
 
   return sendText(data.contactPhone, text);
@@ -702,7 +704,7 @@ export async function sendAppointmentReschedule(
   data: AppointmentMessageData,
 ): Promise<SendResult> {
   if (whatsappConfigured && env.WHATSAPP_TEMPLATE_RESCHEDULE) {
-    return sendTemplate(
+    const conPlantilla = await sendTemplate(
       data.contactPhone,
       env.WHATSAPP_TEMPLATE_RESCHEDULE,
       [
@@ -718,6 +720,8 @@ export async function sendAppointmentReschedule(
        */
       { sufijoDelBoton: data.manageToken },
     );
+    if (conPlantilla.sent) return conPlantilla;
+    /* Mientras Meta la revisa, el texto suelto: llega si el paciente escribió en las últimas 24 h. */
   }
   /*
    * Sin plantilla configurada se intenta en texto libre, que es lo que había

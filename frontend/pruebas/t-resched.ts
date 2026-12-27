@@ -1,5 +1,5 @@
 import { env, ponerWhatsappConfigurado } from './dobles/env.ts';
-import { sendAppointmentReschedule, buildRescheduleText } from '../src/server/services/whatsapp.ts';
+import { sendAppointmentConfirmation, sendAppointmentReschedule, buildRescheduleText } from '../src/server/services/whatsapp.ts';
 
 let malos = 0;
 function ok(c: boolean, t: string, e = '') { console.log(c ? '  OK  ' : '  MAL ', t, e); if (!c) malos += 1; }
@@ -10,8 +10,13 @@ env.WHATSAPP_API_VERSION = 'v26.0';
 ponerWhatsappConfigurado(true);
 
 const vistos: Array<Record<string, unknown>> = [];
+let enRevision = false;
 globalThis.fetch = (async (_u: string | URL, i?: RequestInit) => {
-  vistos.push(JSON.parse(String(i?.body ?? '{}')));
+  const cuerpo = JSON.parse(String(i?.body ?? '{}')) as Record<string, unknown>;
+  vistos.push(cuerpo);
+  if (enRevision && cuerpo.type === 'template') {
+    return new Response(JSON.stringify({ error: { message: 'Template is pending', code: 132001 } }), { status: 404, headers: { 'content-type': 'application/json' } });
+  }
   return new Response(JSON.stringify({ messages: [{ id: 'wamid.X' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
 }) as typeof fetch;
 
@@ -46,6 +51,17 @@ const datos = {
   ok(params?.[1]?.text === 'Valoración capilar', '  2 = el tratamiento', String(params?.[1]?.text));
   ok(/octubre/.test(params?.[2]?.text ?? ''), '  3 = la fecha en palabras', String(params?.[2]?.text));
   ok(c.to === '573001112233', '  al teléfono del paciente', String(c.to));
+}
+{
+  /* 27/12: al editarla en Meta, la plantilla queda en revisión y se rechaza. */
+  enRevision = true;
+  env.WHATSAPP_TEMPLATE_CONFIRMATION = 'confirmacion_cita';
+  for (const [nombre, mandar] of [['cambio de hora', sendAppointmentReschedule], ['confirmación', sendAppointmentConfirmation]] as const) {
+    vistos.length = 0;
+    const r = await mandar(datos);
+    ok(r.sent && vistos.at(-1)?.type === 'text', `con la plantilla en revisión, el aviso de ${nombre} sale como texto`, r.reason);
+  }
+  enRevision = false;
 }
 {
   const texto = buildRescheduleText(datos);
