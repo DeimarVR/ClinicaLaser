@@ -20,7 +20,8 @@ export interface MensajeDeWeb {
 }
 
 export interface ChatDeWeb {
-  telefono: string;
+  /** Nulo si el contacto usa nombre de usuario y WhatsApp no muestra su número. */
+  telefono: string | null;
   nombre: string | null;
   mensajes: MensajeDeWeb[];
 }
@@ -38,7 +39,7 @@ const digitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
 /** Lee el archivo. Lanza con una frase para la pantalla si no es de estos. */
 export function leerChatsDeWeb(crudo: string): ChatsDeWeb {
-  let datos: { formato?: unknown; numero?: unknown; chats?: unknown };
+  let datos: { formato?: unknown; numero?: unknown; chats?: unknown; omitidos?: unknown };
   try {
     datos = JSON.parse(crudo) as typeof datos;
   } catch {
@@ -49,9 +50,14 @@ export function leerChatsDeWeb(crudo: string): ChatsDeWeb {
   }
 
   const chats: ChatDeWeb[] = [];
-  for (const c of datos.chats as Array<Record<string, unknown>>) {
-    const telefono = digitos(c?.telefono);
-    if (telefono.length < 10 || telefono.length > 15 || !Array.isArray(c.mensajes)) continue;
+  /* En `omitidos` van los que no muestran su número: se guardan con su nombre de usuario. */
+  const sinNumero = Array.isArray(datos.omitidos) ? datos.omitidos : [];
+  const todos = [...datos.chats.map((c) => ({ c, conNumero: true })), ...sinNumero.map((c) => ({ c, conNumero: false }))];
+  for (const { c, conNumero } of todos as Array<{ c: Record<string, unknown>; conNumero: boolean }>) {
+    const telefono = conNumero ? digitos(c?.telefono) : null;
+    const nombre = String(c?.nombre ?? '').trim().slice(0, 120) || null;
+    if (!Array.isArray(c?.mensajes)) continue;
+    if (telefono === null ? !nombre : telefono.length < 10 || telefono.length > 15) continue;
     const mensajes: MensajeDeWeb[] = [];
     for (const m of c.mensajes as Array<Record<string, unknown>>) {
       const en = new Date(String(m?.en ?? ''));
@@ -62,7 +68,7 @@ export function leerChatsDeWeb(crudo: string): ChatsDeWeb {
     }
     if (!mensajes.length) continue;
     mensajes.sort((a, b) => a.en.localeCompare(b.en));
-    chats.push({ telefono, nombre: String(c.nombre ?? '').trim().slice(0, 120) || null, mensajes });
+    chats.push({ telefono, nombre, mensajes });
   }
   if (!chats.length) throw new Error('Ese archivo no trae ninguna conversación.');
 
