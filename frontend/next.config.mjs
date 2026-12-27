@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    /** El Word en blanco se lee del disco: hay que decirle a Vercel que lo lleve con esa ruta. */
+    outputFileTracingIncludes: { '/api/historias/formato': ['./src/server/plantillas/*'] },
+  },
   images: {
     /**
      * Las URLs de la galería y de las fotos de seguimiento las pega el equipo

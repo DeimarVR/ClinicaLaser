@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ClipboardList, Loader2, Plus, Search } from 'lucide-react';
 import { api } from '@/lib/apiClient';
+import { HistoriasDePacientes } from '@/components/admin/HistoriasDePacientes';
 import { claveFecha, diaEnClinica, fechaLarga, telefonoLocal } from '@/lib/format';
 import {
   TIPOS_ATENCION,
@@ -38,7 +39,42 @@ interface FichaListada {
   _count: { entries: number };
 }
 
-export default function ControlEvolutivoPage() {
+type Pestana = 'historias' | 'fichas';
+
+/** Primero las historias clínicas (27/12, juan); las fichas de sesiones, al lado. */
+export default function ControlDePacientesPage() {
+  const [pestana, setPestana] = useState<Pestana>('historias');
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <h1 className="text-3xl">{TITULO_MODULO}</h1>
+      <div role="tablist" aria-label={TITULO_MODULO} className="mt-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1">
+        {(
+          [
+            ['historias', 'Historias clínicas'],
+            ['fichas', 'Fichas de control'],
+          ] as const
+        ).map(([id, etiqueta]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={pestana === id}
+            onClick={() => setPestana(id)}
+            className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${
+              pestana === id ? 'bg-brand-800 text-white' : 'text-muted hover:bg-brand-50'
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+      {pestana === 'historias' ? <HistoriasDePacientes /> : <FichasDeControl />}
+    </div>
+  );
+}
+
+function FichasDeControl() {
   const [items, setItems] = useState<FichaListada[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,11 +122,10 @@ export default function ControlEvolutivoPage() {
   }, [cargar]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mt-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl">{TITULO_MODULO}</h1>
-          <p className="mt-2 text-muted">
+          <p className="max-w-md text-muted">
             Fichas clínicas capilares y faciales. Las capilares conservan el formato de la hoja
             de papel.
           </p>

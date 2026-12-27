@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
 import { body, requireAuth, route } from '@/server/http';
+import { firmaSchema } from '@/app/api/usuarios/esquema';
 import { esDeSoporte } from '@/server/modules/calidad/calidad.service';
 
 export const runtime = 'nodejs';
@@ -19,6 +20,7 @@ export const GET = route(async (req) => {
       role: true,
       lastLoginAt: true,
       signature: true,
+      professional: { select: { name: true, specialty: true } },
     },
   });
   if (!user) throw HttpError.unauthorized('El usuario ya no existe');
@@ -41,11 +43,7 @@ export const GET = route(async (req) => {
 const perfilSchema = z
   .object({
     fullName: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres').max(120),
-    signature: z
-      .string()
-      .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'La firma debe ser una imagen PNG')
-      .max(600_000, 'La firma es demasiado pesada')
-      .nullable(),
+    signature: firmaSchema,
   })
   .partial();
 

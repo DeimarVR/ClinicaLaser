@@ -14,7 +14,17 @@ export const usuarioNuevoSchema = z.object({
   professionalId: z.string().min(1).nullable(),
 });
 
-export const usuarioCambioSchema = usuarioNuevoSchema.pick({ role: true, professionalId: true }).partial();
+/** Solo PNG: termina en el `src` de una imagen, y otra cosa podría traer un script. */
+export const firmaSchema = z
+  .string()
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'La firma debe ser una imagen PNG')
+  .max(600_000, 'La firma es demasiado pesada')
+  .nullable();
+
+export const usuarioCambioSchema = usuarioNuevoSchema
+  .pick({ role: true, professionalId: true })
+  .extend({ signature: firmaSchema })
+  .partial();
 
 export const CAMPOS = {
   id: true,
@@ -22,6 +32,7 @@ export const CAMPOS = {
   fullName: true,
   role: true,
   professionalId: true,
+  signature: true,
   lastLoginAt: true,
 } as const;
 

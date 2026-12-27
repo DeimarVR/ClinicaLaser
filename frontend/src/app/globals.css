@@ -594,3 +594,24 @@
   size: letter portrait;
   margin: 12mm;
 }
+
+/* La historia clínica en Word mientras se edita: cada renglón se nota al tocarlo. */
+.hoja-word p[data-parrafo] {
+  cursor: text;
+  min-height: 1.2em;
+  outline: none;
+  border-radius: 2px;
+}
+.hoja-word p[data-parrafo]:hover {
+  background: rgb(44 111 214 / 0.08);
+}
+.hoja-word p[data-parrafo]:focus {
+  background: rgb(44 111 214 / 0.12);
+  box-shadow: 0 0 0 2px rgb(44 111 214 / 0.45);
+}
+
+/* El logo va encima del NIT, no a su lado. */
+.hoja-word header div:has(> img) {
+  float: none !important;
+  display: block !important;
+}

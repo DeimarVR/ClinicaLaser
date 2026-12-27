@@ -1,18 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Eye, FileText, Loader2, Trash2, Upload } from 'lucide-react';
-import { api, ApiError, traerArchivo } from '@/lib/apiClient';
+import { Download, Eye, FileText, Loader2, Plus, Trash2, Upload } from 'lucide-react';
+import { api, ApiError } from '@/lib/apiClient';
 import { formatDateShort } from '@/lib/format';
-import { seVeEnPantalla, tipoDeWord, type HistoriaWord } from '@/lib/historiaEnWord';
+import { fechaDeHistoria, tipoDeWord, type HistoriaWord } from '@/lib/historiaEnWord';
 import { confirmar } from './Dialogo';
-import { VistaPreviaWord } from './VistaPreviaWord';
+import { descargarWord, HistoriaAbierta, subirWord } from './HistoriaAbierta';
 
 /** La historia clínica en Word, en la ficha del paciente: verla, subirla y bajarla (26/12). */
 export function HistoriaEnWord({ patientId }: { patientId: string }) {
   const entrada = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<HistoriaWord[] | null>(null);
-  const [viendo, setViendo] = useState<HistoriaWord | null>(null);
+  const [viendo, setViendo] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [esAdmin, setEsAdmin] = useState(false);
@@ -41,14 +41,8 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
       for (const archivo of archivos) {
         const contentType = tipoDeWord(archivo.name);
         if (!contentType) throw new Error(`«${archivo.name}» no es un Word.`);
-        const { urlDeSubida, ruta } = await api.post<{ urlDeSubida: string; ruta: string }>('/api/uploads', {
-          carpeta: 'historias',
-          contentType,
-          size: archivo.size,
-        });
-        const respuesta = await fetch(urlDeSubida, { method: 'PUT', body: archivo, headers: { 'Content-Type': contentType } });
-        if (!respuesta.ok) throw new Error(`No pudimos subir «${archivo.name}». Intenta de nuevo.`);
-        await api.post(`/api/patients/${patientId}/historias`, { nombre: archivo.name, ruta, tamano: archivo.size });
+        const subido = await subirWord(archivo, contentType);
+        await api.post(`/api/patients/${patientId}/historias`, { ...subido, nombre: archivo.name });
       }
     } catch (fallo) {
       setError(fallo instanceof Error ? fallo.message : 'No pudimos subir el Word');
@@ -61,12 +55,7 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
 
   async function descargar(h: HistoriaWord) {
     try {
-      const url = URL.createObjectURL(await traerArchivo(h.ruta));
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = h.nombre;
-      enlace.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await descargarWord(h.ruta, h.nombre);
     } catch (fallo) {
       setError(fallo instanceof Error ? fallo.message : 'No pudimos descargar el Word');
     }
@@ -88,16 +77,28 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
     }
   }
 
-  const cerrar = useCallback(() => setViendo(null), []);
+  const cerrar = useCallback(
+    (cambio: boolean) => {
+      setViendo(null);
+      if (cambio) void cargar();
+    },
+    [cargar],
+  );
 
   return (
     <section className="mt-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl">Historia clínica en Word</h2>
-        <button type="button" onClick={() => entrada.current?.click()} disabled={subiendo} className="btn-outline px-4 py-2 text-sm">
-          {subiendo ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" strokeWidth={1.8} aria-hidden />}
-          {subiendo ? 'Subiendo…' : 'Subir Word'}
-        </button>
+        <h2 className="font-display text-xl">Historia clínica</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setViendo('nueva')} className="btn-primary px-4 py-2 text-sm">
+            <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+            {items?.length ? 'Nueva visita' : 'Crear historia clínica'}
+          </button>
+          <button type="button" onClick={() => entrada.current?.click()} disabled={subiendo} className="btn-outline px-4 py-2 text-sm">
+            {subiendo ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" strokeWidth={1.8} aria-hidden />}
+            {subiendo ? 'Subiendo…' : 'Subir Word'}
+          </button>
+        </div>
         <input
           ref={entrada}
           type="file"
@@ -121,7 +122,7 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
         </p>
       ) : items.length === 0 ? (
         <p className="mt-4 rounded-2xl border border-dashed border-line px-5 py-6 text-center text-sm text-muted">
-          Este paciente todavía no tiene su historia en Word.
+          Este paciente todavía no tiene historia clínica.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -131,16 +132,14 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
               <div className="min-w-0 flex-1 basis-48">
                 <p className="truncate font-medium">{h.nombre}</p>
                 <p className="text-xs text-muted">
-                  {formatDateShort(h.createdAt)}
-                  {h.subidoPor ? ` · ${h.subidoPor}` : ''}
+                  {fechaDeHistoria(h).split('-').reverse().join('/')}
+                  {h.editadoPor ? ` · Cambios de ${h.editadoPor}, ${formatDateShort(h.editadoEn ?? h.createdAt)}` : h.subidoPor ? ` · ${h.subidoPor}` : ''}
                 </p>
               </div>
-              {seVeEnPantalla(h.nombre) && (
-                <button type="button" onClick={() => setViendo(h)} className="btn-primary px-4 py-2 text-sm">
-                  <Eye className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                  Ver historia
-                </button>
-              )}
+              <button type="button" onClick={() => setViendo(h.id)} className="btn-outline px-4 py-2 text-sm">
+                <Eye className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                Ver historia
+              </button>
               <button type="button" onClick={() => void descargar(h)} className="btn-outline px-4 py-2 text-sm">
                 <Download className="h-4 w-4" strokeWidth={1.8} aria-hidden />
                 Descargar
@@ -161,7 +160,7 @@ export function HistoriaEnWord({ patientId }: { patientId: string }) {
       )}
 
       {viendo && (
-        <VistaPreviaWord nombre={viendo.nombre} ruta={viendo.ruta} onDescargar={() => void descargar(viendo)} onCerrar={cerrar} />
+        <HistoriaAbierta patientId={patientId} inicial={viendo} onCerrar={cerrar} />
       )}
     </section>
   );

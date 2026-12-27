@@ -5,6 +5,7 @@ import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react';
 import { api } from '@/lib/apiClient';
 import type { MedicoDelPanel } from '@/lib/medicoElegido';
 import type { Role } from '@/lib/types';
+import { FirmaPad } from '@/components/admin/FirmaPad';
 import { MigaConfiguracion } from '@/components/admin/MigaConfiguracion';
 
 /**
@@ -19,6 +20,7 @@ interface Usuario {
   fullName: string;
   role: Role;
   professionalId: string | null;
+  signature: string | null;
 }
 
 const PERMISOS: Record<Role, string> = {
@@ -62,7 +64,7 @@ export default function UsuariosPage() {
     void cargar();
   }, [cargar]);
 
-  async function cambiar(usuario: Usuario, cambio: Partial<Pick<Usuario, 'role' | 'professionalId'>>) {
+  async function cambiar(usuario: Usuario, cambio: Partial<Pick<Usuario, 'role' | 'professionalId' | 'signature'>>) {
     setGuardando(usuario.id);
     setAviso(null);
     try {
@@ -126,6 +128,7 @@ export default function UsuariosPage() {
                   opciones={Object.entries(PERMISOS)}
                   onCambio={(v) => void cambiar(u, { role: v as Role })}
                 />
+                <FirmaDeUsuario usuario={u} ocupado={guardando === u.id} onGuardar={(signature) => cambiar(u, { signature })} />
               </div>
             )}
           </li>
@@ -284,5 +287,52 @@ function UsuarioNuevo({
         </button>
       </div>
     </form>
+  );
+}
+
+/** La firma o el sello que sale en los documentos que hace este usuario. */
+function FirmaDeUsuario({ usuario, ocupado, onGuardar }: { usuario: Usuario; ocupado: boolean; onGuardar: (firma: string | null) => Promise<void> }) {
+  const [abierta, setAbierta] = useState(false);
+  const [firma, setFirma] = useState(usuario.signature);
+
+  if (!abierta) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        {usuario.signature ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={usuario.signature} alt={`Firma de ${usuario.fullName}`} className="h-12 rounded-lg border border-line bg-white p-1" />
+        ) : (
+          <span className="text-sm text-muted">Sin firma guardada</span>
+        )}
+        <button type="button" onClick={() => setAbierta(true)} className="btn-outline px-4 py-2 text-sm">
+          {usuario.signature ? 'Cambiar firma' : 'Poner firma'}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="sm:col-span-2">
+      <FirmaPad valor={firma} onCambio={setFirma} ayuda="Sale en las fórmulas, facturas y fichas que haga este usuario." />
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          disabled={ocupado || firma === usuario.signature}
+          onClick={() => void onGuardar(firma).then(() => setAbierta(false))}
+          className="btn-primary px-4 py-2 text-sm"
+        >
+          Guardar firma
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setFirma(usuario.signature);
+            setAbierta(false);
+          }}
+          className="btn-outline px-4 py-2 text-sm"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
   );
 }
