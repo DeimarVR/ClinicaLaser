@@ -102,6 +102,7 @@ export function PacienteDialog({
           documentId: cedulaInicial ?? '',
         },
   );
+  const [sinCelular, setSinCelular] = useState(false);
   const [cargando, setCargando] = useState(edicion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<ApiError | Error | null>(null);
@@ -127,6 +128,7 @@ export function PacienteDialog({
           photoConsent: boolean;
         }>(`/api/patients/${pacienteId}`);
 
+        setSinCelular(!paciente.phone);
         setForm({
           fullName: paciente.fullName,
           phone: paciente.phone,
@@ -168,7 +170,8 @@ export function PacienteDialog({
 
     const cuerpo = {
       fullName: form.fullName,
-      phone: form.phone,
+      /* Una ficha puede venir sin celular (de los Word de la clínica): se guarda lo demás. */
+      ...(sinCelular && !form.phone.trim() ? {} : { phone: form.phone }),
       email: form.email || null,
       documentId: form.documentId || null,
       // El esquema del servidor espera un instante completo, no solo el día.
@@ -241,11 +244,11 @@ export function PacienteDialog({
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="pac-phone" className="field-label">
-                    Celular *
+                    {sinCelular ? 'Celular' : 'Celular *'}
                   </label>
                   <input
                     id="pac-phone"
-                    required
+                    required={!sinCelular}
                     inputMode="tel"
                     value={form.phone}
                     onChange={(evento) => setForm({ ...form, phone: evento.target.value })}
