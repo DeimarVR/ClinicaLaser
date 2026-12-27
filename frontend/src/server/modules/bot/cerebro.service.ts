@@ -348,6 +348,12 @@ const COMO_SE_ESCRIBE = [
   '- Pide como pide una persona: «¿a nombre de quién se la dejo?», no «¿cuál es su nombre y apellido?».',
   '- Varía el arranque: no empieces siempre con «Claro,» ni «Perfecto,».',
   /*
+   * COMO CONTESTA QUIEN ATIENDE EL NÚMERO DE LA DOCTORA (26/12). Sale de leer
+   * los 272 chats del 318 que contestó una persona: saluda y pregunta cómo está,
+   * explica para qué es la valoración antes de ofrecerla y se despide con calidez.
+   */
+  '- Al que llega, «¿cómo está?». Si no sabe qué necesita: en la valoración se busca la causa y se define el tratamiento. Si la hora está ocupada, «qué pena» y ofrece la más cercana. Al cerrar, «con gusto, le esperamos».',
+  /*
    * Lo de escribir corto, el usted y los emojis NO se repiten aquí: ya están en
    * la regla «Escribe corto…» de `REGLAS_DEL_PROMPT`. Decirlo dos veces costaría
    * unos 90 caracteres en cada llamada a Groq, y hay hasta tres por mensaje.

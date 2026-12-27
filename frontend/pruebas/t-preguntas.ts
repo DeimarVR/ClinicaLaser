@@ -447,7 +447,8 @@ console.log('\n3) EL PROMPT NO SE DISPARA');
    * se cambia por el chat (115 caracteres).
    */
   /* Y DE 6.350 A 6.550 (23/11): la línea de que las dudas se le pasan a la doctora. */
-  const TECHO = 6550;
+  /* Y DE 6.550 A 6.800 (26/12): la línea con la forma de contestar de quien atendía el 318 (217 caracteres). */
+  const TECHO = 6800;
 
   await ponerPreguntas([]);
   guion(diceTexto('Claro.'));
@@ -460,7 +461,8 @@ console.log('\n3) EL PROMPT NO SE DISPARA');
   // números está arriba, con el techo.
   // 5.600 desde el 10/11: la línea del tratamiento que no se cambia por el chat.
   // 5.850 desde el 23/11: la línea de las dudas, que se le pasan a la doctora.
-  ok(pelado.length < 5850, 'sin preguntas configuradas el prompt se queda como estaba', `${pelado.length} caracteres`);
+  // 6.100 desde el 26/12: la línea de cómo contesta quien atendía el 318.
+  ok(pelado.length < 6100, 'sin preguntas configuradas el prompt se queda como estaba', `${pelado.length} caracteres`);
   okGrave(
     !pelado.includes('respuesta_del_centro') || !/\n1\) /.test(pelado),
     'y NO anuncia una lista de preguntas que no existe',
