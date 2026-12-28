@@ -315,6 +315,8 @@ async function main() {
                 messages: [
                   { from: OTRO_PACIENTE, id: 'wamid.HIST1', timestamp: segundos(ayer), type: 'text', text: { body: 'Doctor, ¿tiene cita el sábado?' }, history_context: { status: 'READ' } },
                   { from: '573248558688', to: OTRO_PACIENTE, id: 'wamid.HIST2', timestamp: segundos(new Date(ayer.getTime() + 60_000)), type: 'text', text: { body: 'Sí, a las 10' }, history_context: { status: 'DELIVERED' } },
+                  /* Como lo manda Meta en su guía: lo del médico, sin `to`. */
+                  { from: '573248558688', id: 'wamid.HIST4', timestamp: segundos(new Date(ayer.getTime() + 180_000)), type: 'text', text: { body: 'Lo espero' }, history_context: { status: 'READ' } },
                   { from: OTRO_PACIENTE, id: 'wamid.HIST3', timestamp: segundos(new Date(ayer.getTime() + 120_000)), type: 'media_placeholder', history_context: { status: 'READ' } },
                 ],
               },
@@ -326,9 +328,10 @@ async function main() {
     ),
   );
   const historial = await prisma.whatsappMessage.findMany({ where: { wamid: { startsWith: 'wamid.HIST' } }, orderBy: { sentAt: 'asc' } });
-  ok(historial.length === 3, 'entran los tres mensajes del historial', String(historial.length));
+  ok(historial.length === 4, 'entran los cuatro mensajes del historial', String(historial.length));
   ok(historial[0]?.kind === 'importado' && historial[0].body === 'Doctor, ¿tiene cita el sábado?' && historial[0].profileName === 'María Contacto', 'lo del paciente, como historial y con el nombre de la agenda del doctor', `${historial[0]?.kind} ${historial[0]?.profileName}`);
   ok(historial[1]?.kind === 'importado-nuestro' && historial[1].replyText === 'Sí, a las 10', 'lo que contestó el doctor, como nuestro');
+  ok(historial[3]?.kind === 'importado-nuestro' && historial[3].replyText === 'Lo espero', 'lo del doctor sin `to` también queda como nuestro', String(historial[3]?.kind));
   ok(Boolean(historial[2]?.body?.includes('foto')), 'un archivo sin texto deja una nota en vez de quedar en blanco', String(historial[2]?.body));
   ok(historial.every((h) => h.handledAt && !h.needsHuman && h.toPhoneId === PHONE_CELULAR), 'ya atendidos, sin pedir a nadie, en la línea del doctor');
   const estado = (await (await estadoCoexistencia(pedido('/api/medicos/whatsapp/coexistencia'), {} as never)).json()) as {

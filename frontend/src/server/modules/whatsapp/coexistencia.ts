@@ -374,7 +374,7 @@ interface Contexto {
 }
 
 interface ValorCoexistencia {
-  metadata?: { phone_number_id?: string };
+  metadata?: { phone_number_id?: string; display_phone_number?: string };
   message_echoes?: Array<Record<string, unknown>>;
   history?: Array<{
     metadata?: { phase?: number; chunk_order?: number; progress?: number };
@@ -502,6 +502,11 @@ async function contactosDe(phoneId: string): Promise<Record<string, string>> {
 async function guardarHistorial(phoneId: string, valor: ValorCoexistencia): Promise<number> {
   const nombres = await contactosDe(phoneId);
   const ahora = new Date();
+  const propios = new Set(
+    [valor.metadata?.display_phone_number, (await conexionDe(phoneId))?.numero]
+      .map((n) => (n ?? '').replace(/\D/g, ''))
+      .filter(Boolean),
+  );
   const filas: Prisma.WhatsappMessageCreateManyInput[] = [];
   let progreso: number | undefined;
   let error: string | null = null;
@@ -523,8 +528,13 @@ async function guardarHistorial(phoneId: string, valor: ValorCoexistencia): Prom
       for (const m of hilo.messages ?? []) {
         const wamid = texto(m.id);
         if (!wamid) continue;
-        /* Lo que mandó el negocio trae a quién (`to`); lo del paciente, no. */
-        const delPaciente = !texto(m.to);
+        /*
+         * Quién lo escribió lo dice `from`: el número del médico o el del
+         * paciente (Meta lo omite si el paciente no muestra su número). En el
+         * historial `to` no viene siempre, así que solo sirve de respaldo.
+         */
+        const de = texto(m.from).replace(/\D/g, '');
+        const delPaciente = !((de && propios.has(de)) || texto(m.to));
         const contenido = (textoDelMensaje(m) ?? sinTexto(texto(m.type))).slice(0, 4000);
         filas.push({
           wamid,
