@@ -4,6 +4,8 @@ import { prisma } from './dobles/prisma.ts';
 import { env } from './dobles/env.ts';
 import { sembrar } from './dobles/semilla-bot.ts';
 import { pdfDeLaFactura } from '../src/server/modules/invoices/pdf.ts';
+import { correoDeLaFactura } from '../src/server/modules/invoices/correoDeLaFactura.ts';
+import { MEMBRETE, membreteDe } from '../src/lib/facturacion.ts';
 import { GET as estado, POST as enviar } from '../src/app/api/invoices/[id]/correo/route.ts';
 
 /**
@@ -59,6 +61,15 @@ const params = { params: { id: factura.id } };
 console.log('\n1) El PDF');
 const pdf = await pdfDeLaFactura({ ...factura, type: 'FACTURA', items: [{ quantity: 1, description: 'Mesoterapia capilar — sesión ñ á', unitPrice: 350000, total: 350000 }] });
 ok(Buffer.from(pdf.slice(0, 5)).toString() === '%PDF-' && pdf.length > 1500, 'sale un PDF de verdad, con tildes y eñes', String(pdf.length));
+
+console.log('\n1b) Cada médico con su membrete');
+const doctor = { specialty: 'Estética', isDefault: false, billingName: 'Zenón Dorecia', billingDocument: '900123456-1', billingAddress: null, billingPhone: null, billingEmail: null, whatsappNumber: null };
+const suyo = membreteDe(doctor);
+ok(suyo.titular === 'Zenón Dorecia' && suyo.nit === 'NIT 900123456-1' && suyo.redes === '' && suyo.correo === '', 'con sus datos, sale su nombre y su NIT, sin las redes de la doctora', JSON.stringify(suyo));
+ok(membreteDe({ ...doctor, billingName: null, billingDocument: null }).nit === MEMBRETE.nit && membreteDe(null).redes === MEMBRETE.redes, 'sin sus datos, los del centro');
+const pdfDoctor = await pdfDeLaFactura({ ...factura, type: 'FACTURA', items: [], professional: doctor });
+ok(pdfDoctor.length > 1500, 'su PDF sale');
+ok(correoDeLaFactura({ ...factura, type: 'FACTURA', professional: doctor }).texto.includes('Zenón Dorecia · NIT 900123456-1'), 'y el correo lleva su nombre y su NIT');
 
 console.log('\n2) Sin el correo del centro configurado');
 const g0 = (await (await estado(pedir(`/api/invoices/${factura.id}/correo`) as never, params as never)).json()) as { configurado: boolean; sugerido: string | null };

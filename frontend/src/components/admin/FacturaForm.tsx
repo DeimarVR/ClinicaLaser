@@ -15,7 +15,6 @@ import {
   calcularTotales,
   claveFecha,
   hoyEnClinica,
-  MEMBRETE,
   METODOS_PAGO,
   pesos,
   telefonoLocal,
@@ -1080,7 +1079,7 @@ export function FacturaForm({ documento, cliente, lineaInicial }: Props) {
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p className="max-w-md text-xs text-muted">
-          {MEMBRETE.nombre} · {MEMBRETE.nit}. El número del documento no cambia al editar.
+          El número del documento no cambia al editar.
         </p>
         <div className="flex gap-3">
           <button

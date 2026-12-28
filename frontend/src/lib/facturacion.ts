@@ -11,6 +11,8 @@
  * como comprobante de caja, y el título se puede cambiar en `TITULOS`.
  */
 
+import { telefonoLocal } from './format';
+
 export const MEMBRETE = {
   nombre: 'CLINILASER',
   /** PENDIENTE: eslogan que use la clínica en su talonario. */
@@ -39,6 +41,56 @@ export const MEMBRETE = {
     'DESPUES DE LA FECHA DE VENCIMIENTO DE LA FACTURA CAMBIARIA COMENZARAN INTERESES ' +
     'DE MORA A LA TASA MAXIMA LEGAL VIGENTE. ART. 774 DEL C.C.',
 } as const;
+
+/** Los datos del médico de la factura que hacen falta para su membrete. */
+export interface MedicoDeLaFactura {
+  specialty: string;
+  isDefault: boolean;
+  billingName: string | null;
+  billingDocument: string | null;
+  billingAddress: string | null;
+  billingPhone: string | null;
+  billingEmail: string | null;
+  whatsappNumber: string | null;
+}
+
+export interface Membrete {
+  nombre: string;
+  /** Quien factura, cuando el médico tiene sus propios datos. */
+  titular: string;
+  eslogan: string;
+  nit: string;
+  direccion: string;
+  correo: string;
+  telefono: string;
+  redes: string;
+  servicios: readonly string[];
+}
+
+/**
+ * EL MEMBRETE DE CADA MÉDICO (28/12). Cada uno factura por su cuenta: con sus
+ * datos puestos (Configuración › Médicos), sus facturas salen con su nombre y
+ * su NIT; sin ellos, con los del centro, como siempre.
+ *
+ * Las redes y la lista de servicios son de la consulta capilar: en las del
+ * otro médico no van. Sin teléfono propio queda el del centro, que es por
+ * donde hoy se contesta lo suyo.
+ */
+export function membreteDe(medico: MedicoDeLaFactura | null | undefined): Membrete {
+  if (!medico || !(medico.billingName || medico.billingDocument)) return { ...MEMBRETE, titular: '' };
+  const documento = medico.billingDocument?.trim() ?? '';
+  return {
+    nombre: MEMBRETE.nombre,
+    titular: medico.billingName?.trim() ?? '',
+    eslogan: medico.isDefault ? MEMBRETE.eslogan : medico.specialty,
+    nit: documento ? (/^\d/.test(documento) ? `NIT ${documento}` : documento) : MEMBRETE.nit,
+    direccion: medico.billingAddress?.trim() || MEMBRETE.direccion,
+    correo: medico.billingEmail?.trim() || '',
+    telefono: telefonoLocal(medico.billingPhone || medico.whatsappNumber || MEMBRETE.telefono),
+    redes: medico.isDefault ? MEMBRETE.redes : '',
+    servicios: medico.isDefault ? MEMBRETE.servicios : [medico.specialty],
+  };
+}
 
 /**
  * El título que se imprime arriba del documento.
@@ -175,6 +227,8 @@ export interface Documento {
   createdAt: string;
   patient?: { id: string; fullName: string } | null;
   createdBy?: { id: string; fullName: string } | null;
+  /** De qué médico es, con sus datos para el membrete. Solo en el detalle. */
+  professional?: MedicoDeLaFactura | null;
   /** Los abonos recibidos, del más viejo al más nuevo. Solo en el detalle. */
   payments?: PagoRecibido[];
 }

@@ -4,6 +4,7 @@ import {
   claveFecha,
   FILAS_IMPRESAS,
   MEMBRETE,
+  membreteDe,
   partesFecha,
   pesos,
   telefonoLocal,
@@ -25,6 +26,7 @@ import {
 export function DocumentoImpreso({ documento }: { documento: Documento }) {
   const clave = claveFecha(documento.issueDate);
   const { dia, mes, anio } = partesFecha(clave);
+  const membrete = membreteDe(documento.professional);
   const anulado = documento.status === 'ANULADA';
   const esCotizacion = documento.type === 'COTIZACION';
 
@@ -51,33 +53,36 @@ export function DocumentoImpreso({ documento }: { documento: Documento }) {
       <header className="flex items-start justify-between gap-6">
         <div className="shrink-0">
           <Image src="/logo.png" alt="" width={220} height={78} className="h-auto w-[150px]" priority />
-          <p className="mt-1.5 text-[10px] font-semibold text-ink">{MEMBRETE.nit}</p>
+          {membrete.titular && <p className="mt-1.5 max-w-[190px] text-[10px] font-semibold text-ink">{membrete.titular}</p>}
+          <p className={`${membrete.titular ? '' : 'mt-1.5 '}text-[10px] font-semibold text-ink`}>{membrete.nit}</p>
         </div>
 
         <div className="flex-1 pt-0.5 text-[9px] leading-relaxed">
           <p className="flex items-start gap-1.5">
             <MapPin className="mt-px h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
-            <span>{MEMBRETE.direccion}</span>
+            <span>{membrete.direccion}</span>
           </p>
-          {MEMBRETE.correo && (
+          {membrete.correo && (
             <p className="mt-0.5 flex items-center gap-1.5">
               <Mail className="h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
-              {MEMBRETE.correo}
+              {membrete.correo}
             </p>
           )}
           <p className="mt-0.5 flex items-center gap-1.5">
             <Phone className="h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
-            {MEMBRETE.telefono}
+            {membrete.telefono}
           </p>
-          <p className="mt-0.5 flex items-center gap-1.5">
-            {/* Facebook e Instagram comparten usuario, igual que en el papel. */}
-            <Facebook className="h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
-            <Instagram className="-ml-0.5 h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
-            {MEMBRETE.redes}
-          </p>
+          {membrete.redes && (
+            <p className="mt-0.5 flex items-center gap-1.5">
+              {/* Facebook e Instagram comparten usuario, igual que en el papel. */}
+              <Facebook className="h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
+              <Instagram className="-ml-0.5 h-3 w-3 shrink-0 text-brand-700" strokeWidth={2} aria-hidden />
+              {membrete.redes}
+            </p>
+          )}
 
           <div className="mt-1.5 text-[8px] italic leading-snug text-ink/80">
-            {MEMBRETE.servicios.map((linea) => (
+            {membrete.servicios.map((linea) => (
               <p key={linea}>{linea}</p>
             ))}
           </div>

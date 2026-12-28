@@ -490,6 +490,18 @@ export async function obtener(id: string) {
       items: { orderBy: { sortOrder: 'asc' } },
       patient: { select: { id: true, fullName: true, documentId: true, phone: true } },
       createdBy: { select: { id: true, fullName: true } },
+      professional: {
+        select: {
+          specialty: true,
+          isDefault: true,
+          billingName: true,
+          billingDocument: true,
+          billingAddress: true,
+          billingPhone: true,
+          billingEmail: true,
+          whatsappNumber: true,
+        },
+      },
       payments: {
         orderBy: { paidAt: 'asc' },
         include: { createdBy: { select: { fullName: true } } },

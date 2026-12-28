@@ -2,6 +2,8 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB }
 import {
   FILAS_IMPRESAS,
   MEMBRETE,
+  membreteDe,
+  type MedicoDeLaFactura,
   TITULOS,
   claveFecha,
   numeroFormateado,
@@ -58,6 +60,7 @@ export interface FacturaParaPdf {
   notes: string | null;
   signature?: string | null;
   signedBy?: string | null;
+  professional?: MedicoDeLaFactura | null;
 }
 
 interface Fuentes {
@@ -160,7 +163,8 @@ function vineta(p: PDFPage, x: number, arriba: number) {
 export async function pdfDeLaFactura(doc: FacturaParaPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${TITULOS[doc.type]} ${numeroFormateado(doc)}`);
-  pdf.setAuthor(MEMBRETE.nombre);
+  const membrete = membreteDe(doc.professional);
+  pdf.setAuthor(membrete.titular || membrete.nombre);
   const f: Fuentes = {
     normal: await pdf.embedFont(StandardFonts.Helvetica),
     negrita: await pdf.embedFont(StandardFonts.HelveticaBold),
@@ -180,21 +184,30 @@ export async function pdfDeLaFactura(doc: FacturaParaPdf): Promise<Uint8Array> {
     p.drawImage(logo, { x: izq, y: yDe(MARGEN + alturaLogo), width: anchoLogo, height: alturaLogo });
   } catch {
     /* Sin logo la factura sale igual: mejor eso que un correo que no sale. */
-    texto(p, MEMBRETE.nombre, izq, MARGEN + 10, f.negrita, 20, VERDE);
+    texto(p, membrete.nombre, izq, MARGEN + 10, f.negrita, 20, VERDE);
     alturaLogo = 34;
   }
-  texto(p, MEMBRETE.nit, izq, MARGEN + alturaLogo + 5, f.negrita, 9);
+  if (membrete.titular) {
+    texto(p, cabe(membrete.titular, f.negrita, 9, 180), izq, MARGEN + alturaLogo + 5, f.negrita, 9);
+    alturaLogo += 11;
+  }
+  texto(p, membrete.nit, izq, MARGEN + alturaLogo + 5, f.negrita, 9);
 
   const xDatos = izq + 190;
   let arriba = MARGEN + 2;
   // Un dato vacío (p. ej. el correo aún sin definir) no deja una viñeta suelta.
-  for (const dato of [MEMBRETE.direccion, MEMBRETE.correo, MEMBRETE.telefono, `Facebook e Instagram: ${MEMBRETE.redes}`].filter(Boolean)) {
+  for (const dato of [
+    membrete.direccion,
+    membrete.correo,
+    membrete.telefono,
+    membrete.redes && `Facebook e Instagram: ${membrete.redes}`,
+  ].filter(Boolean)) {
     vineta(p, xDatos, arriba);
     texto(p, dato, xDatos + 9, arriba, f.normal, 8.5);
     arriba += 12.5;
   }
   arriba += 3;
-  for (const servicio of MEMBRETE.servicios) {
+  for (const servicio of membrete.servicios) {
     texto(p, servicio, xDatos, arriba, f.cursiva, 7.5, TINTA_SUAVE);
     arriba += 10;
   }

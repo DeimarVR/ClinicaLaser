@@ -29,6 +29,11 @@ interface Medico {
   whatsappPhoneId?: string | null;
   whatsappNumber?: string | null;
   whatsappNotifyPhone?: string | null;
+  billingName?: string | null;
+  billingDocument?: string | null;
+  billingAddress?: string | null;
+  billingPhone?: string | null;
+  billingEmail?: string | null;
 }
 
 interface NumeroDeMeta {
@@ -308,12 +313,120 @@ function TarjetaDelMedico({
           )}
       </div>
 
+      <DatosDelMedico medico={medico} onCambio={onCambio} />
+
       {aviso && (
         <p className={`mt-4 text-sm ${aviso.bien ? 'text-leaf-700' : 'text-red-700'}`} role="status">
           {aviso.texto}
         </p>
       )}
     </section>
+  );
+}
+
+/** Su nombre y los datos que salen en sus facturas (28/12): cada médico factura por su cuenta. */
+function DatosDelMedico({ medico, onCambio }: { medico: Medico; onCambio: () => Promise<void> }) {
+  const [abierto, setAbierto] = useState(false);
+  const [datos, setDatos] = useState({
+    name: medico.name,
+    billingName: medico.billingName ?? '',
+    billingDocument: medico.billingDocument ?? '',
+    billingAddress: medico.billingAddress ?? '',
+    billingPhone: medico.billingPhone ?? '',
+    billingEmail: medico.billingEmail ?? '',
+  });
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState<{ bien: boolean; texto: string } | null>(null);
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setGuardando(true);
+    setAviso(null);
+    try {
+      await api.put(`/api/medicos/${medico.id}`, {
+        name: datos.name.trim(),
+        billingName: datos.billingName.trim() || null,
+        billingDocument: datos.billingDocument.trim() || null,
+        billingAddress: datos.billingAddress.trim() || null,
+        billingPhone: datos.billingPhone.trim() || null,
+        billingEmail: datos.billingEmail.trim() || null,
+      });
+      await onCambio();
+      setAbierto(false);
+      setAviso({ bien: true, texto: 'Guardado.' });
+    } catch (fallo) {
+      setAviso({ bien: false, texto: mensajeDe(fallo) });
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const campos: Array<[keyof typeof datos, string, string]> = [
+    ['name', 'Cómo se muestra en el panel y a los pacientes', 'Dr. Nombre Apellido'],
+    ['billingName', 'Nombre en la factura', 'Como está en el RUT'],
+    ['billingDocument', 'NIT', '123456789-0'],
+    ['billingAddress', 'Dirección', 'Carrera 35 # 17-68, tercer piso'],
+    ['billingPhone', 'Teléfono (opcional)', '300 123 4567'],
+    ['billingEmail', 'Correo (opcional)', 'correo@ejemplo.com'],
+  ];
+
+  return (
+    <div className="mt-5 border-t border-line pt-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Datos para sus facturas</p>
+          <p className="text-muted">
+            {medico.billingName || medico.billingDocument
+              ? [medico.billingName, medico.billingDocument && `NIT ${medico.billingDocument}`, medico.billingAddress]
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'Sin llenar: sus facturas salen con los datos del centro.'}
+          </p>
+        </div>
+        {!abierto && (
+          <button type="button" onClick={() => setAbierto(true)} className="btn-outline px-3 py-1.5 text-xs">
+            Editar
+          </button>
+        )}
+      </div>
+
+      {abierto && (
+        <form onSubmit={(e) => void guardar(e)} className="mt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {campos.map(([clave, rotulo, ejemplo]) => (
+              <div key={clave}>
+                <label htmlFor={`${clave}-${medico.id}`} className="field-label">
+                  {rotulo}
+                </label>
+                <input
+                  id={`${clave}-${medico.id}`}
+                  className="field"
+                  type={clave === 'billingEmail' ? 'email' : 'text'}
+                  autoComplete="off"
+                  required={clave === 'name'}
+                  placeholder={ejemplo}
+                  value={datos[clave]}
+                  onChange={(e) => setDatos((d) => ({ ...d, [clave]: e.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button type="submit" disabled={guardando} className="btn-primary px-4 py-2 text-sm disabled:opacity-50">
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+            <button type="button" onClick={() => setAbierto(false)} className="btn-outline px-4 py-2 text-sm">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      {aviso && (
+        <p className={`mt-3 ${aviso.bien ? 'text-leaf-700' : 'text-red-700'}`} role="status">
+          {aviso.texto}
+        </p>
+      )}
+    </div>
   );
 }
 

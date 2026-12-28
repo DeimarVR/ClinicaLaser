@@ -1,5 +1,5 @@
 import { SITE } from '@/lib/config';
-import { MEMBRETE, TITULOS, claveFecha, numeroFormateado, partesFecha, pesos } from '@/lib/facturacion';
+import { membreteDe, TITULOS, claveFecha, numeroFormateado, partesFecha, pesos, type MedicoDeLaFactura } from '@/lib/facturacion';
 
 /**
  * EL CORREO QUE ACOMPAÑA A LA FACTURA (18/11). El primero era tres líneas de
@@ -37,6 +37,7 @@ export interface DatosDelCorreo {
   total: number;
   deposit: number;
   balance: number;
+  professional?: MedicoDeLaFactura | null;
 }
 
 export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: string; texto: string } {
@@ -47,7 +48,8 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
   const nombre = saludo ? saludo.charAt(0).toUpperCase() + saludo.slice(1).toLowerCase() : '';
   const { dia, mes, anio } = partesFecha(claveFecha(typeof doc.issueDate === 'string' ? doc.issueDate : doc.issueDate.toISOString()));
   const fecha = `${dia}/${mes}/${anio}`;
-  const whatsapp = `https://wa.me/57${MEMBRETE.telefono}`;
+  const membrete = membreteDe(doc.professional);
+  const whatsapp = `https://wa.me/57${membrete.telefono}`;
   const sitio = urlDelSitio();
 
   const asunto = `${esFactura ? 'Su factura' : 'Su cotización'} ${numero} · Clinilaser`;
@@ -97,9 +99,10 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
     `</td></tr>` +
     /* Pie */
     `<tr><td style="padding:18px 32px 24px;background:#F8FAFC;border-top:1px solid #E1E5EB;font-size:12px;line-height:1.6;color:${SUAVE};">` +
-    `<strong style="color:${TINTA};">Clinilaser</strong> · ${escapar(MEMBRETE.eslogan)}<br>` +
-    `${escapar(MEMBRETE.direccion)}, Pasto<br>` +
-    `Tel. y WhatsApp ${MEMBRETE.telefono} · <a href="${sitio}" style="color:${VERDE};text-decoration:none;">${escapar(new URL(sitio).host)}</a> · ${escapar(MEMBRETE.redes)}` +
+    `<strong style="color:${TINTA};">Clinilaser</strong> · ${escapar(membrete.eslogan)}<br>` +
+    `${membrete.titular ? `${escapar(membrete.titular)} · ${escapar(membrete.nit)}<br>` : ''}` +
+    `${escapar(membrete.direccion)}, Pasto<br>` +
+    `Tel. y WhatsApp ${membrete.telefono} · <a href="${sitio}" style="color:${VERDE};text-decoration:none;">${escapar(new URL(sitio).host)}</a>${membrete.redes ? ` · ${escapar(membrete.redes)}` : ''}` +
     `</td></tr>` +
     `</table></td></tr></table></body></html>`;
 
@@ -108,7 +111,7 @@ export function correoDeLaFactura(doc: DatosDelCorreo): { asunto: string; html: 
     `Gracias por confiar en nosotros. Le enviamos ${cual} ${numero} del ${fecha} por $ ${pesos(doc.total)}` +
     `${esFactura && doc.deposit > 0 ? ` (abonado $ ${pesos(doc.deposit)}, saldo $ ${pesos(doc.balance)})` : ''}. ` +
     `La encuentra adjunta en PDF.\n\nSi tiene alguna pregunta, escríbanos por WhatsApp: ${whatsapp}\n\n` +
-    `Clinilaser · ${MEMBRETE.eslogan}\n${MEMBRETE.direccion}, Pasto\nTel. ${MEMBRETE.telefono} · ${sitio}`;
+    `Clinilaser · ${membrete.eslogan}\n${membrete.titular ? `${membrete.titular} · ${membrete.nit}\n` : ''}${membrete.direccion}, Pasto\nTel. ${membrete.telefono} · ${sitio}`;
 
   return { asunto, html, texto };
 }
