@@ -655,6 +655,7 @@ function ConectarSuCelular({
   const codigo = useRef<string | null>(null);
   const cuenta = useRef<{ wabaId: string | null; phoneId: string | null } | null>(null);
   const enviado = useRef(false);
+  const intentoActual = useRef(0);
 
   useEffect(() => {
     if (!estado.appId) return;
@@ -722,32 +723,50 @@ function ConectarSuCelular({
     setFase('en-meta');
     codigo.current = null;
     cuenta.current = null;
-    window.FB.login(
-      (respuesta) => {
-        const c = respuesta.authResponse?.code;
-        if (!c) {
+    /*
+     * Se mira si Chrome dejó abrir la ventana. Si la bloquea, Meta no avisa y la
+     * tarjeta se quedaba en «Terminando en Meta…» para siempre (28/12).
+     */
+    const intento = (intentoActual.current += 1);
+    const abrirDeVerdad = window.open;
+    let ventana: Window | null | undefined;
+    window.open = (...args: Parameters<typeof window.open>) => (ventana = abrirDeVerdad.apply(window, args));
+    const alTerminar = (respuesta: { authResponse?: { code?: string } | null }) => {
+      /* Una ventana de un intento anterior ya no cuenta. */
+      if (intento !== intentoActual.current) return;
+      const c = respuesta.authResponse?.code;
+      if (!c) {
+        setFase('listo');
+        setError((actual) => actual ?? 'No se terminó la conexión en Meta. Puedes volver a intentarlo.');
+        return;
+      }
+      codigo.current = c;
+      void guardarSiEstaTodo();
+      /* La cuenta llega por mensaje casi siempre antes; si no llega, se avisa en vez de quedarse esperando. */
+      window.setTimeout(() => {
+        if (codigo.current && !cuenta.current?.wabaId) {
+          codigo.current = null;
           setFase('listo');
-          setError((actual) => actual ?? 'No se terminó la conexión en Meta. Puedes volver a intentarlo.');
-          return;
+          setError('Meta no dijo qué cuenta se conectó. Vuelve a abrir Meta e inténtalo otra vez.');
         }
-        codigo.current = c;
-        void guardarSiEstaTodo();
-        /* La cuenta llega por mensaje casi siempre antes; si no llega, se avisa en vez de quedarse esperando. */
-        window.setTimeout(() => {
-          if (codigo.current && !cuenta.current?.wabaId) {
-            codigo.current = null;
-            setFase('listo');
-            setError('Meta no dijo qué cuenta se conectó. Vuelve a abrir Meta e inténtalo otra vez.');
-          }
-        }, 10_000);
-      },
-      {
+      }, 10_000);
+    };
+    try {
+      window.FB.login(alTerminar, {
         config_id: estado.configId,
         response_type: 'code',
         override_default_response_type: true,
         extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
-      },
-    );
+      });
+    } finally {
+      window.open = abrirDeVerdad;
+    }
+    if (ventana === null) {
+      setFase('listo');
+      setError(
+        'Chrome bloqueó la ventana de Meta. Toque el aviso de ventana bloqueada, al final de la barra de direcciones, escoja «Permitir siempre» y vuelva a abrirla.',
+      );
+    }
   }
 
   return (
@@ -765,15 +784,20 @@ function ConectarSuCelular({
       </ul>
 
       {error && <p className="mt-3 text-red-700">{error}</p>}
+      {fase === 'en-meta' && (
+        <p className="mt-3 rounded-2xl bg-brand-50 px-4 py-3" role="status">
+          Siga en la ventana de Facebook que se abrió. Si no la ve, búsquela detrás de esta o ábrala de nuevo.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={fase !== 'listo'}
+          disabled={fase !== 'listo' && fase !== 'en-meta'}
           onClick={abrirMeta}
           className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
         >
-          {fase === 'cargando' && !error ? 'Preparando…' : fase === 'en-meta' ? 'Terminando en Meta…' : fase === 'guardando' ? 'Conectando…' : 'Abrir Meta para conectar'}
+          {fase === 'cargando' && !error ? 'Preparando…' : fase === 'en-meta' ? 'Abrir Meta otra vez' : fase === 'guardando' ? 'Conectando…' : 'Abrir Meta para conectar'}
         </button>
         <button type="button" onClick={onCancelar} className="btn-outline px-4 py-2 text-sm">
           Cancelar
