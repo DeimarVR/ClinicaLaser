@@ -11,7 +11,7 @@ import {
   whatsappEnPalabras,
 } from '@/lib/mensajesCita';
 import { getToken, recordTokenError } from './tokenStore';
-import { phoneIdDeSalida, tokenDeLaLinea, whatsappDelCentro } from '../modules/whatsapp/lineas';
+import { numerosDeLosMedicos, phoneIdDeSalida, tokenDeLaLinea, whatsappDelCentro } from '../modules/whatsapp/lineas';
 
 const log = createLogger('whatsapp');
 
@@ -885,7 +885,8 @@ export async function getStatus() {
     configured: whatsappConfigured,
     /** El mensaje de Meta tal cual, que es el que dice qué arreglar. */
     lastError: token?.lastError ?? null,
-    clinicNumber: whatsappDelCentro(),
+    /* Uno por médico: antes salía un solo número, y podía ser el viejo del centro (28/12). */
+    medicos: await numerosDeLosMedicos(),
     apiVersion: env.WHATSAPP_API_VERSION,
     templates: {
       confirmation: env.WHATSAPP_TEMPLATE_CONFIRMATION ?? null,

@@ -189,6 +189,16 @@ export async function enLaLineaDelMedico<T>(medicoId: string | null | undefined,
   return conLinea(await lineaDelMedico(medicoId), fn);
 }
 
+/** El número de cada médico, para mostrarlo. Nulo si ese médico todavía no conecta el suyo. */
+export async function numerosDeLosMedicos(): Promise<Array<{ etiqueta: string; numero: string | null }>> {
+  const [medicos, doctora] = await Promise.all([listarMedicos(), medicoPorDefecto()]);
+  return medicos.map((m) => {
+    const suya = m.id === doctora?.id || Boolean(m.whatsappPhoneId);
+    const linea = suya ? lineaDe(m, doctora) : null;
+    return { etiqueta: m.label || m.name, numero: linea?.phoneId ? linea.numero : null };
+  });
+}
+
 /** El médico de una cita: el del tratamiento, y si no tiene, la doctora. */
 export async function medicoDeLaCita(citaId: string | null | undefined): Promise<string | null> {
   if (!citaId) return null;

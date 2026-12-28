@@ -11,6 +11,7 @@ import {
   lineaDeLaCita,
   lineaDelMedico,
   lineaDelPhoneId,
+  numerosDeLosMedicos,
   paraLaLinea,
   partirClave,
 } from '../src/server/modules/whatsapp/lineas.ts';
@@ -351,6 +352,8 @@ async function main() {
   olvidarMedicos();
   olvidar();
   ok(!(await hayVariasLineas()), 'una sola línea otra vez');
+  const sinDoctor = await numerosDeLosMedicos();
+  ok(sinDoctor.filter((m) => m.numero).length === 1, 'Integraciones: sin conectar, el doctor no muestra el número de la doctora', JSON.stringify(sinDoctor));
   aMeta.length = 0;
   await sendText(PACIENTE, 'prueba');
   ok(aMeta.length === 1 && aMeta[0].url.includes('/PHONE_DOCTORA/'), 'lo que se manda sin línea sale por el de la doctora');

@@ -327,7 +327,8 @@ export interface IntegrationsStatus {
     configured: boolean;
     /** Lo último que respondió Meta cuando un envío falló. */
     lastError: string | null;
-    clinicNumber: string;
+    /** El número de cada médico; nulo si todavía no lo conecta. */
+    medicos: Array<{ etiqueta: string; numero: string | null }>;
     apiVersion: string;
     templates: { confirmation: string | null; reminder: string | null };
     deepLinksAvailable: boolean;

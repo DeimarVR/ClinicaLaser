@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
@@ -546,12 +547,26 @@ export default function IntegracionesPage() {
               </span>
               <div>
                 <h2 className="font-display text-xl">WhatsApp</h2>
-                <p className="text-sm text-muted">{formatPhone(whatsapp.clinicNumber)}</p>
+                <p className="text-sm text-muted">Cada médico tiene su número</p>
               </div>
             </div>
 
-            <StatusPill connected={whatsapp.configured} configured />
+            <Link href="/admin/configuracion/medicos" className="btn-outline px-4 py-2 text-sm">
+              Conectar o cambiar un número
+            </Link>
           </div>
+
+          <ul className="mt-6 divide-y divide-line rounded-2xl border border-line text-sm">
+            {whatsapp.medicos.map((m) => (
+              <li key={m.etiqueta} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <span>
+                  <strong>{m.etiqueta}</strong>{' '}
+                  <span className="text-muted">{m.numero ? formatPhone(m.numero) : 'Todavía no tiene su número'}</span>
+                </span>
+                <StatusPill connected={whatsapp.configured && Boolean(m.numero)} configured />
+              </li>
+            ))}
+          </ul>
 
           <div className="mt-6 space-y-3 text-sm leading-relaxed">
             <p className="flex items-start gap-2 rounded-2xl bg-brand-50 px-5 py-4 text-brand-900">
