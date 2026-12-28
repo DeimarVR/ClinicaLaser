@@ -724,7 +724,7 @@ function ConectarSuCelular({
     codigo.current = null;
     cuenta.current = null;
     /*
-     * Se mira si Chrome dejó abrir la ventana. Si la bloquea, Meta no avisa y la
+     * Se mira si el navegador dejó abrir la ventana. Si él o un bloqueador de anuncios la bloquea, Meta no avisa y la
      * tarjeta se quedaba en «Terminando en Meta…» para siempre (28/12).
      */
     const intento = (intentoActual.current += 1);
@@ -764,7 +764,7 @@ function ConectarSuCelular({
     if (ventana === null) {
       setFase('listo');
       setError(
-        'Chrome bloqueó la ventana de Meta. Toque el aviso de ventana bloqueada, al final de la barra de direcciones, escoja «Permitir siempre» y vuelva a abrirla.',
+        'El navegador bloqueó la ventana de Meta. Si usa un bloqueador de anuncios (o Brave), páuselo para esta página, recárguela y vuelva a abrirla. Si no, permita las ventanas emergentes de este sitio.',
       );
     }
   }
