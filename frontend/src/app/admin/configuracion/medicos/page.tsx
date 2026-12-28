@@ -21,6 +21,7 @@ import { confirmar } from '@/components/admin/Dialogo';
 
 interface Medico {
   id: string;
+  slug: string;
   name: string;
   label: string;
   specialty: string;
@@ -98,8 +99,9 @@ export default function MedicosPage() {
 
   const cargar = useCallback(async () => {
     try {
-      const datos = await api.get<{ items: Medico[] }>('/api/medicos');
-      setMedicos(datos.items);
+      const datos = await api.get<{ propio: string | null; items: Medico[] }>('/api/medicos');
+      /* Quien es de un solo médico ve la tarjeta de ese médico: la otra no la puede cambiar. */
+      setMedicos(datos.propio ? datos.items.filter((m) => m.slug === datos.propio) : datos.items);
       setError(null);
     } catch (fallo) {
       setError(mensajeDe(fallo));
@@ -238,13 +240,16 @@ function TarjetaDelMedico({
                   {conexion ? 'Volver a conectar su celular' : 'Conectar el WhatsApp de su celular'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setConectando('pin')}
-                className={`${conectado || (coexistencia?.disponible && !medico.isDefault) ? 'btn-outline' : 'btn-primary'} px-4 py-2 text-sm`}
-              >
-                {conectado ? 'Cambiar su número' : 'Conectar su número'}
-              </button>
+              {/* El del PIN deja el número solo en el sistema, sin celular: al doctor no se le ofrece si puede conectar el suyo. */}
+              {(medico.isDefault || coexistencia?.disponible === false) && (
+                <button
+                  type="button"
+                  onClick={() => setConectando('pin')}
+                  className={`${conectado ? 'btn-outline' : 'btn-primary'} px-4 py-2 text-sm`}
+                >
+                  {conectado ? 'Cambiar su número' : 'Conectar su número'}
+                </button>
+              )}
             </div>
           )}
           {conectando === null && !medico.isDefault && coexistencia && !coexistencia.disponible && (

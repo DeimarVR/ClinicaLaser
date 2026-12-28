@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { api, clearToken, getToken } from '@/lib/apiClient';
+import { api, clearToken, getToken, setToken } from '@/lib/apiClient';
 import type { AdminUser } from '@/lib/types';
 
 interface AuthGuardProps {
@@ -34,7 +34,9 @@ export function AuthGuard({ children, volver }: AuthGuardProps) {
       }
 
       try {
-        const data = await api.get<{ user: AdminUser }>('/api/auth/me');
+        const data = await api.get<{ user: AdminUser; token?: string }>('/api/auth/me');
+        /* Le cambiaron el permiso con la sesión abierta: se sigue con el nuevo. */
+        if (data.token) setToken(data.token);
         if (!cancelled) {
           setUser(data.user);
           setChecking(false);

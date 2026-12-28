@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
-import { body, requireAuth, route } from '@/server/http';
+import { body, requireAuth, route, signToken } from '@/server/http';
 import { firmaSchema } from '@/app/api/usuarios/esquema';
 import { esDeSoporte } from '@/server/modules/calidad/calidad.service';
 
@@ -18,6 +18,7 @@ export const GET = route(async (req) => {
       email: true,
       fullName: true,
       role: true,
+      active: true,
       lastLoginAt: true,
       signature: true,
       professional: { select: { name: true, specialty: true } },
@@ -25,7 +26,18 @@ export const GET = route(async (req) => {
   });
   if (!user) throw HttpError.unauthorized('El usuario ya no existe');
 
-  return { user: { ...user, soporte: esDeSoporte(user.email) } };
+  const { active, ...suyo } = user;
+  /*
+   * El permiso viaja dentro del token, así que quien ya estaba adentro cuando se
+   * lo cambiaron seguía con el anterior hasta volver a entrar (28/12: «Tu rol no
+   * tiene permiso» con el permiso ya puesto). Si cambió, va un token al día.
+   */
+  const token =
+    active && user.role !== sesion.role
+      ? signToken({ sub: user.id, email: user.email, role: user.role, fullName: user.fullName })
+      : undefined;
+
+  return { user: { ...suyo, soporte: esDeSoporte(user.email) }, ...(token ? { token } : {}) };
 });
 
 /**

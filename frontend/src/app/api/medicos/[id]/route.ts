@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/server/lib/prisma';
 import { HttpError } from '@/server/lib/httpError';
 import { body, requireRole, route } from '@/server/http';
-import { leerHorario, olvidarMedicos } from '@/server/modules/medicos/medicos.service';
+import { exigirQueSeaSuMedico, leerHorario, olvidarMedicos } from '@/server/modules/medicos/medicos.service';
 import { normalizePhone } from '@/server/lib/phone';
 
 export const runtime = 'nodejs';
@@ -54,7 +54,7 @@ const medicoSchema = z.object({
  * dos series que nadie sabría conciliar.
  */
 export const PUT = route<Ctx>(async (req, { params }) => {
-  requireRole(req, Role.ADMIN);
+  await exigirQueSeaSuMedico(requireRole(req, Role.ADMIN), params.id);
   const datos = await body(req, medicoSchema);
   const existente = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!existente) throw HttpError.notFound('Ese médico no existe');

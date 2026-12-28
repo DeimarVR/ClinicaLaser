@@ -5,7 +5,7 @@ import { HttpError } from '@/server/lib/httpError';
 import { body, requireRole, route } from '@/server/http';
 import { env } from '@/server/config/env';
 import { lineaDelMedico } from '@/server/modules/whatsapp/lineas';
-import { olvidarMedicos } from '@/server/modules/medicos/medicos.service';
+import { exigirQueSeaSuMedico, olvidarMedicos } from '@/server/modules/medicos/medicos.service';
 import { conectarNumero, numerosDeLaCuenta } from '@/server/modules/whatsapp/numerosDeMeta';
 import { desconectar } from '@/server/modules/whatsapp/coexistencia';
 
@@ -34,7 +34,7 @@ const esquema = z.object({
  * sus chats de antes están guardados con él.
  */
 export const POST = route<Ctx>(async (req, { params }) => {
-  requireRole(req, Role.ADMIN);
+  await exigirQueSeaSuMedico(requireRole(req, Role.ADMIN), params.id);
   const { phoneId, pin } = await body(req, esquema);
   const medico = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
@@ -65,7 +65,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
 
 /** Quitarle la línea: lo suyo vuelve a contestarse por el número de la doctora; y ella, por el que tenía antes. */
 export const DELETE = route<Ctx>(async (req, { params }) => {
-  requireRole(req, Role.ADMIN);
+  await exigirQueSeaSuMedico(requireRole(req, Role.ADMIN), params.id);
   const medico = await prisma.professional.findUnique({ where: { id: params.id } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
   /* Si estaba conectado con coexistencia: Meta deja de mandarnos lo del número y su token se borra. */

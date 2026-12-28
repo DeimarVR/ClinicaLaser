@@ -180,6 +180,12 @@ export async function medicoDelUsuario(userId: string): Promise<string | null> {
   return medicoId;
 }
 
+/** Quien es de un solo médico no cambia el WhatsApp del otro, aunque sea administración (28/12). */
+export async function exigirQueSeaSuMedico(sesion: AuthPayload, medicoId: string): Promise<void> {
+  const propio = await medicoDelUsuario(sesion.sub);
+  if (propio && propio !== medicoId) throw HttpError.forbidden('Tu usuario solo puede cambiar lo de su médico.');
+}
+
 /**
  * De qué médico pide ver esta petición. Null = de todos.
  *

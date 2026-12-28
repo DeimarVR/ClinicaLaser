@@ -10,6 +10,8 @@ import { atenderEntrantes } from '../src/server/modules/bot/whatsapp.ts';
 import { BIENVENIDA, soloSaludo } from '../src/server/modules/bot/bienvenida.ts';
 import { sendText } from '../src/server/services/whatsapp.ts';
 import { clinicInfo } from '../src/server/consultas.ts';
+import { GET as miCuenta } from '../src/app/api/auth/me/route.ts';
+import { POST as coexistencia } from '../src/app/api/medicos/[id]/whatsapp/coexistencia/route.ts';
 import { DELETE as quitarNumero, POST as conectarNumero } from '../src/app/api/medicos/[id]/whatsapp/route.ts';
 import { GET as numerosDeMeta } from '../src/app/api/medicos/whatsapp/numeros/route.ts';
 import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
@@ -38,6 +40,7 @@ function ok(cond: boolean, texto: string, extra = '') {
 }
 
 env.JWT_SECRET = 'prueba';
+env.JWT_EXPIRES_IN = '7d';
 env.WHATSAPP_PHONE_NUMBER_ID = '31400000000';
 env.WHATSAPP_ACCESS_TOKEN = 'token-de-prueba';
 env.WHATSAPP_BUSINESS_ACCOUNT_ID = '99900000000';
@@ -232,6 +235,21 @@ async function main() {
   const cambio = await cambiarUsuario(pedido('/x', admin.id, { metodo: 'PUT', cuerpo: { professionalId: 'prof_doctora' } }), { params: { id: recepcion.id } });
   ok(cambio.status === 200 && (await prisma.user.findUnique({ where: { id: recepcion.id } }))?.professionalId === 'prof_doctora', 'a un usuario que ya existe se le asigna su médico');
   ok((await cambiarUsuario(pedido('/x', admin.id, { metodo: 'PUT', cuerpo: { role: 'RECEPCION' } }), { params: { id: admin.id } })).status === 422, 'uno mismo no se cambia el acceso');
+
+  console.log('\n— Administración, pero solo de un médico');
+  await prisma.user.update({ where: { id: recepcion.id }, data: { role: 'ADMIN', professionalId: 'prof_doctor' } });
+  olvidarUsuarioMedico(recepcion.id);
+  const quitar = await quitarNumero(pedido('/x', recepcion.id, { metodo: 'DELETE' }), { params: { id: 'prof_doctora' } });
+  ok(quitar.status === 403, 'no le puede quitar el número a la doctora');
+  const aLaDoctora = await coexistencia(pedido('/x', recepcion.id, { metodo: 'POST', cuerpo: {} }), { params: { id: 'prof_doctora' } });
+  ok(aLaDoctora.status === 403, 'ni conectarle otro');
+  const elSuyo = await coexistencia(pedido('/x', recepcion.id, { metodo: 'POST', cuerpo: {} }), { params: { id: 'prof_doctor' } });
+  ok(elSuyo.status === 422, 'al doctor sí lo puede conectar (aquí solo faltan los datos de Meta)', String(elSuyo.status));
+  const deAntes = jwt.sign({ sub: recepcion.id, role: 'RECEPCION', email: 'a@b.co', fullName: 'x' }, 'prueba');
+  const yo = (await (await miCuenta(new NextRequest('http://x/api/auth/me', { headers: { authorization: `Bearer ${deAntes}` } }), undefined as never)).json()) as { token?: string };
+  ok(Boolean(yo.token) && (jwt.verify(yo.token!, 'prueba') as { role: string }).role === 'ADMIN', 'si le cambian el permiso con la sesión abierta, recibe un token al día', JSON.stringify(yo));
+  const igual = (await (await miCuenta(pedido('/api/auth/me', recepcion.id), undefined as never)).json()) as { token?: string };
+  ok(!igual.token, 'si no cambió, no se le da otro');
 
   console.log('\n— Volver atrás');
   await quitarNumero(pedido('/x', admin.id, { metodo: 'DELETE' }), { params: { id: 'prof_doctora' } });
