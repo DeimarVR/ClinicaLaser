@@ -135,10 +135,12 @@ export interface DatosDelRegistro {
   medicoId: string;
   /** El código de un solo uso que devolvió el registro de Meta. */
   codigo: string;
-  /** La cuenta de WhatsApp del número (la manda el registro al terminar). */
-  wabaId: string;
+  /** La cuenta de WhatsApp del número. La manda el registro al terminar; si no llegó, se saca del token. */
+  wabaId?: string | null;
   /** El número, si el registro lo mandó. Con coexistencia a veces no viene. */
   phoneId?: string | null;
+  /** La dirección desde la que se está conectando: a esa, que está respondiendo, le manda Meta los mensajes. */
+  sitio?: string;
 }
 
 export interface ResultadoDeConexion {
@@ -153,6 +155,18 @@ interface NumeroDeLaCuenta {
   verified_name?: string;
   platform_type?: string;
   is_on_biz_app?: boolean;
+}
+
+/** Las cuentas de WhatsApp a las que llega este token: las que se escogieron en el registro. */
+async function cuentasDelToken(token: string): Promise<string[]> {
+  const r = await pedir<{ data?: { granular_scopes?: Array<{ scope: string; target_ids?: string[] }> } }>(
+    `${env.WHATSAPP_PROVEEDOR_APP_ID}|${env.WHATSAPP_PROVEEDOR_APP_SECRET}`,
+    `debug_token?input_token=${encodeURIComponent(token)}`,
+  );
+  const ids = (r.data?.granular_scopes ?? [])
+    .filter((g) => g.scope === 'whatsapp_business_management' || g.scope === 'whatsapp_business_messaging')
+    .flatMap((g) => g.target_ids ?? []);
+  return [...new Set(ids)];
 }
 
 export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<ResultadoDeConexion> {
@@ -170,12 +184,26 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
   /* 1. El token del número. */
   const token = await canjearCodigo(datos.codigo);
 
-  /* 2. Cuál es el número: el que dijo el registro, o el único de la cuenta. */
-  const { data: numeros = [] } = await pedir<{ data?: NumeroDeLaCuenta[] }>(
-    token,
-    `${datos.wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,platform_type,is_on_biz_app`,
-  );
-  const elegido = datos.phoneId ? numeros.find((n) => n.id === datos.phoneId) : numeros.length === 1 ? numeros[0] : undefined;
+  /*
+   * 2. Cuál es el número: el que dijo el registro; si no, el único de la cuenta
+   * o el único que sigue en un celular. Con dudas no se adivina: se avisa.
+   */
+  const numeros: Array<NumeroDeLaCuenta & { wabaId: string }> = [];
+  for (const wabaId of datos.wabaId ? [datos.wabaId] : await cuentasDelToken(token)) {
+    const { data = [] } = await pedir<{ data?: NumeroDeLaCuenta[] }>(
+      token,
+      `${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,platform_type,is_on_biz_app`,
+    );
+    numeros.push(...data.map((n) => ({ ...n, wabaId })));
+  }
+  const enCelular = numeros.filter((n) => n.is_on_biz_app);
+  const elegido = datos.phoneId
+    ? numeros.find((n) => n.id === datos.phoneId)
+    : numeros.length === 1 && (datos.wabaId || numeros[0].is_on_biz_app)
+      ? numeros[0]
+      : enCelular.length === 1
+        ? enCelular[0]
+        : undefined;
   if (!elegido) {
     throw HttpError.unprocessable(
       numeros.length > 1
@@ -183,6 +211,7 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
         : 'Meta no encontró el número en la cuenta que se conectó. Vuelve a intentarlo.',
     );
   }
+  const { wabaId } = elegido;
   const otro = await prisma.professional.findFirst({ where: { whatsappPhoneId: elegido.id, NOT: { id: medico.id } } });
   if (otro) throw HttpError.conflict(`Ese número ya es la línea de ${otro.label.toLowerCase()}.`);
   /* Si antes tenía otro número conectado así, esa conexión se suelta. */
@@ -195,10 +224,10 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
    * `override_callback_uri` Meta manda lo de ESTA cuenta a Clinilaser, y antes
    * de mandar nada comprueba la dirección con la contraseña del webhook.
    */
-  await pedir(token, `${datos.wabaId}/subscribed_apps`, {
+  await pedir(token, `${wabaId}/subscribed_apps`, {
     method: 'POST',
     body: JSON.stringify({
-      override_callback_uri: new URL('/api/whatsapp/webhook', env.PUBLIC_WEB_URL).toString(),
+      override_callback_uri: new URL('/api/whatsapp/webhook', datos.sitio?.startsWith('https://') ? datos.sitio : env.PUBLIC_WEB_URL).toString(),
       verify_token: env.WHATSAPP_VERIFY_TOKEN,
     }),
   });
@@ -208,7 +237,7 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
   const antes = await conexionDe(elegido.id);
   const conexion: Conexion = {
     phoneId: elegido.id,
-    wabaId: datos.wabaId,
+    wabaId,
     medicoId: medico.id,
     modo: 'coexistencia',
     numero: numero || null,

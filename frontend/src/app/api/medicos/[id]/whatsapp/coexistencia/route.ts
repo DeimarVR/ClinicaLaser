@@ -15,7 +15,8 @@ const idDeMeta = z.string().trim().regex(/^\d{5,30}$/, 'Ese identificador no es 
 const conectar = z.object({
   /** El código de un solo uso que devuelve el registro de Meta. Se cambia por el token aquí, nunca en el navegador. */
   codigo: z.string().trim().min(10).max(2000),
-  wabaId: idDeMeta,
+  /** La cuenta. Si la ventana de Meta no la dijo, se saca del token. */
+  wabaId: idDeMeta.nullish(),
   phoneId: idDeMeta.nullish(),
 });
 
@@ -26,7 +27,13 @@ const conectar = z.object({
 export const POST = route<Ctx>(async (req, { params }) => {
   await exigirQueSeaSuMedico(requireRole(req, Role.ADMIN), params.id);
   const datos = await body(req, conectar);
-  const r = await conectarConCoexistencia({ medicoId: params.id, codigo: datos.codigo, wabaId: datos.wabaId, phoneId: datos.phoneId });
+  const r = await conectarConCoexistencia({
+    medicoId: params.id,
+    codigo: datos.codigo,
+    wabaId: datos.wabaId,
+    phoneId: datos.phoneId,
+    sitio: req.nextUrl.origin,
+  });
   return { ok: true, numero: r.numero, nombre: r.nombre, conexion: sinToken(r.conexion) };
 });
 

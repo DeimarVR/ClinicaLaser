@@ -62,6 +62,7 @@ interface Llamada {
 }
 const aMeta: Llamada[] = [];
 let salidas = 0;
+let otraEnCelular = false;
 const fetchDeVerdad = globalThis.fetch;
 globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) => {
   const url = String(entrada);
@@ -80,6 +81,12 @@ globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) =
       return new URL(url).searchParams.get('code') === 'CODIGO_BUENO_123'
         ? json({ access_token: 'TOKEN_DEL_DOCTOR' })
         : json({ error: { message: 'Invalid verification code format.' } }, 400);
+    }
+    if (url.includes('/debug_token')) {
+      return json({ data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: [WABA_DOCTOR, '900900900900'] }, { scope: 'whatsapp_business_messaging', target_ids: [WABA_DOCTOR] }] } });
+    }
+    if (url.includes('/900900900900/phone_numbers')) {
+      return json({ data: [{ id: '911911911911', display_phone_number: '+57 300 000 0000', verified_name: 'Otra', is_on_biz_app: otraEnCelular }] });
     }
     if (url.includes(`/${WABA_DOCTOR}/phone_numbers`)) {
       return json({ data: [{ id: PHONE_CELULAR, display_phone_number: '+57 324 855 8688', verified_name: 'Dr Prueba', is_on_biz_app: true }] });
@@ -195,6 +202,23 @@ async function main() {
     params: { id: 'prof_doctora' },
   });
   ok(doctora.status === 422, 'a la doctora no se le conecta así: se conecta con su botón', String(doctora.status));
+
+  /* La ventana de Meta no siempre dice la cuenta: entonces sale del token (28/12). */
+  const sinCuenta = () =>
+    conectar(pedido('https://clinicalaser.vercel.app/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: null, phoneId: null } }), {
+      params: { id: 'prof_doctor' },
+    });
+  otraEnCelular = true;
+  ok((await sinCuenta()).status === 422, 'sin la cuenta y con dos números en celular, no adivina');
+  otraEnCelular = false;
+  aMeta.length = 0;
+  ok((await sinCuenta()).status === 200, 'sin la cuenta, la saca del token y se conecta');
+  ok((await prisma.professional.findUnique({ where: { id: 'prof_doctor' } }))?.whatsappPhoneId === PHONE_CELULAR, 'y escoge el número que sigue en el celular');
+  ok(
+    aMeta.some((l) => l.url.includes(`/${WABA_DOCTOR}/subscribed_apps`) && l.cuerpo.override_callback_uri === 'https://clinicalaser.vercel.app/api/whatsapp/webhook'),
+    'y Meta manda lo suyo a la dirección desde la que se conectó',
+  );
+  await limpiar();
 
   aMeta.length = 0;
   const r = await conectar(pedido('/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: WABA_DOCTOR, phoneId: null } }), {

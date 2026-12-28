@@ -670,16 +670,16 @@ function ConectarSuCelular({
   }, [estado.appId, estado.version]);
 
   /* Se guarda cuando están las dos cosas: el código (llega al cerrar Meta) y la cuenta (llega por mensaje). */
-  const guardarSiEstaTodo = useCallback(async () => {
-    if (enviado.current || !codigo.current || !cuenta.current?.wabaId) return;
+  const guardarSiEstaTodo = useCallback(async (sinEsperarLaCuenta = false) => {
+    if (enviado.current || !codigo.current || (!cuenta.current?.wabaId && !sinEsperarLaCuenta)) return;
     enviado.current = true;
     setFase('guardando');
     setError(null);
     try {
       const r = await api.post<{ numero: string }>(`/api/medicos/${medico.id}/whatsapp/coexistencia`, {
         codigo: codigo.current,
-        wabaId: cuenta.current.wabaId,
-        phoneId: cuenta.current.phoneId,
+        wabaId: cuenta.current?.wabaId ?? null,
+        phoneId: cuenta.current?.phoneId ?? null,
       });
       await onListo(`Listo: el ${r.numero} ya es el WhatsApp ${delMedico(medico)}, y sigue en su celular.`);
     } catch (fallo) {
@@ -747,14 +747,10 @@ function ConectarSuCelular({
       }
       codigo.current = c;
       void guardarSiEstaTodo();
-      /* La cuenta llega por mensaje casi siempre antes; si no llega, se avisa en vez de quedarse esperando. */
+      /* La cuenta llega por mensaje casi siempre antes; si no llega, el servidor la saca del token. El código vence rápido. */
       window.setTimeout(() => {
-        if (codigo.current && !cuenta.current?.wabaId) {
-          codigo.current = null;
-          setFase('listo');
-          setError('Meta no dijo qué cuenta se conectó. Vuelve a abrir Meta e inténtalo otra vez.');
-        }
-      }, 10_000);
+        if (intento === intentoActual.current) void guardarSiEstaTodo(true);
+      }, 3_000);
     };
     try {
       window.FB.login(alTerminar, {
