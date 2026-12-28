@@ -11,6 +11,7 @@ import {
   whatsappEnPalabras,
 } from '@/lib/mensajesCita';
 import { getToken, recordTokenError } from './tokenStore';
+import { conexionDe } from '../modules/whatsapp/conexiones';
 import { numerosDeLosMedicos, phoneIdDeSalida, tokenDeLaLinea, whatsappDelCentro } from '../modules/whatsapp/lineas';
 
 const log = createLogger('whatsapp');
@@ -34,9 +35,9 @@ export interface SendResult {
   fallbackLink: string;
 }
 
-async function callCloudApi(payload: Record<string, unknown>): Promise<{ id?: string }> {
+async function callCloudApi(payload: Record<string, unknown>, porElNumero?: string): Promise<{ id?: string }> {
   /* Por la línea fijada (la del médico de la conversación o de la cita); sin ninguna, la de la doctora. */
-  const phoneId = await phoneIdDeSalida();
+  const phoneId = porElNumero || (await phoneIdDeSalida());
   const url = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}/${phoneId}/messages`;
   const response = await fetch(url, {
     method: 'POST',
@@ -375,6 +376,12 @@ export function plantillasLlevanBoton(): boolean {
 export const VERSION_NUEVA: Record<string, string> = { recordatorio_cita: 'recordatorio_cita_usted' };
 
 /**
+ * ¿Falló por la plantilla (1320xx) o por la forma de pago (131042)? Meta la
+ * rechazó sin mandarla. Con cualquier otro fallo, repetir podría mandarla dos veces.
+ */
+const esDeLaPlantilla = (error: unknown) => /\b(1320\d\d|131042)\b/.test(String(error));
+
+/**
  * Envía una plantilla aprobada. Es lo correcto para el primer contacto,
  * porque fuera de la ventana de 24 h Meta solo acepta plantillas.
  */
@@ -446,7 +453,7 @@ export async function sendTemplate(
     });
   }
 
-  const mandar = (nombre: string) =>
+  const mandar = (nombre: string, porElNumero?: string) =>
     callCloudApi({
       /*
        * Las plantillas también van por `recipient` cuando no hay teléfono.
@@ -461,21 +468,41 @@ export async function sendTemplate(
         language: { code: languageCode },
         components: componentes.length ? componentes : undefined,
       },
-    });
+    }, porElNumero);
+
+  /* La versión nueva y, si Meta no la tiene aprobada, la de siempre. */
+  const mandarLaQueSirva = async (porElNumero?: string) => {
+    const nueva = VERSION_NUEVA[templateName];
+    if (!nueva) return mandar(templateName, porElNumero);
+    try {
+      return await mandar(nueva, porElNumero);
+    } catch (error) {
+      if (!esDeLaPlantilla(error)) throw error;
+      return mandar(templateName, porElNumero);
+    }
+  };
 
   try {
-    const nueva = VERSION_NUEVA[templateName];
     let result: { id?: string };
-    if (nueva) {
+    try {
+      result = await mandarLaQueSirva();
+    } catch (error) {
+      /*
+       * Un número recién conectado desde el celular tiene su propia cuenta, y
+       * Meta tarda en aprobarle las plantillas (o le falta la forma de pago).
+       * Mientras tanto el aviso sale por el número del centro, como salía antes
+       * de conectarlo: peor es que el paciente se quede sin recordatorio.
+       */
+      const delCentro = env.WHATSAPP_PHONE_NUMBER_ID;
+      const deSalida = await phoneIdDeSalida();
+      if (!delCentro || deSalida === delCentro || !(await conexionDe(deSalida)) || !esDeLaPlantilla(error)) throw error;
+      log.warn('la plantilla no sale por el número del médico; va por el del centro', { plantilla: templateName });
       try {
-        result = await mandar(nueva);
-      } catch (error) {
-        /* Solo si el problema es la plantilla: con otro fallo, repetir podría mandarla dos veces. */
-        if (!/\b1320\d\d\b/.test(String(error))) throw error;
-        result = await mandar(templateName);
+        result = await mandarLaQueSirva(delCentro);
+      } catch {
+        /* Si tampoco sale por ahí, el motivo que sirve es el del número del médico. */
+        throw error;
       }
-    } else {
-      result = await mandar(templateName);
     }
     return { sent: true, reason: 'Plantilla enviada', messageId: result.id, fallbackLink };
   } catch (error) {

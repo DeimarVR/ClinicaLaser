@@ -8,7 +8,7 @@ import { conLinea, lineaDelPhoneId } from '../src/server/modules/whatsapp/lineas
 import { olvidarConexiones } from '../src/server/modules/whatsapp/conexiones.ts';
 import { cifrar, descifrar } from '../src/server/lib/cifrado.ts';
 import { atenderEntrantes } from '../src/server/modules/bot/whatsapp.ts';
-import { sendText } from '../src/server/services/whatsapp.ts';
+import { sendTemplate, sendText } from '../src/server/services/whatsapp.ts';
 import { GET as estadoCoexistencia } from '../src/app/api/medicos/whatsapp/coexistencia/route.ts';
 import { POST as conectar, PATCH as reintentar } from '../src/app/api/medicos/[id]/whatsapp/coexistencia/route.ts';
 import { DELETE as quitarLinea } from '../src/app/api/medicos/[id]/whatsapp/route.ts';
@@ -63,6 +63,7 @@ interface Llamada {
 const aMeta: Llamada[] = [];
 let salidas = 0;
 let otraEnCelular = false;
+let falloDelDoctor = '';
 const fetchDeVerdad = globalThis.fetch;
 globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) => {
   const url = String(entrada);
@@ -105,6 +106,9 @@ globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) =
     }
     if (url.includes(`/${WABA_DOCTOR}/message_templates`)) {
       return metodo === 'GET' ? json({ data: [{ name: 'ya_esta', language: 'es' }] }) : json({ id: 'nueva', status: 'PENDING' });
+    }
+    if (falloDelDoctor && url.includes(`/${PHONE_CELULAR}/messages`)) {
+      return json({ error: { message: `(#${falloDelDoctor}) no`, code: Number(falloDelDoctor) } }, 400);
     }
     salidas += 1;
     return json({ messages: [{ id: `wamid.SALIDA${salidas}` }] });
@@ -201,7 +205,14 @@ async function main() {
   const doctora = await conectar(pedido('/api/medicos/prof_doctora/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: WABA_DOCTOR } }), {
     params: { id: 'prof_doctora' },
   });
-  ok(doctora.status === 422, 'a la doctora no se le conecta así: se conecta con su botón', String(doctora.status));
+  ok(doctora.status === 200, 'la doctora también conecta el de su celular (28/12)', String(doctora.status));
+  const doctoraDespues = await prisma.professional.findUnique({ where: { id: 'prof_doctora' } });
+  ok(doctoraDespues?.whatsappPhoneId === PHONE_CELULAR, 'y queda como su línea');
+  const ocupado = await conectar(pedido('/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'POST', cuerpo: { codigo: 'CODIGO_BUENO_123', wabaId: WABA_DOCTOR } }), {
+    params: { id: 'prof_doctor' },
+  });
+  ok(ocupado.status === 409, 'ese mismo número no se le puede dar al doctor', String(ocupado.status));
+  await limpiar();
 
   /* La ventana de Meta no siempre dice la cuenta: entonces sale del token (28/12). */
   const sinCuenta = () =>
@@ -264,6 +275,17 @@ async function main() {
   const porLaDoctora = aMeta.find((l) => l.url.includes('/PHONE_DOCTORA/messages'));
   ok(porElDoctor?.auth === 'Bearer TOKEN_DEL_DOCTOR', 'por la línea del doctor sale con SU token');
   ok(porLaDoctora?.auth === 'Bearer TOKEN_DEL_CENTRO', 'por la de la doctora, con el del centro');
+
+  console.log('\n— Sus plantillas todavía sin aprobar');
+  for (const [codigo, porElCentro] of [['132001', true], ['131042', true], ['131000', false]] as const) {
+    aMeta.length = 0;
+    falloDelDoctor = codigo;
+    const envio = await conLinea(await lineaDelPhoneId(PHONE_CELULAR), () => sendTemplate(PACIENTE, 'recordatorio_cita', ['Ana']));
+    const centro = aMeta.filter((l) => l.url.includes('/PHONE_DOCTORA/messages'));
+    ok(envio.sent === porElCentro && centro.length === (porElCentro ? 1 : 0), porElCentro ? `${codigo}: el recordatorio sale por el número del centro` : `${codigo}: con otro fallo no se repite`, JSON.stringify([envio.reason, centro.length]));
+    if (porElCentro) ok(centro[0]?.auth === 'Bearer TOKEN_DEL_CENTRO', 'con el token del centro');
+  }
+  falloDelDoctor = '';
 
   console.log('\n— Recién conectado, el bot está apagado');
   aMeta.length = 0;

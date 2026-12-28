@@ -4,6 +4,7 @@ import { prisma } from '@/server/lib/prisma';
 import { listarMedicos, medicoPorDefecto, medicoPorId, type Medico } from '@/server/modules/medicos/medicos.service';
 import { clasesNuestras } from '@/lib/conversacionWhatsapp';
 import { conexionDe } from './conexiones';
+import { numeroDelCentroEnMeta } from './numerosDeMeta';
 
 /**
  * LAS LÍNEAS DE WHATSAPP (26/12). Clinilaser son dos consultas en un mismo
@@ -190,12 +191,14 @@ export async function enLaLineaDelMedico<T>(medicoId: string | null | undefined,
 }
 
 /** El número de cada médico, para mostrarlo. Nulo si ese médico todavía no conecta el suyo. */
-export async function numerosDeLosMedicos(): Promise<Array<{ etiqueta: string; numero: string | null }>> {
-  const [medicos, doctora] = await Promise.all([listarMedicos(), medicoPorDefecto()]);
+export async function numerosDeLosMedicos(): Promise<Array<{ id: string; etiqueta: string; numero: string | null }>> {
+  const [medicos, doctora, delCentro] = await Promise.all([listarMedicos(), medicoPorDefecto(), numeroDelCentroEnMeta()]);
   return medicos.map((m) => {
     const suya = m.id === doctora?.id || Boolean(m.whatsappPhoneId);
     const linea = suya ? lineaDe(m, doctora) : null;
-    return { etiqueta: m.label || m.name, numero: linea?.phoneId ? linea.numero : null };
+    if (!linea?.phoneId) return { id: m.id, etiqueta: m.label || m.name, numero: null };
+    const numero = linea.phoneId === env.WHATSAPP_PHONE_NUMBER_ID ? delCentro : null;
+    return { id: m.id, etiqueta: m.label || m.name, numero: numero ?? linea.numero };
   });
 }
 

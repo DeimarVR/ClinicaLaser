@@ -125,3 +125,27 @@ export async function conectarNumero(phoneId: string, pin: string, cuenta: strin
     );
   }
 }
+
+let delCentro: { hasta: number; numero: string } | null = null;
+
+/**
+ * Qué número está de verdad detrás de `WHATSAPP_PHONE_NUMBER_ID`, según Meta.
+ *
+ * El panel mostraba el WhatsApp que se le da a la gente (el 318) como si fuera
+ * el conectado, y el conectado era otro, el 314 (28/12). Nulo si Meta no contesta.
+ */
+export async function numeroDelCentroEnMeta(): Promise<string | null> {
+  if (!env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_ACCESS_TOKEN) return null;
+  if (delCentro && delCentro.hasta > Date.now()) return delCentro.numero;
+  try {
+    const { display_phone_number } = await pedir<{ display_phone_number?: string }>(
+      grafo(`${env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`),
+    );
+    const numero = (display_phone_number ?? '').replace(/\D/g, '');
+    if (!numero) return null;
+    delCentro = { hasta: Date.now() + 10 * 60_000, numero };
+    return numero;
+  } catch {
+    return null;
+  }
+}

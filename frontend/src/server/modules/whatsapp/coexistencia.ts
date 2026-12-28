@@ -177,9 +177,6 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
 
   const medico = await prisma.professional.findUnique({ where: { id: datos.medicoId } });
   if (!medico) throw HttpError.notFound('Ese médico no existe');
-  if (medico.isDefault) {
-    throw HttpError.unprocessable('El número de la doctora se conecta con «Conectar su número», no desde el celular.');
-  }
 
   /* 1. El token del número. */
   const token = await canjearCodigo(datos.codigo);

@@ -79,6 +79,8 @@ interface EstadoCoexistencia {
   configId: string | null;
   version: string;
   conexiones: Record<string, ConexionVista>;
+  /** El número conectado en Meta, por médico. */
+  numeros: Record<string, string | null>;
 }
 
 function mensajeDe(fallo: unknown): string {
@@ -177,7 +179,9 @@ function TarjetaDelMedico({
     const si = await confirmar({
       titulo: `¿Quitarle el número a ${medico.label.toLowerCase()}?`,
       mensaje:
-        'Su bot deja de contestar por ese número y sus recordatorios vuelven a salir por el número de la doctora. ' +
+        (medico.isDefault
+          ? 'Sus recordatorios y su bot vuelven a salir por el número que tenía antes. '
+          : 'Su bot deja de contestar por ese número y sus recordatorios vuelven a salir por el número de la doctora. ') +
         (conexion
           ? 'Su WhatsApp Business sigue funcionando en el celular, pero lo que le escriban ya no se ve aquí.'
           : 'Los mensajes que lleguen a ese número quedan sin respuesta hasta que se vuelva a conectar.'),
@@ -194,6 +198,7 @@ function TarjetaDelMedico({
   }
 
   const conectado = Boolean(medico.whatsappPhoneId);
+  const numero = coexistencia?.numeros[medico.id] ?? medico.whatsappNumber;
 
   return (
     <section className="rounded-3xl border border-line bg-surface p-6">
@@ -211,11 +216,11 @@ function TarjetaDelMedico({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-leaf-100 px-4 py-3">
               <p className="flex items-center gap-2 text-leaf-700">
                 <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                Su WhatsApp: {medico.whatsappNumber ? formatPhone(medico.whatsappNumber) : 'conectado'}.{' '}
+                Su WhatsApp: {numero ? formatPhone(numero) : 'conectado'}.{' '}
                 {conexion?.botEncendido === false ? 'Su bot está apagado' : 'Lo contesta su bot'}
                 {conexion ? ', y sigue en su celular' : ''}.
               </p>
-              {!medico.isDefault && (
+              {(!medico.isDefault || conexion) && (
                 <button type="button" onClick={() => void quitar()} className="btn-outline px-3 py-1.5 text-xs">
                   Quitar
                 </button>
@@ -234,14 +239,14 @@ function TarjetaDelMedico({
 
           {conectando === null && (
             <div className="flex flex-wrap gap-2">
-              {coexistencia?.disponible && !medico.isDefault && (
+              {coexistencia?.disponible && (
                 <button type="button" onClick={() => setConectando('celular')} className="btn-primary px-4 py-2 text-sm">
                   <Smartphone className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.8} aria-hidden />
                   {conexion ? 'Volver a conectar su celular' : 'Conectar el WhatsApp de su celular'}
                 </button>
               )}
-              {/* El del PIN deja el número solo en el sistema, sin celular: al doctor no se le ofrece si puede conectar el suyo. */}
-              {(medico.isDefault || coexistencia?.disponible === false) && (
+              {/* El del PIN deja el número solo en el sistema, sin celular: no se ofrece si se puede conectar el del celular. */}
+              {coexistencia?.disponible === false && (
                 <button
                   type="button"
                   onClick={() => setConectando('pin')}

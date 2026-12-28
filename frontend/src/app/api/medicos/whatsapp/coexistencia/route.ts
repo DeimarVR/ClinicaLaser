@@ -2,6 +2,7 @@ import { Role } from '@prisma/client';
 import { requireRole, route } from '@/server/http';
 import { listarMedicos } from '@/server/modules/medicos/medicos.service';
 import { conexionDe, sinToken, type Conexion } from '@/server/modules/whatsapp/conexiones';
+import { numerosDeLosMedicos } from '@/server/modules/whatsapp/lineas';
 import { datosDelRegistro, faltaParaCoexistencia } from '@/server/modules/whatsapp/coexistencia';
 
 export const runtime = 'nodejs';
@@ -20,5 +21,7 @@ export const GET = route(async (req) => {
     const c = sinToken(await conexionDe(m.whatsappPhoneId));
     if (c) conexiones[m.id] = c;
   }
-  return { disponible: faltan.length === 0, faltan, ...datosDelRegistro(), conexiones };
+  /* El número que está conectado de verdad en Meta: puede no ser el que se le da a la gente. */
+  const numeros = Object.fromEntries((await numerosDeLosMedicos()).map((n) => [n.id, n.numero]));
+  return { disponible: faltan.length === 0, faltan, ...datosDelRegistro(), conexiones, numeros };
 });
