@@ -33,6 +33,13 @@ export interface Conexion {
   modo: 'coexistencia';
   numero: string | null;
   conectadaEn: string;
+  /**
+   * Si el bot contesta por este número (28/12). Al conectar queda en `false`:
+   * los chats entran al panel, pero nadie les escribe a los pacientes del médico
+   * hasta que estén sus tratamientos y su horario y se encienda a mano. Las
+   * conexiones sin este dato son de antes: encendido.
+   */
+  botEncendido?: boolean;
   contactos?: Sincronizacion;
   historial?: Sincronizacion;
   plantillas?: { copiadas: number; yaEstaban: number; fallidas: string[]; en: string };

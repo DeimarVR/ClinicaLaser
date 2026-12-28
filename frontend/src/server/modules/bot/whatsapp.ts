@@ -12,6 +12,7 @@ import {
   reenviarAlEquipo,
   type ArchivoEntrante,
 } from '../whatsapp/archivosDelChat';
+import { conexionDe } from '../whatsapp/conexiones';
 import type { MensajeEntrante } from '../whatsapp/webhook.service';
 import {
   conLinea,
@@ -459,13 +460,15 @@ async function pasarArchivosAlEquipo(
 }
 
 export async function atenderEntrantes(
-  entrantes: MensajeEntrante[],
+  llegados: MensajeEntrante[],
   /**
    * `retomando`: lo manda `retomarLasQueEsperan`, pasadas cinco horas sin que
    * nadie del centro le contestara. Ahí no se cede a quien atendía: ya no está.
    */
   opciones: { retomando?: boolean } = {},
 ): Promise<Atencion> {
+  const entrantes = await sinLosDeBotApagado(llegados);
+  if (!entrantes.length) return { contestados: 0, escalados: 0, enviados: 0, cedidos: 0 };
   /*
    * LAS DOS LÍNEAS (26/12). Con un solo número, todo como siempre. Con dos,
    * cada mensaje se atiende en la línea a la que llegó: el bot del médico de
@@ -487,6 +490,31 @@ export async function atenderEntrantes(
     total.cedidos += r.cedidos;
   }
   return total;
+}
+
+/**
+ * EL BOT APAGADO EN EL NÚMERO DE UN MÉDICO (28/12). Al conectar su celular los
+ * chats entran al panel, pero el bot no contesta hasta que se encienda en
+ * Configuración › Médicos. Lo que llega queda esperando a una persona, y se
+ * quita solo cuando el médico contesta desde su celular o alguien desde el panel.
+ */
+async function sinLosDeBotApagado(llegados: MensajeEntrante[]): Promise<MensajeEntrante[]> {
+  const siguen: MensajeEntrante[] = [];
+  const apagados: MensajeEntrante[] = [];
+  for (const m of llegados) {
+    const conexion = await conexionDe(m.toPhoneId);
+    (conexion?.botEncendido === false ? apagados : siguen).push(m);
+  }
+  const reacciones = apagados.filter(esReaccion);
+  if (reacciones.length) {
+    await prisma.whatsappMessage.updateMany({
+      where: { wamid: { in: reacciones.map((m) => m.wamid) } },
+      data: { handledAt: new Date(), needsHuman: false },
+    });
+  }
+  const mensajes = apagados.filter((m) => !esReaccion(m));
+  if (mensajes.length) await marcarLoMinimo(mensajes, MOTIVO_BOT_APAGADO);
+  return siguen;
 }
 
 async function atenderEntrantesDeLaLinea(
@@ -1044,6 +1072,7 @@ async function atenderEntrantesDeLaLinea(
  * deja escribirle texto libre y una respuesta de un día para otro no ayuda.
  * Lo llama la pasada de cada hora (ver `api/cron/calendario`), solo de día.
  */
+export const MOTIVO_BOT_APAGADO = 'El bot está apagado en este número. Contéstele usted.';
 export const MOTIVO_ALGUIEN_ATIENDE = 'Lo está atendiendo alguien del centro: el bot no contestó.';
 export const MOTIVO_LE_CONTESTA_AL_PANEL = 'Le contesta a lo que le escribió una persona del centro: el bot no contestó.';
 const MOTIVO_RETOMA = 'El bot retomó la conversación: nadie del centro contestó en 5 horas.';

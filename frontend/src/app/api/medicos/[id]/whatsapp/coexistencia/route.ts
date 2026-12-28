@@ -2,7 +2,7 @@ import { Role } from '@prisma/client';
 import { z } from 'zod';
 import { body, requireRole, route } from '@/server/http';
 import { sinToken } from '@/server/modules/whatsapp/conexiones';
-import { conectarConCoexistencia, reintentar } from '@/server/modules/whatsapp/coexistencia';
+import { conectarConCoexistencia, encenderBot, reintentar } from '@/server/modules/whatsapp/coexistencia';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,11 +29,15 @@ export const POST = route<Ctx>(async (req, { params }) => {
   return { ok: true, numero: r.numero, nombre: r.nombre, conexion: sinToken(r.conexion) };
 });
 
-const reintento = z.object({ que: z.enum(['sincronizacion', 'plantillas']) });
+const reintento = z.union([
+  z.object({ que: z.enum(['sincronizacion', 'plantillas']) }),
+  z.object({ que: z.literal('bot'), encendido: z.boolean() }),
+]);
 
-/** Reintentar lo que falló al conectar: traer contactos e historial, o copiar las plantillas. */
+/** Encender o apagar su bot, o reintentar lo que falló al conectar (contactos e historial, o plantillas). */
 export const PATCH = route<Ctx>(async (req, { params }) => {
   requireRole(req, Role.ADMIN);
-  const { que } = await body(req, reintento);
-  return { ok: true, conexion: sinToken(await reintentar(params.id, que)) };
+  const datos = await body(req, reintento);
+  const conexion = datos.que === 'bot' ? await encenderBot(params.id, datos.encendido) : await reintentar(params.id, datos.que);
+  return { ok: true, conexion: sinToken(conexion) };
 });

@@ -241,6 +241,30 @@ async function main() {
   ok(porElDoctor?.auth === 'Bearer TOKEN_DEL_DOCTOR', 'por la línea del doctor sale con SU token');
   ok(porLaDoctora?.auth === 'Bearer TOKEN_DEL_CENTRO', 'por la de la doctora, con el del centro');
 
+  console.log('\n— Recién conectado, el bot está apagado');
+  aMeta.length = 0;
+  const conBotApagado = {
+    wamid: 'wamid.BOT_APAGADO',
+    fromPhone: '573001118888',
+    fromUserId: null,
+    toPhoneId: PHONE_CELULAR,
+    kind: 'text',
+    body: 'Buenas, quiero una cita',
+    profileName: 'Sin bot',
+    sentAt: new Date(),
+    raw: { type: 'text', text: { body: 'Buenas, quiero una cita' } },
+  };
+  await prisma.whatsappMessage.create({ data: conBotApagado });
+  await atenderEntrantes([conBotApagado]);
+  const sinContestar = await prisma.whatsappMessage.findUnique({ where: { wamid: 'wamid.BOT_APAGADO' } });
+  ok(!aMeta.some((l) => l.url.includes('/messages')), 'no le escribe a nadie', JSON.stringify(aMeta.map((l) => l.url)));
+  ok(Boolean(sinContestar?.needsHuman && sinContestar.handledAt && !sinContestar.replyText), 'el mensaje queda esperando a una persona');
+  const encendido = await reintentar(
+    pedido('/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'PATCH', cuerpo: { que: 'bot', encendido: true } }),
+    { params: { id: 'prof_doctor' } } as never,
+  );
+  ok(encendido.status === 200, 'se enciende desde Configuración › Médicos', String(encendido.status));
+
   console.log('\n— Sin que el doctor haya contestado, el bot sí contesta (control)');
   aMeta.length = 0;
   const CONTROL = '573001119999';

@@ -205,6 +205,7 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
 
   /* 4. Guardar: el token cifrado, y el número como la línea del médico. */
   const numero = (elegido.display_phone_number ?? '').replace(/\D/g, '');
+  const antes = await conexionDe(elegido.id);
   const conexion: Conexion = {
     phoneId: elegido.id,
     wabaId: datos.wabaId,
@@ -212,6 +213,8 @@ export async function conectarConCoexistencia(datos: DatosDelRegistro): Promise<
     modo: 'coexistencia',
     numero: numero || null,
     conectadaEn: new Date().toISOString(),
+    /* Volver a conectar el mismo número no cambia lo que ya se había decidido. */
+    botEncendido: antes ? antes.botEncendido !== false : false,
   };
   await guardarConexion(conexion, token);
   await prisma.professional.update({
@@ -288,6 +291,16 @@ export async function reintentar(medicoId: string, que: 'sincronizacion' | 'plan
   if (!conexion.historial?.requestId) cambio.historial = await pedirSincronizacion(conexion.phoneId, 'history', conexion.token);
   await anotarEnLaConexion(conexion.phoneId, cambio);
   return { ...conexion, ...cambio };
+}
+
+/** Enciende o apaga el bot en el número de un médico conectado con coexistencia. */
+export async function encenderBot(medicoId: string, encendido: boolean): Promise<Conexion> {
+  const medico = await prisma.professional.findUnique({ where: { id: medicoId } });
+  const conexion = await conexionDe(medico?.whatsappPhoneId);
+  if (!medico || !conexion) throw HttpError.notFound('Ese médico no tiene su WhatsApp conectado con coexistencia.');
+  await anotarEnLaConexion(conexion.phoneId, { botEncendido: encendido });
+  log.info('bot del médico', { medico: medico.label, encendido });
+  return { ...conexion, botEncendido: encendido };
 }
 
 /** Quitar la conexión: Meta deja de mandarnos lo del número y el token se borra. */

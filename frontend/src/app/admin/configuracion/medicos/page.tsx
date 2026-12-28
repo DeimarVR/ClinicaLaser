@@ -65,6 +65,7 @@ interface ConexionVista {
   modo: 'coexistencia';
   numero: string | null;
   conectadaEn: string;
+  botEncendido?: boolean;
   contactos?: Sincronizacion;
   historial?: Sincronizacion;
   plantillas?: { copiadas: number; yaEstaban: number; fallidas: string[]; en: string };
@@ -208,8 +209,9 @@ function TarjetaDelMedico({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-leaf-100 px-4 py-3">
               <p className="flex items-center gap-2 text-leaf-700">
                 <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                Su WhatsApp: {medico.whatsappNumber ? formatPhone(medico.whatsappNumber) : 'conectado'}. Lo contesta
-                su bot{conexion ? ', y sigue en su celular' : ''}.
+                Su WhatsApp: {medico.whatsappNumber ? formatPhone(medico.whatsappNumber) : 'conectado'}.{' '}
+                {conexion?.botEncendido === false ? 'Su bot está apagado' : 'Lo contesta su bot'}
+                {conexion ? ', y sigue en su celular' : ''}.
               </p>
               {!medico.isDefault && (
                 <button type="button" onClick={() => void quitar()} className="btn-outline px-3 py-1.5 text-xs">
@@ -753,7 +755,7 @@ function ConectarSuCelular({
       <p className="font-semibold">Conectar el WhatsApp del celular {delMedico(medico)}</p>
       <p className="mt-1 text-muted">
         Su número sigue funcionando en su celular igual que hoy, con sus chats. Además, lo que le escriban lo ve el
-        panel y lo contesta su bot; si él contesta desde el celular, el bot se calla en ese chat.
+        panel. Su bot queda apagado al conectar: no le escribe a nadie hasta que usted lo encienda aquí mismo.
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-muted">
         <li>Necesita la app <strong>WhatsApp Business</strong> actualizada en su celular (no el WhatsApp normal).</li>
@@ -798,7 +800,7 @@ function EstadoDelCelular({
   conexion: ConexionVista;
   onCambio: () => Promise<void>;
 }) {
-  const [trabajando, setTrabajando] = useState<null | 'sincronizacion' | 'plantillas'>(null);
+  const [trabajando, setTrabajando] = useState<null | 'sincronizacion' | 'plantillas' | 'bot'>(null);
   const [error, setError] = useState<string | null>(null);
   const dentroDelPlazo = Date.now() - new Date(conexion.conectadaEn).getTime() < 24 * 3_600_000;
   const faltaSincronizar = !conexion.contactos?.requestId || !conexion.historial?.requestId;
@@ -816,6 +818,29 @@ function EstadoDelCelular({
     }
   }
 
+  const botEncendido = conexion.botEncendido !== false;
+  async function cambiarBot() {
+    if (!botEncendido) {
+      const si = await confirmar({
+        titulo: `¿Encender el bot ${delMedico(medico)}?`,
+        mensaje:
+          'Desde ese momento les contesta solo a los pacientes que escriban a ese número. Revise antes que estén sus tratamientos y su horario.',
+        aceptar: 'Encender',
+      });
+      if (!si) return;
+    }
+    setTrabajando('bot');
+    setError(null);
+    try {
+      await api.patch(`/api/medicos/${medico.id}/whatsapp/coexistencia`, { que: 'bot', encendido: !botEncendido });
+      await onCambio();
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+    } finally {
+      setTrabajando(null);
+    }
+  }
+
   const p = conexion.plantillas;
   return (
     <div className="rounded-2xl border border-line px-4 py-3">
@@ -824,6 +849,8 @@ function EstadoDelCelular({
         Sigue en su celular (coexistencia)
       </p>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        <dt className="text-muted">Bot</dt>
+        <dd>{botEncendido ? 'encendido: les contesta a los pacientes' : 'apagado: los chats se ven aquí, pero no contesta'}</dd>
         <dt className="text-muted">Contactos</dt>
         <dd>{estadoDeSincronizacion(conexion.contactos, 'contactos')}</dd>
         <dt className="text-muted">Chats anteriores</dt>
@@ -839,6 +866,14 @@ function EstadoDelCelular({
       </dl>
       {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={trabajando !== null}
+          onClick={() => void cambiarBot()}
+          className={`${botEncendido ? 'btn-outline' : 'btn-primary'} px-3 py-1.5 text-xs`}
+        >
+          {trabajando === 'bot' ? 'Guardando…' : botEncendido ? 'Apagar el bot' : 'Encender el bot'}
+        </button>
         {faltaSincronizar && dentroDelPlazo && (
           <button
             type="button"
