@@ -264,7 +264,7 @@ ok(plantillasLlevanBoton() === false, 'sin la variable puesta el interruptor est
 
 for (const caso of [
   { nombre: 'confirmación', fn: sendAppointmentConfirmation, plantilla: 'confirmacion_cita' },
-  { nombre: 'recordatorio', fn: sendAppointmentReminder, plantilla: 'recordatorio_cita' },
+  { nombre: 'recordatorio', fn: sendAppointmentReminder, plantilla: 'recordatorio_cita_usted' },
   { nombre: 'reagendamiento', fn: sendAppointmentReschedule, plantilla: 'cita_reprogramada' },
 ] as const) {
   enviados = [];
@@ -343,7 +343,7 @@ ok(plantillasLlevanBoton() === true, 'con la variable en true el interruptor est
 
 for (const caso of [
   { nombre: 'confirmación', fn: sendAppointmentConfirmation, plantilla: 'confirmacion_cita' },
-  { nombre: 'recordatorio', fn: sendAppointmentReminder, plantilla: 'recordatorio_cita' },
+  { nombre: 'recordatorio', fn: sendAppointmentReminder, plantilla: 'recordatorio_cita_usted' },
   { nombre: 'reagendamiento', fn: sendAppointmentReschedule, plantilla: 'cita_reprogramada' },
 ] as const) {
   enviados = [];
@@ -640,7 +640,7 @@ async function mandarDesdeElPanel(clave: string, plantilla: string) {
   for (const plantilla of ['confirmacion', 'recordatorio', 'reagendamiento'] as const) {
     const nombres = {
       confirmacion: 'confirmacion_cita',
-      recordatorio: 'recordatorio_cita',
+      recordatorio: 'recordatorio_cita_usted',
       reagendamiento: 'cita_reprogramada',
     } as const;
     enviados = [];
@@ -686,7 +686,7 @@ async function mandarDesdeElPanel(clave: string, plantilla: string) {
 
   enviados = [];
   const r = await mandarDesdeElPanel(BSUID, 'recordatorio');
-  const esperado = cuerpoConBoton('recordatorio_cita', { recipient: BSUID }, TOKEN_DE_CITA);
+  const esperado = cuerpoConBoton('recordatorio_cita_usted', { recipient: BSUID }, TOKEN_DE_CITA);
   ok(r.estado === 200, 'por BSUID la ruta también manda', JSON.stringify(r.cuerpo).slice(0, 140));
   ok(
     mismo(enviados[0]?.cuerpo, esperado),

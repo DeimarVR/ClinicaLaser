@@ -1,5 +1,5 @@
 import { env, ponerWhatsappConfigurado } from './dobles/env.ts';
-import { sendAppointmentConfirmation, sendAppointmentReschedule, sendValoracionVirtual, buildRescheduleText } from '../src/server/services/whatsapp.ts';
+import { sendAppointmentConfirmation, sendAppointmentReminder, sendAppointmentReschedule, sendValoracionVirtual, buildRescheduleText } from '../src/server/services/whatsapp.ts';
 
 let malos = 0;
 function ok(c: boolean, t: string, e = '') { console.log(c ? '  OK  ' : '  MAL ', t, e); if (!c) malos += 1; }
@@ -11,11 +11,12 @@ ponerWhatsappConfigurado(true);
 
 const vistos: Array<Record<string, unknown>> = [];
 let enRevision = false;
+let soloFalla = '';
 globalThis.fetch = (async (_u: string | URL, i?: RequestInit) => {
   const cuerpo = JSON.parse(String(i?.body ?? '{}')) as Record<string, unknown>;
   vistos.push(cuerpo);
-  if (enRevision && cuerpo.type === 'template') {
-    return new Response(JSON.stringify({ error: { message: 'Template is pending', code: 132001 } }), { status: 404, headers: { 'content-type': 'application/json' } });
+  if (cuerpo.type === 'template' && (enRevision || (soloFalla && (cuerpo.template as { name: string }).name === soloFalla))) {
+    return new Response(JSON.stringify({ error: { message: '(#132001) Template name does not exist in the translation', code: 132001 } }), { status: 404, headers: { 'content-type': 'application/json' } });
   }
   return new Response(JSON.stringify({ messages: [{ id: 'wamid.X' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
 }) as typeof fetch;
@@ -63,6 +64,19 @@ const datos = {
     ok(r.sent && vistos.at(-1)?.type === 'text', `con la plantilla en revisión, el aviso de ${nombre} sale como texto`, r.reason);
   }
   enRevision = false;
+}
+{
+  /* 28/12: el recordatorio de usted se creó aparte; hasta que Meta lo apruebe va el de siempre. */
+  env.WHATSAPP_TEMPLATE_REMINDER = 'recordatorio_cita';
+  const nombres = () => vistos.map((v) => (v.template as { name?: string } | undefined)?.name).join(',');
+  vistos.length = 0;
+  soloFalla = 'recordatorio_cita_usted';
+  const r = await sendAppointmentReminder(datos);
+  ok(r.sent && nombres() === 'recordatorio_cita_usted,recordatorio_cita', 'recordatorio nuevo en revisión: sale el de siempre', nombres());
+  vistos.length = 0;
+  soloFalla = '';
+  const r2 = await sendAppointmentReminder(datos);
+  ok(r2.sent && nombres() === 'recordatorio_cita_usted', 'ya aprobado: sale solo el de usted', nombres());
 }
 {
   const texto = buildRescheduleText(datos);

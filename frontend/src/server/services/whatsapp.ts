@@ -365,6 +365,16 @@ export function plantillasLlevanBoton(): boolean {
 }
 
 /**
+ * Plantillas que se están reemplazando en Meta (28/12): la vieja → la nueva.
+ *
+ * Editar una plantilla la deja en revisión, y mientras tanto no sale: con el
+ * recordatorio eso son las citas de mañana sin avisar. Por eso la versión de
+ * usted se creó aparte: se intenta esa y, si Meta todavía no la aprueba, va la
+ * de siempre.
+ */
+export const VERSION_NUEVA: Record<string, string> = { recordatorio_cita: 'recordatorio_cita_usted' };
+
+/**
  * Envía una plantilla aprobada. Es lo correcto para el primer contacto,
  * porque fuera de la ventana de 24 h Meta solo acepta plantillas.
  */
@@ -436,8 +446,8 @@ export async function sendTemplate(
     });
   }
 
-  try {
-    const result = await callCloudApi({
+  const mandar = (nombre: string) =>
+    callCloudApi({
       /*
        * Las plantillas también van por `recipient` cuando no hay teléfono.
        * Las de utilidad y las de marketing funcionan con BSUID; las únicas que
@@ -447,11 +457,26 @@ export async function sendTemplate(
       ...quien.campos,
       type: 'template',
       template: {
-        name: templateName,
+        name: nombre,
         language: { code: languageCode },
         components: componentes.length ? componentes : undefined,
       },
     });
+
+  try {
+    const nueva = VERSION_NUEVA[templateName];
+    let result: { id?: string };
+    if (nueva) {
+      try {
+        result = await mandar(nueva);
+      } catch (error) {
+        /* Solo si el problema es la plantilla: con otro fallo, repetir podría mandarla dos veces. */
+        if (!/\b1320\d\d\b/.test(String(error))) throw error;
+        result = await mandar(templateName);
+      }
+    } else {
+      result = await mandar(templateName);
+    }
     return { sent: true, reason: 'Plantilla enviada', messageId: result.id, fallbackLink };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

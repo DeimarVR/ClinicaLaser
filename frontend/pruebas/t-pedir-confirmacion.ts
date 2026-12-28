@@ -77,7 +77,7 @@ const { ventanaDeManana } = await import('../src/server/lib/datetime.ts');
 const { desde } = ventanaDeManana('America/Bogota');
 const manana = await prisma.appointment.create({ data: { ...base, startsAt: new Date(desde.getTime() + 15 * 3600_000), endsAt: new Date(desde.getTime() + 16 * 3600_000), status: 'PENDIENTE', manageToken: 'tok-pedir-4' } });
 const r6 = await llamar(manana.id);
-ok(r6.status === 200 && enviados.at(-1)?.cuerpo?.template?.name === 'recordatorio_cita', 'cita de mañana: va el recordatorio', enviados.at(-1)?.cuerpo?.template?.name);
+ok(r6.status === 200 && enviados.at(-1)?.cuerpo?.template?.name === 'recordatorio_cita_usted', 'cita de mañana: va el recordatorio', enviados.at(-1)?.cuerpo?.template?.name);
 
 // Con la plantilla de «confirmar asistencia», esa para cualquier día.
 (env as Record<string, unknown>).WHATSAPP_TEMPLATE_CONFIRMAR_ASISTENCIA = 'confirmar_asistencia';

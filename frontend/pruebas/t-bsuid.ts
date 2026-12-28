@@ -205,7 +205,7 @@ console.log('\n─── 6. Plantillas (lo que usa el bot para escribir primero)
   ok(r.sent, 'una plantilla se envía al BSUID', r.reason);
   ok(c.recipient === 'CO.13491208655302741918', 'el BSUID va en «recipient»', String(c.recipient));
   ok(!('to' in c), 'y no en «to»', JSON.stringify(Object.keys(c)));
-  ok((c.template as Record<string, unknown>)?.name === 'recordatorio_cita', 'con el nombre de la plantilla');
+  ok((c.template as Record<string, unknown>)?.name === 'recordatorio_cita_usted', 'con el nombre de la plantilla');
 }
 {
   enviados.length = 0;

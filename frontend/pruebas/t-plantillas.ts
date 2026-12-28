@@ -394,7 +394,7 @@ console.log('\n─── 4. Con la ventana cerrada, la plantilla SÍ sale ──
 
 console.log('\n─── 5. Las otras dos plantillas ───');
 for (const [clave, esperado] of [
-  ['recordatorio', 'recordatorio_cita'],
+  ['recordatorio', 'recordatorio_cita_usted'],
   ['reagendamiento', 'cita_reprogramada'],
 ] as const) {
   await limpiar();
