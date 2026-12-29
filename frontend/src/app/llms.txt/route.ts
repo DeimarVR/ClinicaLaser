@@ -59,7 +59,7 @@ export async function GET() {
     `## ${DOCTOR.nombre}: medicina y cirugía estética`,
     '',
     `- [Sus tratamientos](${canonica(RUTA_DOCTOR)}): ${AREAS_DOCTOR.map((a) => a.titulo.toLowerCase()).join(', ')}.`,
-    `- Valoraciones: ${DOCTOR.horario}`,
+    `- Valoraciones: ${DOCTOR.horario} ${DOCTOR.tarde}`,
     '',
     '## Más',
     '',

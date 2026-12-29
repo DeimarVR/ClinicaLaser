@@ -12,13 +12,24 @@
  */
 export const RUTA_DOCTOR = '/medicina-estetica';
 
+/** La doctora. Falta su foto y su formación: hasta que las mande, solo nombre y área. */
+export const DOCTORA = {
+  nombre: 'Dra. María Fernanda Eraso',
+  area: 'Salud capilar',
+  foto: '',
+} as const;
+
 export const DOCTOR = {
   nombre: 'Dr. Luis Eduardo Martínez Castillo',
+  area: 'Medicina y cirugía estética',
+  /** Sale de un video de su Instagram (@clinilaserpasto). Cambiarla cuando manden una original. */
+  foto: '/medicos/luis-eduardo-martinez.jpg',
   /** Respaldo. El número real sale de Configuración > Médicos. */
   whatsappFallback: '573248558688',
   mensaje: 'Hola, quiero pedir una valoración con el Dr. Luis Eduardo Martínez.',
   valoracion: '$100.000',
   horario: 'Lunes a sábado, de 9:00 a. m. a 12:00 m.',
+  tarde: 'En la tarde solo con cita, con pago por adelantado.',
 } as const;
 
 export const MAS_PEDIDOS = [

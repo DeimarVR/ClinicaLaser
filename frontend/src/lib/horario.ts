@@ -3,10 +3,8 @@ import type { HorarioDelCentro } from './api';
 /**
  * EL HORARIO DE ATENCIÓN EN PALABRAS, para el sitio público.
  *
- * Sale de la misma tabla con que se agenda (ver `getHorario`), así que el pie,
- * la página de contacto y la portada dicen lo mismo que la agenda. Antes el
- * pie y el contacto traían un horario escrito a mano que no era el de esta
- * clínica.
+ * Sale de `HORARIO_PUBLICO` (ver `getHorario`): cuándo está abierta la puerta,
+ * que no es lo mismo que las horas que ofrece la agenda.
  *
  * Los días seguidos con el mismo horario se juntan: «Lunes a viernes».
  */

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { enlaceAlMapa } from '@/components/sections/Visitanos';
 import { getClinic, getDoctorWhatsapp } from '@/lib/api';
 import { SITE } from '@/lib/config';
@@ -23,7 +24,7 @@ export default async function MedicinaEsteticaPage() {
 
   const datos = [
     { titulo: 'Valoración', texto: `${DOCTOR.valoracion}. Se descuenta del valor de tu tratamiento.` },
-    { titulo: 'Horario', texto: `${DOCTOR.horario} Sin cita te atienden por orden de llegada.` },
+    { titulo: 'Horario', texto: `${DOCTOR.horario} Sin cita te atienden por orden de llegada. ${DOCTOR.tarde}` },
     { titulo: 'Virtual', texto: 'También puedes hacer la valoración por videollamada, con pago por adelantado.' },
   ];
 
@@ -33,7 +34,17 @@ export default async function MedicinaEsteticaPage() {
 
       <section className="bg-brand-900 pb-16 pt-32 text-on-deep sm:pb-20 sm:pt-44">
         <div className="shell">
-          <p className="eyebrow-deep mb-5">{DOCTOR.nombre}</p>
+          <div className="mb-7 flex items-center gap-5">
+            <Image
+              src={DOCTOR.foto}
+              alt={DOCTOR.nombre}
+              width={176}
+              height={176}
+              priority
+              className="h-24 w-24 shrink-0 rounded-full object-cover sm:h-32 sm:w-32"
+            />
+            <p className="eyebrow-deep">{DOCTOR.nombre}</p>
+          </div>
           <h1 className="max-w-[14ch] text-[2.7rem] leading-[1.02] text-white sm:text-6xl lg:text-7xl">
             Medicina y cirugía estética
           </h1>

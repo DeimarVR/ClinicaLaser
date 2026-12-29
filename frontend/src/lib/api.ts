@@ -13,12 +13,11 @@ import { toZonedDateKey } from '@/server/lib/datetime';
 import {
   MAX_ADVANCE_DAYS,
   getAvailability as calcularDisponibilidad,
-  getHoursByDay,
 } from '@/server/services/availability';
 import * as appointments from '@/server/modules/appointments/appointments.service';
 import { getPatientProgress as leerSeguimiento } from '@/server/modules/public/tracking.service';
 import * as consultas from '@/server/consultas';
-import { SITE } from './config';
+import { HORARIO_PUBLICO, SITE } from './config';
 import { DOCTOR } from './doctor';
 import { buildWhatsAppLink, normalizePhone } from '@/server/lib/phone';
 import { medicoPorSlug } from '@/server/modules/medicos/medicos.service';
@@ -106,13 +105,14 @@ export async function getImagenesDelSitio(): Promise<{
 }
 
 /**
- * El horario de atención, de la MISMA tabla con que se agenda: día (0 =
- * domingo) → apertura, cierre y pausa. Lo usan los datos para Google, que así
- * no pueden decir una cosa mientras la agenda hace otra. `null` si no se pudo
- * leer.
+ * El horario en que la clínica abre al público, para la web y para Google: día
+ * (0 = domingo) → apertura y cierre. Es fijo (`HORARIO_PUBLICO`) y no sale de
+ * la agenda: por la tarde hay citas, pero la puerta no está abierta (nota de
+ * voz de la clínica, 29/12/2026). Las horas reservables siguen saliendo de la
+ * tabla de horarios.
  */
 export async function getHorario(): Promise<HorarioDelCentro | null> {
-  return seguro(() => getHoursByDay(), null);
+  return Object.fromEntries(HORARIO_PUBLICO.dias.map((dia) => [dia, HORARIO_PUBLICO.franja]));
 }
 
 export type HorarioDelCentro = Record<

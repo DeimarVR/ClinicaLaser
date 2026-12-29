@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Hero } from '@/components/sections/Hero';
 import { Treatments } from '@/components/sections/Treatments';
-import { Doctor } from '@/components/sections/Doctor';
+import { Medicos } from '@/components/sections/Medicos';
 import { About } from '@/components/sections/About';
 import { Presentacion } from '@/components/sections/Presentacion';
 import { Visitanos } from '@/components/sections/Visitanos';
@@ -78,7 +78,7 @@ export default async function HomePage() {
       />
       <Presentacion />
       <Treatments services={services} whatsappLink={clinic.whatsappLink} />
-      <Doctor whatsappLink={doctor.link} />
+      <Medicos whatsappDoctora={clinic.whatsappLink} whatsappDoctor={doctor.link} />
       <Process imageUrl={imagenes.nosotros ?? undefined} />
       {hayEspecialista && <About imageUrl={imagenes.nosotros ?? undefined} />}
       {FUNCIONES.seguimientoPaciente && <TrackingTeaser />}

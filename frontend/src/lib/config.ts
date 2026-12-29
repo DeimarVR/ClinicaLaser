@@ -62,6 +62,12 @@ export const legalCompleto = Boolean(LEGAL.razonSocial && LEGAL.nit);
  */
 export const POLITICA_DATOS_VERSION = '2026-12-23';
 
+/** Cuándo abre la clínica (0 = domingo): lunes a sábado, de 8 a 12. No cambia la agenda. */
+export const HORARIO_PUBLICO = {
+  dias: [1, 2, 3, 4, 5, 6],
+  franja: { open: '08:00', close: '12:00' },
+} as const;
+
 export const SITE = {
   name: 'Clinilaser',
   /**
