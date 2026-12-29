@@ -4,11 +4,14 @@ import { prisma } from './dobles/prisma.ts';
 import { env } from './dobles/env.ts';
 import { getAvailability, assertSlotIsFree } from '../src/server/services/availability.ts';
 import { olvidarMedicos } from '../src/server/modules/medicos/medicos.service.ts';
-import { createBooking, esValoracionConPago } from '../src/server/modules/appointments/appointments.service.ts';
+import { cancelByToken, createBooking, esValoracionConPago, reschedule } from '../src/server/modules/appointments/appointments.service.ts';
 import { GET as citasDelPanel } from '../src/app/api/appointments/route.ts';
 import { GET as horarioDeLaAgenda } from '../src/app/api/agenda/horario/route.ts';
 import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
+import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
+import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
+import { registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
 
 /**
@@ -163,12 +166,12 @@ async function main() {
 
   const [webDoctor] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: botox.name });
   ok(
-    webDoctor.slots.every((s) => s.time < '14:00'),
-    'en la web el doctor solo ofrece hasta las 2 (la tarde es con pago previo)',
+    webDoctor.slots.every((s) => s.time < '12:00'),
+    'en la web el doctor solo ofrece hasta las 12, también servicios (después, con pago previo)',
     webDoctor.slots.map((s) => s.time).join(' '),
   );
 
-  /* ── Las horas del doctor (29/12): servicios de 9 a 2, valoraciones de 9 a 12 ── */
+  /* ── Las horas del doctor (29/12): todo de 9 a 12 ── */
   ok(webDoctor.slots[0]?.time === '09:00', 'el doctor llega a las 9', webDoctor.slots[0]?.time);
   const valDoctor = await prisma.service.upsert({
     where: { slug: 'prueba-valoracion-doctor' },
@@ -188,6 +191,29 @@ async function main() {
   let porElPanel = 'libre';
   await assertSlotIsFree(enBogota(martes, '16:00'), enBogota(martes, '16:30'), { desdeElPanel: true, servicio: valDoctor.name }).catch((e: Error) => { porElPanel = e.message; });
   ok(porElPanel === 'libre', 'el equipo sí puede agendar la excepción de la tarde', porElPanel);
+
+  /* ── El ensayo del bot (29/12): agenda, mueve y cancela sin dejar nada en la base ── */
+  const antesDelEnsayo = await prisma.appointment.count();
+  const fichasAntes = await prisma.patient.count();
+  const deEnsayo: CitaDeEnsayo[] = [];
+  await enEnsayo(deEnsayo, async () => {
+    const r = await createBooking({ serviceId: valDoctor.id, contactName: 'Ana Ensayo', contactPhone: '573000000000', startsAt: enBogota(martes, '10:00') });
+    const suyas = await citasProximasDe(null, '573000000000');
+    ok(suyas.length === 1 && suyas[0].id === r.appointment.id, 'en el ensayo ve la cita que acaba de agendar');
+    await reschedule(suyas[0].id, enBogota(martes, '11:00'));
+    ok((await citasProximasDe(null, '573000000000'))[0]?.startsAt.getTime() === enBogota(martes, '11:00').getTime(), 'la mueve');
+    let tarde = '';
+    await reschedule(suyas[0].id, enBogota(martes, '13:00')).catch((e: Error) => { tarde = e.message; });
+    ok(tarde !== '', 'pero no a la 1: las reglas de la agenda son las de verdad', tarde);
+    await cancelByToken(suyas[0].manageToken);
+    ok((await citasProximasDe(null, '573000000000')).length === 0, 'y la cancela');
+    const real = await prisma.appointment.findFirst({ where: { status: { in: ['PENDIENTE', 'CONFIRMADA'] } } });
+    let ajena = '';
+    if (real) await cancelByToken(real.manageToken).catch((e: Error) => { ajena = e.message; });
+    ok(Boolean(real) && ajena !== '', 'en el ensayo no se puede cancelar la cita de un paciente');
+    await registrarFicha({ nombre: 'Ana Ensayo', telefono: '573000000000' });
+  });
+  ok((await prisma.appointment.count()) === antesDelEnsayo && (await prisma.patient.count()) === fichasAntes, 'el ensayo no dejó ni citas ni fichas');
   await prisma.service.delete({ where: { id: valDoctor.id } });
 
   /* ── El selector del panel: el encabezado X-Medico filtra ── */

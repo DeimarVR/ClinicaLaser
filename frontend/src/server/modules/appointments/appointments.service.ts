@@ -1,3 +1,4 @@
+import { cambiarEnEnsayo, comoCita, ensayo, type CitaDeEnsayo } from '../bot/ensayo';
 import { conLinea, enLaLineaDelMedico, leerWhatsappDelCentro, lineaDelMedico, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { quitarMarcaPorMover } from '@/server/modules/agenda/cierres';
 import { marcarAgendadaEnFestivo } from '@/server/modules/agenda/festivosMarcas';
@@ -349,6 +350,24 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingR
     paciente: { patientId: input.patientId, telefono: phone },
   });
 
+  /* En el ensayo del bot la cita vive en la memoria: ni base, ni calendario, ni mensajes. */
+  const prueba = ensayo();
+  if (prueba) {
+    const nueva: CitaDeEnsayo = {
+      id: `ensayo-${prueba.citas.length + 1}`,
+      servicio: service.name,
+      servicioId: service.id,
+      minutos: service.durationMin,
+      startsAt,
+      nombre: input.contactName.trim(),
+      telefono: phone,
+      estado: AppointmentStatus.PENDIENTE,
+      tocadaEn: new Date(),
+    };
+    prueba.citas.push(nueva);
+    return { appointment: comoCita(nueva), calendarSynced: false, whatsappSent: false, whatsappLink: '', manageUrl: '' };
+  }
+
   /*
    * LA MISMA CITA DOS VECES (17/11, (nombre) Mazzillo): en el centro una persona
    * la escribió en el calendario y otra la agendó en el panel. Si esa persona
@@ -525,6 +544,7 @@ export async function getByManageToken(manageToken: string) {
 }
 
 export async function confirmByToken(manageToken: string) {
+  if (ensayo()) return cambiarEnEnsayo(manageToken, { estado: AppointmentStatus.CONFIRMADA });
   const appointment = await prisma.appointment.findUnique({
     where: { manageToken },
     include: { service: true },
@@ -557,6 +577,7 @@ export async function confirmByToken(manageToken: string) {
 }
 
 export async function cancelByToken(manageToken: string, reason?: string) {
+  if (ensayo()) return cambiarEnEnsayo(manageToken, { estado: AppointmentStatus.CANCELADA });
   const appointment = await prisma.appointment.findUnique({
     where: { manageToken },
     include: { service: true },
@@ -632,6 +653,7 @@ export async function reschedule(
     nuevoServicioId?: string;
   } = {},
 ) {
+  if (ensayo()) return moverEnEnsayo(appointmentId, newStartsAt, opciones.nuevoServicioId);
   const appointment = await prisma.appointment.findUnique({
     where: { id: appointmentId },
     include: { service: true },
@@ -730,4 +752,23 @@ export async function reschedule(
     .catch((error) => log.warn('No se pudo avisar de la reprogramación', error));
 
   return updated;
+}
+
+/** Mover una cita del ensayo del bot: con las mismas reglas de la agenda, sin guardar nada. */
+async function moverEnEnsayo(id: string, startsAt: Date, nuevoServicioId?: string) {
+  const cita = ensayo()?.citas.find((c) => c.id === id);
+  if (!cita) throw HttpError.notFound('Esa cita no es de este ensayo');
+  const servicio = await prisma.service.findUnique({ where: { id: nuevoServicioId ?? cita.servicioId } });
+  if (!servicio?.active) throw HttpError.badRequest('El tratamiento seleccionado no está disponible');
+  await assertSlotIsFree(startsAt, addMinutes(startsAt, servicio.durationMin), {
+    servicio: servicio.name,
+    paciente: { patientId: null, telefono: cita.telefono },
+  });
+  return cambiarEnEnsayo(id, {
+    startsAt,
+    servicio: servicio.name,
+    servicioId: servicio.id,
+    minutos: servicio.durationMin,
+    estado: AppointmentStatus.CONFIRMADA,
+  });
 }

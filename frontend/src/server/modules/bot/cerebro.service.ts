@@ -80,6 +80,7 @@ import { formatPhone } from '@/lib/format';
 import { esControlDeTrasplante, quienAtiende, ultimoDiaDelControlDeLaAuxiliar } from '@/lib/quienAtiende';
 import { avisoAbiertoDe, numeroDeLaDoctora } from './equipo';
 import { paraLaLinea } from '../whatsapp/lineas';
+import { ensayo } from './ensayo';
 import {
   MOTIVO_CONSULTA_A_LA_DOCTORA,
   RESPUESTA_CONSULTA_A_LA_DOCTORA,
@@ -575,8 +576,8 @@ function instrucciones(
      */
     ...(esLaLineaDelDoctor(c)
       ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.',
-          'Horario del doctor, de lunes a sábado: valoraciones de 9:00 a. m. a 12:00 m. y servicios de 9:00 a. m. a 2:00 p. m. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
-          'Si solo puede en la tarde: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
+          'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
+          'Si solo puede después de las 12: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
           'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
         ]
       : []),
@@ -2907,7 +2908,8 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       mensajes.push({
         role: 'tool',
         tool_call_id: llamada.id,
-        content: resultado.paraElModelo,
+        /* En la línea del doctor, lo que lee el modelo también se dice de él (29/12). */
+        content: ctx.canal === 'panel' ? resultado.paraElModelo : paraLaLinea(resultado.paraElModelo),
       });
     }
 
@@ -3039,6 +3041,16 @@ const YA_SE_LE_PASO =
  */
 async function laAgendaLoConfirma(frases: string[], ctx: Contexto): Promise<boolean> {
   if (!frases.length) return true;
+  const prueba = ensayo();
+  if (prueba) {
+    const suyas = prueba.citas.map((c) => ({
+      startsAt: c.startsAt,
+      status: c.estado,
+      cancelledAt: c.estado === AppointmentStatus.CANCELADA ? c.tocadaEn : null,
+      updatedAt: c.tocadaEn,
+    }));
+    return esVerdadLoQueDice(frases, suyas, env.CLINIC_TIMEZONE, new Date());
+  }
   try {
     const ids = await citasDeEstaConversacion(ctx.claveDeLaConversacion).catch(() => [] as string[]);
     const numero = (() => {

@@ -305,21 +305,19 @@ export async function getHoursByDay(): Promise<
 }
 
 /**
- * LAS HORAS DEL DOCTOR (29/12, el dueño): llega a las 9; valoraciones hasta las
- * 12 y servicios hasta las 2, de lunes a sábado. La tarde es una excepción que
- * se paga por adelantado y la agenda el equipo desde el panel, donde esto no
- * aplica. La última cita termina antes de esas horas.
+ * LAS HORAS DEL DOCTOR (29/12, nota de voz de la clínica): llega a las 9 y
+ * atiende hasta las 12, de lunes a sábado; por la tarde la clínica no abre.
+ * Después de las 12 es una excepción que se paga por adelantado y la agenda el
+ * equipo desde el panel, donde esto no aplica. La última cita termina a las 12.
  */
 export const DOCTOR_DESDE = '09:00';
-export const DOCTOR_VALORACION_HASTA = '12:00';
+export const DOCTOR_HASTA = '12:00';
 
-function conLasHorasDelDoctor(medico: Medico | null, h: HorarioDelDia, servicio?: string): HorarioDelDia {
+function conLasHorasDelDoctor(medico: Medico | null, h: HorarioDelDia): HorarioDelDia {
   if (!medico || medico.isDefault) return h;
   const open = timeToMinutes(h.open) < timeToMinutes(DOCTOR_DESDE) ? DOCTOR_DESDE : h.open;
   const hasta = h.webUntil ?? h.close;
-  const esValoracion = Boolean(servicio) && /valoraci/i.test(servicio ?? '');
-  const webUntil =
-    esValoracion && timeToMinutes(hasta) > timeToMinutes(DOCTOR_VALORACION_HASTA) ? DOCTOR_VALORACION_HASTA : hasta;
+  const webUntil = timeToMinutes(hasta) > timeToMinutes(DOCTOR_HASTA) ? DOCTOR_HASTA : hasta;
   return { ...h, open, webUntil };
 }
 
@@ -331,14 +329,13 @@ function conLasHorasDelDoctor(medico: Medico | null, h: HorarioDelDia, servicio?
 export async function horarioDe(
   medico: Medico | null,
   publico: boolean,
-  servicio?: string,
 ): Promise<Record<number, HorarioDelDia | undefined>> {
   const base: Record<number, HorarioDelDia | undefined> = medico?.horario ?? (await getHoursByDay());
   if (!publico) return base;
   const recortado: Record<number, HorarioDelDia | undefined> = {};
   for (const [dia, original] of Object.entries(base)) {
     if (!original) continue;
-    const h = conLasHorasDelDoctor(medico, original, servicio);
+    const h = conLasHorasDelDoctor(medico, original);
     if (!h.webUntil || timeToMinutes(h.webUntil) >= timeToMinutes(h.close)) {
       recortado[Number(dia)] = h;
       continue;
@@ -466,7 +463,7 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
   const { paso, cupos } = pasoYCupos(medico);
   const [busy, hoursByDay, cerradosParaLaDoctora, conTrasplante] = await Promise.all([
     collectBusyRanges(rangeStart, rangeEnd, medico),
-    horarioDe(medico, !query.desdeElPanel, query.servicio),
+    horarioDe(medico, !query.desdeElPanel),
     /* Lo que cierra la doctora no le cierra la agenda al doctor (29/12). */
     medico && !medico.isDefault
       ? new Set<string>()
@@ -749,7 +746,7 @@ export async function assertSlotIsFree(
   }
 
   const { cupos } = pasoYCupos(medico);
-  const hoursByDay = await horarioDe(medico, publico, opciones.servicio);
+  const hoursByDay = await horarioDe(medico, publico);
   const hours = hoursByDay[dayOfWeek];
 
   if (!hours) {

@@ -6,6 +6,7 @@ import { api } from '@/lib/apiClient';
 import { formatPhone } from '@/lib/format';
 import { MigaConfiguracion } from '@/components/admin/MigaConfiguracion';
 import { confirmar } from '@/components/admin/Dialogo';
+import { ProbarBot } from '@/components/admin/ProbarBot';
 
 /**
  * LOS MÉDICOS Y SU WHATSAPP (26/12).
@@ -831,6 +832,7 @@ function EstadoDelCelular({
   onCambio: () => Promise<void>;
 }) {
   const [trabajando, setTrabajando] = useState<null | 'sincronizacion' | 'plantillas' | 'bot'>(null);
+  const [probando, setProbando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dentroDelPlazo = Date.now() - new Date(conexion.conectadaEn).getTime() < 24 * 3_600_000;
   const faltaSincronizar = !conexion.contactos?.requestId || !conexion.historial?.requestId;
@@ -922,7 +924,11 @@ function EstadoDelCelular({
         >
           {trabajando === 'plantillas' ? 'Copiando…' : 'Copiar las plantillas otra vez'}
         </button>
+        <button type="button" onClick={() => setProbando(!probando)} aria-expanded={probando} className="btn-outline px-3 py-1.5 text-xs">
+          {probando ? 'Cerrar la prueba' : 'Probar el bot'}
+        </button>
       </div>
+      {probando && <ProbarBot medicoId={medico.id} />}
     </div>
   );
 }

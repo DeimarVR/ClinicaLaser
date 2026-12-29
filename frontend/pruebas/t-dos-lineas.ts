@@ -164,7 +164,7 @@ async function main() {
     const c = await conocimiento();
     ok(c.tratamientos.length === 1 && c.tratamientos[0].id === servDoctor.id, 'el bot del doctor solo conoce los tratamientos del doctor', JSON.stringify(c.tratamientos.map((t) => t.nombre)));
     ok(c.whatsapp === '573248558688', 'su número de contacto es el del doctor');
-    ok(c.horario.some((h) => /lunes: 09:00 a 14:00 \(valoraciones solo hasta las 12:00\)/i.test(h)), 'dice su horario de 9 a 2, sin la tarde', c.horario.join(' | '));
+    ok(c.horario.some((h) => /lunes: 09:00 a 12:00$/i.test(h)), 'dice su horario de 9 a 12, sin la tarde', c.horario.join(' | '));
     await prisma.service.update({ where: { id: servDoctor.id }, data: { category: 'Cirugía estética' } });
     olvidar();
     ok((await conocimiento()).tratamientos[0].soloValoracion, 'una cirugía del doctor no se agenda por el chat: primero, valoración');

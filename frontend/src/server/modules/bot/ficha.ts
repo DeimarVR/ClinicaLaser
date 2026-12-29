@@ -1,3 +1,4 @@
+import { ensayo } from './ensayo';
 import { z } from 'zod';
 import { createLogger } from '@/server/lib/logger';
 import { prisma } from '@/server/lib/prisma';
@@ -573,12 +574,17 @@ export async function registrarFicha(datos: ParaRegistrar): Promise<Registro> {
       ...(documentId && !yaTiene.documentId ? { documentId } : {}),
       ...(email && !yaTiene.email ? { email } : {}),
     };
-    if (Object.keys(completar).length) {
+    if (Object.keys(completar).length && !ensayo()) {
       await prisma.patient.update({ where: { id: yaTiene.id }, data: completar }).catch(() => null);
     }
     log.info('ya tenía ficha con ese celular y ese nombre: no se crea otra', { paciente: yaTiene.id });
     /* Para el bot es lo mismo que registrarlo: «ya quedó registrado», y sigue con la cita. */
     return { tipo: 'creada', ficha: { ...yaTiene, ...completar } };
+  }
+
+  /* En el ensayo del bot no se crea ninguna ficha. */
+  if (ensayo()) {
+    return { tipo: 'creada', ficha: { id: 'ensayo', fullName: nombre, phone: telefono, documentId, email, active: true } };
   }
 
   try {

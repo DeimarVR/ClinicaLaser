@@ -1,4 +1,5 @@
 import { filtroDeLinea } from '../whatsapp/lineas';
+import { ensayo } from './ensayo';
 import { AppointmentStatus } from '@prisma/client';
 import { prisma } from '@/server/lib/prisma';
 import { normalizePhone } from '@/server/lib/phone';
@@ -137,6 +138,24 @@ export async function citasProximasDe(
    */
   opciones: { recienPasadasHoras?: number } = {},
 ): Promise<CitaDelPaciente[]> {
+  /* En el ensayo solo existen las suyas: las de los pacientes no se ven ni se tocan. */
+  const prueba = ensayo();
+  if (prueba) {
+    return prueba.citas
+      .filter((c) => c.estado !== AppointmentStatus.CANCELADA && c.startsAt > new Date())
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+      .map((c) => ({
+        id: c.id,
+        manageToken: c.id,
+        startsAt: c.startsAt,
+        servicio: c.servicio,
+        minutos: c.minutos,
+        estado: c.estado,
+        telefonoDeLaCita: c.telefono,
+        nombreDeLaCita: c.nombre,
+        nombreDeLaFicha: null,
+      }));
+  }
   const numero = (() => {
     if (!telefono) return null;
     try {

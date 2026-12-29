@@ -6,6 +6,7 @@ import { createLogger } from '@/server/lib/logger';
 import { formatLongEs, getZonedParts, parseZonedDateTime, toZonedDateKey } from '@/server/lib/datetime';
 import { normalizePhone } from '@/server/lib/phone';
 import { assertSlotIsFree, getAvailability } from '@/server/services/availability';
+import { paraLaLinea } from '../whatsapp/lineas';
 import { esUnoQueNoEs } from './quienEs';
 import {
   avisoDePagoDeValoracion,
@@ -3644,7 +3645,8 @@ export function definicionesParaGroq() {
     type: 'function' as const,
     function: {
       name: h.name,
-      description: h.description,
+      /* En la línea del doctor también las herramientas hablan de él: el modelo repite lo que lee. */
+      description: paraLaLinea(h.description),
       parameters: admitiendoNulo(h.parameters),
     },
   }));
