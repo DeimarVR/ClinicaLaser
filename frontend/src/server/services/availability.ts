@@ -1,3 +1,4 @@
+import { HORARIO_PUBLICO } from '@/lib/config';
 import {
   nombreDelDia,
   esDiaSoloDeTrasplantes,
@@ -380,6 +381,12 @@ export interface AvailabilityQuery {
    */
   desdeElPanel?: boolean;
   /**
+   * La reserva en línea de la web: solo mientras la clínica está abierta al
+   * público (`HORARIO_PUBLICO`). Juan, 29/12: por la tarde no se agenda en
+   * línea. El bot y el panel no lo pasan y siguen con el horario de cada médico.
+   */
+  enLaWeb?: boolean;
+  /**
    * El nombre del servicio. Con él, los días que la doctora cerró su agenda
    * salen cerrados para lo que solo hace ella, y abiertos para lo de la
    * auxiliar y enfermería (ver `quienAtiende`). Sin él, nada cambia.
@@ -512,7 +519,9 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
           )
         : null;
     const openMin = Math.max(timeToMinutes(hours.open), desdeLas ? timeToMinutes(desdeLas) : 0);
-    const closeMin = timeToMinutes(hours.close);
+    const closeMin = query.enLaWeb
+      ? Math.min(timeToMinutes(hours.close), timeToMinutes(HORARIO_PUBLICO.franja.close))
+      : timeToMinutes(hours.close);
     const breakStartMin = hours.breakStart ? timeToMinutes(hours.breakStart) : null;
     const breakEndMin = hours.breakEnd ? timeToMinutes(hours.breakEnd) : null;
 

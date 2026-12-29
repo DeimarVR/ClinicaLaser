@@ -167,6 +167,7 @@ export async function getAvailability(
         days,
         durationMin: service.durationMin,
         servicio: service.name,
+        enLaWeb: true,
       }),
     };
   }, null);

@@ -6,6 +6,7 @@ import { getAvailability, assertSlotIsFree } from '../src/server/services/availa
 import { olvidarMedicos } from '../src/server/modules/medicos/medicos.service.ts';
 import { cancelByToken, createBooking, esValoracionConPago, reschedule } from '../src/server/modules/appointments/appointments.service.ts';
 import { GET as citasDelPanel } from '../src/app/api/appointments/route.ts';
+import { POST as reservarEnLinea } from '../src/app/api/public/bookings/route.ts';
 import { GET as horarioDeLaAgenda } from '../src/app/api/agenda/horario/route.ts';
 import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
@@ -172,6 +173,22 @@ async function main() {
     'en la web el doctor solo ofrece hasta las 12, también servicios (después, con pago previo)',
     webDoctor.slots.map((s) => s.time).join(' '),
   );
+
+  /* ── La agenda en línea de la doctora (29/12): solo en la mañana; el bot y el panel no cambian ── */
+  const [ellaWeb] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: valoracion.name, enLaWeb: true });
+  const [ellaBot] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: valoracion.name });
+  ok(ellaWeb.slots.length > 0 && ellaWeb.slots.every((s) => s.time <= '11:00'), 'en línea, lo de la doctora termina a las 12', ellaWeb.slots.map((s) => s.time).join(' '));
+  ok(ellaBot.slots.some((s) => s.time >= '14:00'), 'fuera de la web la doctora sigue con sus tardes');
+  const citasAntes = await prisma.appointment.count();
+  const intento = await reservarEnLinea(
+    new Request('http://localhost/api/public/bookings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ serviceId: valoracion.id, contactName: 'Paciente De Prueba', contactPhone: '3001234567', startsAt: enBogota(martes, '15:00').toISOString(), acceptsPolicy: true }),
+    }) as never,
+    {} as never,
+  );
+  ok(intento.status === 409 && (await prisma.appointment.count()) === citasAntes, 'una reserva en línea a las 3 se rechaza', String(intento.status));
 
   /* ── Las horas del doctor (29/12): todo de 9 a 12 ── */
   ok(webDoctor.slots[0]?.time === '09:00', 'el doctor llega a las 9', webDoctor.slots[0]?.time);

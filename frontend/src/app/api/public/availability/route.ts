@@ -35,6 +35,7 @@ export const GET = route(async (req) => {
       days: q.days,
       durationMin: service.durationMin,
       servicio: service.name,
+      enLaWeb: true,
     }),
   };
 });

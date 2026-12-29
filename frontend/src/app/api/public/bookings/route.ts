@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import * as appointments from '@/server/modules/appointments/appointments.service';
+import { env } from '@/server/config/env';
+import { HttpError } from '@/server/lib/httpError';
+import { toZonedDateKey, toZonedTime } from '@/server/lib/datetime';
 import { LIMITES, body, limitar, route } from '@/server/http';
-import { POLITICA_DATOS_VERSION } from '@/lib/config';
+import { HORARIO_PUBLICO, POLITICA_DATOS_VERSION } from '@/lib/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +31,12 @@ export const POST = route(async (req) => {
   if (datos.website) {
     // Bot detectado: se responde 201 para no darle pistas, sin guardar nada.
     return NextResponse.json({ message: 'Solicitud recibida' }, { status: 201 });
+  }
+
+  /* Por la tarde no se agenda en línea, tampoco con la página abierta de antes. */
+  const hora = toZonedTime(new Date(datos.startsAt), env.CLINIC_TIMEZONE);
+  if (hora >= HORARIO_PUBLICO.franja.close) {
+    throw HttpError.conflict('En línea se agenda solo en la mañana. Elige otra hora o escríbenos por WhatsApp.');
   }
 
   const result = await appointments.createBooking({
