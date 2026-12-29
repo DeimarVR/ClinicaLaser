@@ -11,7 +11,7 @@ import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
-import { anunciaSinHacer, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
+import { anunciaSinHacer, horaNegadaQueEstaLibre, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
 import { buscarLaFicha, registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
 
@@ -228,6 +228,9 @@ async function main() {
   ok(conFaltas.every(preguntaPrecioConFaltas), 'el precio con faltas también es una pregunta de precio');
   ok(!['cuanto dura la lipo', 'que horario tienen', 'vale gracias', 'que dias atienden', 'Vale, el lunes'].some(preguntaPrecioConFaltas), 'y no toma por precio lo que no es');
   ok(['eres un robot?', 'estoy hablando con una maquina o con una persona?', 'esto es un bot'].every(preguntaSiEsUnRobot) && !['no quiero hablar con un bot', 'es una mancha'].some(preguntaSiEsUnRobot), 'a «¿eres un robot?» se le dice la verdad');
+  const libres = { fecha: '2027-01-08', horas: ['09:00', '10:00', '11:00'] };
+  ok(horaNegadaQueEstaLibre('Don Pablo, ya quedó registrado. No tenemos disponibilidad a las 10:00 a. m. ¿Otra hora?', libres) === '10:00 a. m.', 'no se niega una hora que está libre');
+  ok(horaNegadaQueEstaLibre('A las 9:30 a. m. no hay, pero a las 10:00 a. m. sí.', libres) === null && horaNegadaQueEstaLibre('A las 10:00 a. m. está libre.', libres) === null, 'y no salta cuando la negada sí está ocupada');
   ok(anunciaSinHacer('Déjame consultarlo en el sistema del centro.'), '«déjame consultarlo» y nada más no puede ser la última palabra');
   const tres = conLoDemasQuePregunto('Vale tanto. ¿La agendo?', 'cuanto cuesta y donde quedan y que horario tienen?', { direccion: 'la Carrera 35' });
   ok(tres === 'Vale tanto. Estamos en la Carrera 35. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m. ¿La agendo?', 'a tres preguntas, tres respuestas', tres);

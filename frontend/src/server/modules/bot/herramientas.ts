@@ -245,6 +245,8 @@ export interface Contexto {
   loQueDijoLaPersona?: string[];
   /** Lo último que le escribió el bot, para saber qué se le leyó ya. */
   ultimoDelBot?: string;
+  /** Lo libre, sin filtrar, del día que se miró en este mensaje. Ver `horaNegadaQueEstaLibre`. */
+  libresDelDia?: { fecha: string; horas: string[] };
   /** Todo lo que escribió la persona en esta conversación, en orden. */
   todoLoQueDijo?: string[];
   /**
@@ -1858,9 +1860,15 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
        * horas de la mañana. Con `hasta_hora` se quitan las de después y, si ese
        * día no queda ninguna, se ofrece el primer día que sí.
        */
-      const hastaHora = args.hasta_hora
+      const hastaDicha = args.hasta_hora
         ? (enderezarHora(args.hasta_hora) ?? enderezarHora(`a las ${args.hasta_hora}`))
         : null;
+      /*
+       * «MAÑANA A LAS 10» (29/12, probando): el modelo mandaba desde las 10 y
+       * hasta las 10, no quedaba ninguna y le decía «a las 10 no hay» estando
+       * libre. Una franja que no cabe es una hora exacta: el tope sobra.
+       */
+      const hastaHora = desdeHora && hastaDicha && hastaDicha <= desdeHora ? null : hastaDicha;
       /*
        * «DE LUNES A VIERNES EN LAS MAÑANAS» (9/12, (nombre) (nombre)): el bot le
        * ofreció un sábado como «lo más cercano entre semana».
@@ -1972,7 +1980,9 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
       const servicio = paraValoracion || !elegido ? valoracion(ctx.conocimiento.tratamientos) : elegido;
       const minutos = servicio?.minutos ?? 60;
 
-      let dias = desdeEsaHora(await horasLibres(desde, minutos, DIAS_A_MIRAR, servicio?.nombre, ctx.telefono));
+      const todas = await horasLibres(desde, minutos, DIAS_A_MIRAR, servicio?.nombre, ctx.telefono);
+      ctx.libresDelDia = pedida ? todas.find((d) => d.fecha === pedida) : undefined;
+      let dias = desdeEsaHora(todas);
 
       /*
        * Catorce días llenos ya no se pasan a una persona sin mirar más allá:
@@ -2059,6 +2069,9 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           ojoSuTratamiento +
           ojoDelCierre +
           avisoDeValoracion +
+          (desdeHora && dia.horas.includes(desdeHora)
+            ? `A las ${horaEnDoceHoras(desdeHora, dia.fecha)} SÍ está libre: si pidió esa hora, es suya, no le digas que no hay. `
+            : '') +
           `Horas libres el ${enPalabras(dia.fecha)} (${dia.fecha})${desdeHora ? ` desde las ${horaEnDoceHoras(desdeHora, dia.fecha)}` : ''}${hastaHora ? (hastaHora <= '12:00' ? ' en la mañana' : ` antes de las ${horaEnDoceHoras(hastaHora, dia.fecha)}`) : ''}: ` +
           `${horasEnDoceHoras(unasCuantas(dia.horas), dia.fecha)}. ` +
           `La cita sería de ${servicio?.nombre ?? 'valoración'} y dura ${minutos} minutos. ` +

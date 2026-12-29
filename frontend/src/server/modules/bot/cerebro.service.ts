@@ -2647,6 +2647,24 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
     }
 
     /*
+     * «A LAS 10 NO TENEMOS» CON LAS 10 LIBRE (29/12, probando): se compara lo
+     * que niega con lo que la agenda devolvió en este mismo mensaje.
+     */
+    const negada = ctx.canal !== 'panel' && !hechoDeVerdad ? horaNegadaQueEstaLibre(textoFinal, ctx.libresDelDia) : null;
+    if (negada && ctx.libresDelDia) {
+      log.warn('el bot negó una hora que está libre: se reescribe', { canal: ctx.canal });
+      const otra = await rescatarTexto(
+        mensajes,
+        `(Nota del sistema, no la escribió la persona: a las ${negada} del ${ctx.libresDelDia.fecha} SÍ está libre. ` +
+          'No digas que no hay. Dile que a esa hora sí hay espacio y pregúntale si se la agenda. Una sola frase, de usted.)',
+      );
+      textoFinal =
+        otra.trim() && !horaNegadaQueEstaLibre(otra, ctx.libresDelDia) && !frasesQueDanPorHecho(otra).length
+          ? otra
+          : `A las ${negada} sí tenemos espacio ese día. ¿Se la agendo?`;
+    }
+
+    /*
      * «DÉJEME CONSULTARLO EN EL SISTEMA» COMO ÚLTIMA PALABRA (29/12, probando):
      * salía del rescate de arriba y el paciente se quedaba esperando. Se pide
      * una pregunta concreta, y si insiste, sale la frase fija.
@@ -2757,7 +2775,7 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       ctx.canal === 'whatsapp' &&
       pedirAyuda &&
       textoFinal.trim() &&
-      !/\b(equipo|doctora?|consult|pas[eéo]|pasad|escrib|respuesta|confirm|comunic|avis)/i.test(textoFinal)
+      !/\b(equipo|doctora?|consult|pas[eéo]|pasad|escrib|respuesta|confirm|comunic|avis|contact|report)/i.test(textoFinal)
     ) {
       textoFinal = `${textoFinal.trim()} ${YA_SE_LE_PASO}`;
     }
@@ -3209,6 +3227,20 @@ function sinEstasFrases(texto: string, quitar: string[]): string {
     .join(' ')
     .trim();
   return /[a-záéíóúñ]{3}/i.test(resto) && !esSoloUnSaludo(resto) ? resto : '';
+}
+
+/** La hora que el texto niega («a las 10:00 a. m. no tenemos») estando libre ese día, o nulo. */
+export function horaNegadaQueEstaLibre(texto: string, dia?: { fecha: string; horas: string[] }): string | null {
+  if (!dia) return null;
+  for (const frase of texto.replace(/([ap])\.\s?m\./gi, '$1m').split(/[.?!;\n]/)) {
+    if (!/\b(no\s+(hay|tenemos|tengo|queda|est[aá]\s+(libre|disponible)|contamos)|ocupad[oa]|sin\s+(espacio|disponibilidad))/i.test(frase)) continue;
+    /* «A las 9 no hay, pero a las 10:30 sí»: solo se mira hasta el «pero». */
+    const m = /(\d{1,2}):(\d{2})\s*([ap])m/i.exec(frase.split(/\b(?:pero|sino|solo|aunque)\b/i)[0]);
+    if (!m) continue;
+    const h24 = (Number(m[1]) % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
+    if (dia.horas.includes(`${String(h24).padStart(2, '0')}:${m[2]}`)) return `${m[1]}:${m[2]} ${m[3].toLowerCase()}. m.`;
+  }
+  return null;
 }
 
 /** Ver «DÉJEME CONSULTARLO» en `cerrar`. */

@@ -418,6 +418,11 @@ ctxWa = await contextoDe('whatsapp', '3001112233', 'Dorado');
   ok(await cuantasCitas() === 0, '  la base sigue sin citas después de consultar');
 }
 {
+  /* «A las 10»: el modelo manda desde y hasta la misma hora, y no puede salir «no hay» (29/12). */
+  const r = await verHorarios.ejecutar({ fecha: LAB, desde_hora: '10:00', hasta_hora: '10:00' }, ctxWa);
+  ok(/SÍ está libre/.test(r.paraElModelo), 'una hora exacta que está libre se dice que sí', r.paraElModelo);
+}
+{
   // Sábado: 08:00-12:00 sin almuerzo.
   const r = await verHorarios.ejecutar({ fecha: SABADO }, ctxWa);
   const horas = ofrecidas(r.paraElModelo);
