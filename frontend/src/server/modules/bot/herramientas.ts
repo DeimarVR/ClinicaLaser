@@ -2651,6 +2651,26 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
         };
       }
 
+      /*
+       * NO SE LE FRENA LA CITA POR LA CÉDULA (29/12, probando el bot del doctor):
+       * «cita para mi mamá, Rosa Gil, el jueves 7 a las 9:30» ya lo dijo todo, y
+       * por pedirle la cédula se perdía el día y la cita no quedaba.
+       */
+      if (
+        desenlace.tipo === 'ninguna' &&
+        ctx.telefono &&
+        buscable.split(/\s+/).length >= 2 &&
+        ctx.conocimiento.linea &&
+        !ctx.conocimiento.linea.esDeLaDoctora
+      ) {
+        return {
+          paraElModelo:
+            'Es la primera vez que viene, y YA tienes su nombre completo: no le pidas la cédula, el correo ni ' +
+            'nada más. Llama ahora a «registrar_paciente» con ese nombre y, si ya dijo el día y la hora, en ' +
+            'seguida a «agendar» con ESE día y ESA hora. Si falta el día o la hora, pregunta solo eso.',
+        };
+      }
+
       const dicho = loQueSeLeDice(desenlace, Boolean(ctx.telefono), desdeSuNumero);
 
       log.info('el bot buscó la ficha del paciente', {
@@ -2784,7 +2804,8 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
         paraElModelo:
           `LISTO: ${nombreParaHablar(registro.ficha.fullName)} ya quedó registrado en el centro. ` +
           'No le repitas la cédula ni el correo que te dio. Dile algo corto —que ya quedó ' +
-          'registrado— y sigue con la cita: mira los horarios libres y agenda.',
+          'registrado— y sigue con la cita. Si YA dijo el día y la hora que quiere, llama a «agendar» ' +
+          'ahora mismo con ESE día y ESA hora, sin ofrecerle otros; si no, mira los horarios libres.',
       };
     },
   },

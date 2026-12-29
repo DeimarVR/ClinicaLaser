@@ -12,7 +12,7 @@ import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
 import { anunciaSinHacer, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
-import { registrarFicha } from '../src/server/modules/bot/ficha.ts';
+import { buscarLaFicha, registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
 
 /**
@@ -238,6 +238,9 @@ async function main() {
   const deEnsayo: CitaDeEnsayo[] = [];
   await enEnsayo(deEnsayo, async () => {
     const r = await createBooking({ serviceId: valDoctor.id, contactName: 'Ana Ensayo', contactPhone: '573000000000', startsAt: enBogota(martes, '10:00') });
+    await registrarFicha({ nombre: 'Rosa Ensayo Gil', telefono: '573000000000' });
+    const rosa = await buscarLaFicha({ nombre: 'Rosa Ensayo' }, '573000000000');
+    ok(rosa.tipo === 'una' && rosa.ficha.fullName === 'Rosa Ensayo Gil', 'a quien se registra en el ensayo lo recuerda', rosa);
     const suyas = await citasProximasDe(null, '573000000000');
     ok(suyas.length === 1 && suyas[0].id === r.appointment.id, 'en el ensayo ve la cita que acaba de agendar');
     await reschedule(suyas[0].id, enBogota(martes, '11:00'));

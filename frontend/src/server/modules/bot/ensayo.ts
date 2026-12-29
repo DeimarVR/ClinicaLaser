@@ -28,14 +28,24 @@ export interface CitaDeEnsayo {
   tocadaEn: Date;
 }
 
-const almacen = new AsyncLocalStorage<{ citas: CitaDeEnsayo[] }>();
+/** Quien se registró en el ensayo: sin esto, el bot lo olvidaba y le volvía a pedir los datos. */
+export interface FichaDeEnsayo {
+  id: string;
+  fullName: string;
+  phone: string;
+  documentId: string | null;
+  email: string | null;
+  active: boolean;
+}
 
-export function enEnsayo<T>(citas: CitaDeEnsayo[], fn: () => Promise<T>): Promise<T> {
-  return almacen.run({ citas }, fn);
+const almacen = new AsyncLocalStorage<{ citas: CitaDeEnsayo[]; fichas: FichaDeEnsayo[] }>();
+
+export function enEnsayo<T>(citas: CitaDeEnsayo[], fn: () => Promise<T>, fichas: FichaDeEnsayo[] = []): Promise<T> {
+  return almacen.run({ citas, fichas }, fn);
 }
 
 /** Las citas del ensayo en curso, o nulo si esto es de verdad. */
-export function ensayo(): { citas: CitaDeEnsayo[] } | null {
+export function ensayo(): { citas: CitaDeEnsayo[]; fichas: FichaDeEnsayo[] } | null {
   return almacen.getStore() ?? null;
 }
 

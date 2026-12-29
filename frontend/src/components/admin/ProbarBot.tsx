@@ -22,6 +22,7 @@ interface Respuesta {
   archivos: string[];
   avisaAlEquipo: { motivo: string; pregunta: string } | null;
   citas: unknown[];
+  fichas: unknown[];
 }
 
 const nuevoEnsayo = () => Math.random().toString(36).slice(2, 12).padEnd(8, '0');
@@ -30,6 +31,7 @@ export function ProbarBot({ medicoId }: { medicoId: string }) {
   const [ensayo, setEnsayo] = useState(nuevoEnsayo);
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [citas, setCitas] = useState<unknown[]>([]);
+  const [fichas, setFichas] = useState<unknown[]>([]);
   const [texto, setTexto] = useState('');
   const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function ProbarBot({ medicoId }: { medicoId: string }) {
     setEnsayo(nuevoEnsayo());
     setTurnos([]);
     setCitas([]);
+    setFichas([]);
     setError(null);
   }
 
@@ -61,6 +64,7 @@ export function ProbarBot({ medicoId }: { medicoId: string }) {
         texto: dicho,
         historial: antes.map(({ de, texto: t }) => ({ de, texto: t })).slice(-60),
         citas,
+        fichas,
       });
       const dichas: Turno[] = [
         ...r.respuestas.map((t) => ({ de: 'bot' as const, texto: t })),
@@ -69,6 +73,7 @@ export function ProbarBot({ medicoId }: { medicoId: string }) {
       if (!dichas.length) dichas.push({ de: 'bot', texto: '(No contesta nada)' });
       if (r.avisaAlEquipo) dichas[dichas.length - 1].aviso = `${r.avisaAlEquipo.motivo}: «${r.avisaAlEquipo.pregunta}»`;
       setCitas(r.citas);
+      setFichas(r.fichas);
       setTurnos([...antes, { de: 'persona', texto: dicho }, ...dichas]);
     } catch (fallo) {
       setTurnos(antes);

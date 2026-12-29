@@ -41,6 +41,19 @@ const pedido = z.object({
       }),
     )
     .max(20),
+  fichas: z
+    .array(
+      z.object({
+        id: z.literal('ensayo'),
+        fullName: z.string().max(160),
+        phone: z.string().max(30),
+        documentId: z.string().max(20).nullable(),
+        email: z.string().max(160).nullable(),
+        active: z.boolean(),
+      }),
+    )
+    .max(20)
+    .default([]),
 });
 
 /**
@@ -81,7 +94,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
         respuesta: s.origen === 'ia' ? s.respuesta : paraLaLinea(s.respuesta),
         pedirAyuda: s.pedirAyuda && { ...s.pedirAyuda, motivo: paraLaLinea(s.pedirAyuda.motivo) },
       };
-    }),
+    }, datos.fichas),
   );
 
   return {
@@ -93,5 +106,6 @@ export const POST = route<Ctx>(async (req, { params }) => {
     origen: salida.origen,
     gasto: dia,
     citas,
+    fichas: datos.fichas,
   };
 });

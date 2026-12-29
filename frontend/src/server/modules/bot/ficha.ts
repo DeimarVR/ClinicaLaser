@@ -191,6 +191,10 @@ export async function buscarLaFicha(
     if (porCedula) return { tipo: 'una', ficha: porCedula, porQue: 'cedula' };
   }
 
+  /* En el ensayo, quien ya se registró en él. */
+  const deEnsayo = ensayo()?.fichas.find((f) => nombre && elNombreEncaja(nombre, f.fullName));
+  if (deEnsayo) return { tipo: 'una', ficha: deEnsayo, porQue: 'nombre' };
+
   // 2. Un teléfono que escribió.
   if (dijo.telefono) {
     const porTelefono = await fichaPorTelefono(dijo.telefono);
@@ -583,8 +587,11 @@ export async function registrarFicha(datos: ParaRegistrar): Promise<Registro> {
   }
 
   /* En el ensayo del bot no se crea ninguna ficha. */
-  if (ensayo()) {
-    return { tipo: 'creada', ficha: { id: 'ensayo', fullName: nombre, phone: telefono, documentId, email, active: true } };
+  const prueba = ensayo();
+  if (prueba) {
+    const ficha = { id: 'ensayo', fullName: nombre, phone: telefono, documentId, email, active: true };
+    if (!prueba.fichas.some((f) => f.fullName.toLowerCase() === nombre.toLowerCase())) prueba.fichas.push(ficha);
+    return { tipo: 'creada', ficha };
   }
 
   try {

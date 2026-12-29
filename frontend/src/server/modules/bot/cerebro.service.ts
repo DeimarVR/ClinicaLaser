@@ -663,6 +663,9 @@ function instrucciones(
      */
     '2. Llama a «buscar_mi_ficha» con ese nombre y haz EXACTAMENTE lo que te diga: confirmar quién es, pedirle la cédula, o registrarlo con «registrar_paciente» si es primera vez. No registres a nadie sin haber buscado antes.',
     '3. Llama a «ver_horarios_libres» y ofrécele SOLO horas de las que te devuelva.',
+    ...(esLaLineaDelDoctor(c)
+      ? ['Si ya dijo el día y la hora, NO le ofrezcas otros días ni otras horas: agenda esa si está libre. Si cambia de idea, vale lo último que dijo.']
+      : []),
     '4. Cuando elija una, llama a «agendar»; si te dio la cédula, pásasela.',
     // Sin «del centro le escriben»: nadie escribe, y el filtro de promesas lo tumbaba.
     '5. Cuéntale que quedó guardada; si quiere cambiarla, que escriba por aquí.',
