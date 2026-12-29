@@ -25,6 +25,7 @@ import { loQueYaSeSabe } from '../src/server/modules/bot/memoria.ts';
 import { olvidar } from '../src/server/modules/bot/conocimiento.ts';
 import { hoyEnLaClinica } from '../src/server/modules/asistente/lenguaje.ts';
 import type { MensajeEntrante } from '../src/server/modules/whatsapp/webhook.service.ts';
+import { textoDelMensaje } from '../src/server/modules/whatsapp/webhook.service.ts';
 import {
   GET as verificar,
   POST as entrar,
@@ -3309,6 +3310,11 @@ console.log('\n═══ Reacciones ═══');
   // Quitar la reacción tampoco dispara nada.
   await mandar(cargaMeta([{ wamid: 'wamid.reac.2', de: t, ts: ahora + 5, tipo: 'reaction', extra: { reaction: { message_id: 'wamid.del.bot' } } }]));
   ok(envios.length === antes, 'quitar la reacción tampoco', String(envios.length - antes));
+  /* Borrar un mensaje tampoco pide nada; editarlo sí se lee, con el texto nuevo (29/12). */
+  await mandar(cargaMeta([{ wamid: 'wamid.borro.1', de: t, ts: ahora + 6, tipo: 'revoke', extra: { revoke: { original_message_id: 'wamid.x' } } }]));
+  const borrado = await prisma.whatsappMessage.findUnique({ where: { wamid: 'wamid.borro.1' } });
+  ok(envios.length === antes && Boolean(borrado?.handledAt) && !borrado?.needsHuman, 'un mensaje borrado no se contesta ni espera a nadie');
+  ok(textoDelMensaje({ type: 'edit', edit: { original_message_id: 'x', message: { type: 'text', text: { body: 'a las 11' } } } }) === 'a las 11', 'de uno editado se lee el texto nuevo');
   // Y después escribe de verdad: se contesta normal, sin arrastrar la reacción como rezagada.
   guion = () => texto('Con gusto, ¿en qué le ayudo?');
   await mandar(cargaMeta([{ wamid: 'wamid.reac.3', de: t, texto: 'hola', ts: ahora + 10 }]));

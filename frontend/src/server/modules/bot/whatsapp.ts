@@ -336,6 +336,11 @@ function esReaccion(m: MensajeEntrante): boolean {
   return m.kind === TIPO_REACCION;
 }
 
+/** Lo que no pide respuesta: una reacción, un mensaje que borró, o uno que editó sin texto (29/12). */
+function noPideRespuesta(m: MensajeEntrante): boolean {
+  return esReaccion(m) || m.kind === 'revoke' || (m.kind === 'edit' && !m.body?.trim());
+}
+
 /**
  * EL 👍 AL AVISO DE LA CITA (12/11, (nombre) y (nombre)). Le pusieron 👍🏻 y 😊 a la
  * confirmación y al recordatorio, y el bot no dijo nada: la cita siguió sin
@@ -505,14 +510,14 @@ async function sinLosDeBotApagado(llegados: MensajeEntrante[]): Promise<MensajeE
     const conexion = await conexionDe(m.toPhoneId);
     (conexion?.botEncendido === false ? apagados : siguen).push(m);
   }
-  const reacciones = apagados.filter(esReaccion);
+  const reacciones = apagados.filter(noPideRespuesta);
   if (reacciones.length) {
     await prisma.whatsappMessage.updateMany({
       where: { wamid: { in: reacciones.map((m) => m.wamid) } },
       data: { handledAt: new Date(), needsHuman: false },
     });
   }
-  const mensajes = apagados.filter((m) => !esReaccion(m));
+  const mensajes = apagados.filter((m) => !noPideRespuesta(m));
   if (mensajes.length) await marcarLoMinimo(mensajes, MOTIVO_BOT_APAGADO);
   return siguen;
 }
@@ -539,7 +544,7 @@ async function atenderEntrantesDeLaLinea(
       nuevos.push({ ...llegado, kind: 'text' });
       continue;
     }
-    if (esReaccion(llegado)) {
+    if (noPideRespuesta(llegado)) {
       await prisma.whatsappMessage
         .updateMany({ where: { wamid: llegado.wamid }, data: { handledAt: new Date(), needsHuman: false } })
         .catch(() => {});

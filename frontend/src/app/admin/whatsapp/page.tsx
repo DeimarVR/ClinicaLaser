@@ -271,6 +271,8 @@ const SIN_TEXTO: Record<string, string> = {
   sticker: 'Mandó un sticker',
   location: 'Mandó su ubicación',
   contacts: 'Mandó un contacto',
+  revoke: 'Borró un mensaje',
+  edit: 'Editó un mensaje',
 };
 
 /**

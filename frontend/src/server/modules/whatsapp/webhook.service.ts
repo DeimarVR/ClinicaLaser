@@ -167,6 +167,14 @@ export function textoDelMensaje(m: Record<string, unknown>): string | null {
   const reaccion = dentro<{ emoji?: string }>('reaction');
   if (reaccion) return reaccion.emoji?.trim() || null;
 
+  /*
+   * EDITÓ UN MENSAJE (29/12, con el celular del doctor conectado): Meta manda el
+   * texto nuevo dentro de `edit.message`. Se lee ese; sin esto el panel decía
+   * «algo que no sabemos leer» y el bot lo habría tomado por una foto.
+   */
+  const editado = dentro<{ message?: Record<string, unknown> }>('edit')?.message;
+  if (editado) return textoDelMensaje(editado);
+
   // Foto o documento con pie de foto.
   for (const clave of ['image', 'video', 'document', 'audio'] as const) {
     const pie = dentro<{ caption?: string }>(clave)?.caption;
