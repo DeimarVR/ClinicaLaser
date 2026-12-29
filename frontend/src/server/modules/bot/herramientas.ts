@@ -2838,7 +2838,8 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           `LISTO: ${nombreParaHablar(registro.ficha.fullName)} ya quedó registrado en el centro. ` +
           'No le repitas la cédula ni el correo que te dio. Dile algo corto —que ya quedó ' +
           'registrado— y sigue con la cita. Si YA dijo el día y la hora que quiere, llama a «agendar» ' +
-          'ahora mismo con ESE día y ESA hora, sin ofrecerle otros; si no, mira los horarios libres.',
+          'ahora mismo con ESE día y ESA hora, sin ofrecerle otros. Si ya le habías ofrecido horas de un ' +
+          'día y no ha escogido, pregúntale cuál de ESAS le sirve, sin cambiarle el día. Si no, mira los horarios libres.',
       };
     },
   },

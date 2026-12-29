@@ -77,7 +77,8 @@ export interface Membrete {
  * donde hoy se contesta lo suyo.
  */
 export function membreteDe(medico: MedicoDeLaFactura | null | undefined): Membrete {
-  if (!medico || !(medico.billingName || medico.billingDocument)) return { ...MEMBRETE, titular: '' };
+  /* Con el nombre y sin el NIT salía su nombre con el NIT del centro (29/12): hasta tenerlo, todo lo del centro. */
+  if (!medico || !medico.billingDocument?.trim()) return { ...MEMBRETE, titular: '' };
   const documento = medico.billingDocument?.trim() ?? '';
   return {
     nombre: MEMBRETE.nombre,

@@ -11,7 +11,7 @@ import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
-import { anunciaSinHacer, horaNegadaQueEstaLibre, pideQueLoLlamen, pideUnaRespuesta, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, sinColaCortada, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
+import { anunciaSinHacer, horaNegadaQueEstaLibre, pideQueLoLlamen, pideUnaRespuesta, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, sinColaCortada, preguntaPrecioConFaltas, respuestaDeCuentas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
 import { buscarLaFicha, registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { sinMuletillaDeApertura } from '../src/server/modules/bot/tono.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
@@ -221,6 +221,16 @@ async function main() {
     const sale = respuestaEscritaDelDoctor(dicho, antes, escritas);
     ok(sale === debe, `lipo y láser: «${dicho}»`, String(sale));
   }
+
+  /* ── Cómo se paga (29/12). Números inventados. ── */
+  const pagos = [{ pregunta: '¿A qué cuentas se paga la valoración?', respuesta: 'Bancolombia 11122233344 y Nequi 3000000000' }];
+  for (const dicho of ['cómo pago?', 'a dónde consigno', 'buenas a que cuenta le mando la plata', 'tienen nequi?', 'como puedo pagar', 'medios de pago', 'me regala el numero de cuenta', 'a nombre de quien esta la cuenta', 'listo, donde le consigno?']) {
+    const sale = respuestaDeCuentas(dicho, [], pagos) ?? '';
+    ok(sale.startsWith('Bancolombia 11122233344 y Nequi 3000000000, a nombre del doctor Luis Eduardo Martínez.'), `da las cuentas: «${dicho}»`, sale);
+  }
+  ok(['ya pagué, a dónde mando el comprobante', 'cuanto pago por la lipo', 'puedo pagar en cuotas', 'a nombre de quien quedo la cita', 'como pago si voy por la tarde', 'devuelvanme la plata'].every((d) => respuestaDeCuentas(d, [], pagos) === null), 'y no las da cuando no es eso');
+  ok(respuestaDeCuentas('cómo pago?', [], [{ pregunta: '¿A qué cuentas se paga la valoración?', respuesta: 'AQUÍ EL NÚMERO' }]) === null, 'sin números escritos no inventa cuentas');
+  ok(respuestaDeCuentas('cómo pago?', [{ de: 'bot', texto: '¿A qué hora le sirve?' }], pagos) === null, 'si espera un dato, sigue el modelo');
 
   ok(['hacen implante de cabello?', 'se me cae mucho el pelo', 'valoración capilar'].every(preguntaPorLoCapilar), 'reconoce lo capilar, que es de la doctora');
   ok(!['depilación láser', 'quiero botox', 'hacen lipo?'].some(preguntaPorLoCapilar), 'y no confunde lo del doctor');

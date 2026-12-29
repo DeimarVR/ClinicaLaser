@@ -67,6 +67,7 @@ const doctor = { specialty: 'Estética', isDefault: false, billingName: 'Zenón 
 const suyo = membreteDe(doctor);
 ok(suyo.titular === 'Zenón Dorecia' && suyo.nit === 'NIT 900123456-1' && suyo.redes === '' && suyo.correo === '', 'con sus datos, sale su nombre y su NIT, sin las redes de la doctora', JSON.stringify(suyo));
 ok(membreteDe({ ...doctor, billingName: null, billingDocument: null }).nit === MEMBRETE.nit && membreteDe(null).redes === MEMBRETE.redes, 'sin sus datos, los del centro');
+ok(membreteDe({ ...doctor, billingDocument: null }).titular === '', 'con el nombre y sin el NIT, no se mezclan: sale todo lo del centro');
 const pdfDoctor = await pdfDeLaFactura({ ...factura, type: 'FACTURA', items: [], professional: doctor });
 ok(pdfDoctor.length > 1500, 'su PDF sale');
 ok(correoDeLaFactura({ ...factura, type: 'FACTURA', professional: doctor }).texto.includes('Zenón Dorecia · NIT 900123456-1'), 'y el correo lleva su nombre y su NIT');

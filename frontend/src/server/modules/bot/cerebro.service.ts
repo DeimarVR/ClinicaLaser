@@ -581,6 +581,9 @@ function instrucciones(
           'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 p. m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
           'Si solo puede después de las 12: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
           'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
+          ...(cuentasEscritas(c.preguntas)
+            ? [`Si preguntan cómo o a dónde pagar, da las cuentas de las preguntas respondidas, con los números EXACTOS y di que están ${TITULAR_DEL_DOCTOR}. Eso ya lo sabes: no lo consultes al equipo. Pide que envíen por aquí la foto del comprobante.`]
+            : []),
         ]
       : []),
     `Tratamientos que existen en el centro: ${
@@ -805,6 +808,48 @@ export function respuestaEscritaDelDoctor(
     return yaDicha(escrita(/que laser/));
   }
   return null;
+}
+
+/** De quién son las cuentas del doctor (juan, 29/12). Los números NO van aquí: los escribe el centro en Preguntas. */
+const TITULAR_DEL_DOCTOR = 'a nombre del doctor Luis Eduardo Martínez';
+
+/** La respuesta de Configuración › Preguntas que lleva los números de cuenta, si ya la escribieron. */
+function cuentasEscritas(preguntas: Array<{ pregunta: string; respuesta: string }>): string | null {
+  return (
+    preguntas.find((p) => /\b(cuentas?|pagar?|pago|consign\w*)\b/.test(normalizar(p.pregunta)) && /\d{8,}/.test(p.respuesta.replace(/[\s.-]/g, '')))
+      ?.respuesta ?? null
+  );
+}
+
+/**
+ * «¿CÓMO PAGO?» (29/12, probando). La pregunta del centro dice «¿A qué cuentas se
+ * paga la valoración?»; a «a dónde consigno» el modelo daba las cuentas, y a
+ * «cómo pago?» avisaba al equipo. Solo la pregunta limpia: si además habla de una
+ * cita, si ya pagó o si el bot está esperando un dato, sigue el modelo.
+ */
+export function respuestaDeCuentas(
+  texto: string,
+  historial: Array<{ de: 'persona' | 'bot'; texto: string }>,
+  preguntas: Array<{ pregunta: string; respuesta: string }>,
+): string | null {
+  const cuentas = cuentasEscritas(preguntas);
+  if (!cuentas) return null;
+  const t = normalizar(texto);
+  if (/\d/.test(t) || t.split(/\s+/).length > 14 || pideMoverOCancelar(texto)) return null;
+  if (/\b(ya|cuotas?|sesion(es)?|credito|tarjetas?|efectivo|devol\w*|devuel\w*|cuanto|cita|agendar|manana|tarde|virtual|factura)\b/.test(t)) return null;
+  const ultimo = [...historial].reverse().find((h) => h.de === 'bot')?.texto ?? '';
+  if (ultimo.includes('¿')) return null;
+  const pregunta =
+    /\b(como|donde|a donde|adonde|por donde) (le |les |se |lo |la |puedo |podria |hago para |debo |toca |tengo que )*(pag\w*|consign\w*|transfier\w*|transfer\w*|deposit\w*|gir\w*|cancelo|abon\w*)\b/.test(t) ||
+    /\b(medios?|formas?|metodos?) de pago\b/.test(t) ||
+    /\b(que|cual|cuales|numeros?|datos?) (es |son )?(de )?(el |la |las |los )?(numero de )?(cuentas?|nequi|bancolombia)\b/.test(t) ||
+    /\b(tienen|tiene|reciben|recibe|manejan|aceptan|hay) (cuenta (en |de )?)?(nequi|bancolombia)\b/.test(t) ||
+    /\ba nombre de quien (esta|estan|es|son|sale|aparece|figura) (la |las |el |esa |esas |ese )?(cuentas?|nequi|bancolombia)\b/.test(t);
+  if (!pregunta) return null;
+  const conTitular = /a nombre de/i.test(cuentas) ? cuentas.trim() : `${cuentas.trim().replace(/\.$/, '')}, ${TITULAR_DEL_DOCTOR}.`;
+  return /comprobante/i.test(conTitular)
+    ? conTitular
+    : `${conTitular}\n\nCuando haga el pago, envíenos por aquí la foto del comprobante, por favor.`;
 }
 
 /** ¿Se está hablando por el número del doctor? Con un solo número, no. */
@@ -1952,6 +1997,8 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     if (preguntaPrecioConFaltas(texto) && !pideMoverOCancelar(texto)) {
       return { respuesta: conLoDemasQuePregunto(RESPUESTA_DE_PRECIO_DEL_DOCTOR, texto, ctx.conocimiento), escalar: false, origen: 'politica' };
     }
+    const cuentas = respuestaDeCuentas(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
+    if (cuentas) return { respuesta: cuentas, escalar: false, origen: 'politica' };
     const escrita = respuestaEscritaDelDoctor(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
     if (escrita) return { respuesta: escrita, escalar: false, origen: 'politica' };
     /* Lo capilar es de la doctora: se le da su número, no se le pregunta al doctor (29/12). */
