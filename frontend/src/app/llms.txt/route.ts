@@ -1,5 +1,6 @@
 import { getClinic, getHorario, getServices } from '@/lib/api';
 import { SITE, SOCIAL } from '@/lib/config';
+import { AREAS_DOCTOR, DOCTOR, RUTA_DOCTOR } from '@/lib/doctor';
 import { hayCuidadosPublicados } from '@/lib/cuidados';
 import { formatPhone } from '@/lib/format';
 import { canonica, direccionCompleta } from '@/lib/seo';
@@ -54,6 +55,11 @@ export async function GET() {
     ...services.map(
       (service) => `- [${service.name}](${canonica(`/servicios/${service.slug}`)}): ${service.shortDesc}`,
     ),
+    '',
+    `## ${DOCTOR.nombre}: medicina y cirugía estética`,
+    '',
+    `- [Sus tratamientos](${canonica(RUTA_DOCTOR)}): ${AREAS_DOCTOR.map((a) => a.titulo.toLowerCase()).join(', ')}.`,
+    `- Valoraciones: ${DOCTOR.horario}`,
     '',
     '## Más',
     '',

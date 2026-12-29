@@ -116,6 +116,7 @@ export const NAV_LINKS: ReadonlyArray<{
   soloConCuidados?: boolean;
 }> = [
   { href: '/#tratamientos', label: 'Tratamientos' },
+  { href: '/medicina-estetica', label: 'Medicina estética' },
   { href: '/resultados', label: 'Resultados' },
   { href: '/#como-funciona', label: 'Cómo funciona' },
   { href: '/cuidados', label: 'Cuidados', soloConCuidados: true },

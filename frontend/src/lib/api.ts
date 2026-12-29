@@ -19,6 +19,9 @@ import * as appointments from '@/server/modules/appointments/appointments.servic
 import { getPatientProgress as leerSeguimiento } from '@/server/modules/public/tracking.service';
 import * as consultas from '@/server/consultas';
 import { SITE } from './config';
+import { DOCTOR } from './doctor';
+import { buildWhatsAppLink, normalizePhone } from '@/server/lib/phone';
+import { medicoPorSlug } from '@/server/modules/medicos/medicos.service';
 import { HttpError } from '@/server/lib/httpError';
 
 /**
@@ -78,6 +81,15 @@ export async function getClinic(): Promise<Clinic> {
   } catch {
     return FALLBACK_CLINIC;
   }
+}
+
+/** El WhatsApp del doctor: el que está conectado en Configuración > Médicos. */
+export async function getDoctorWhatsapp(): Promise<{ numero: string; link: string }> {
+  const numero = await seguro(
+    async () => normalizePhone((await medicoPorSlug('doctor'))?.whatsappNumber || DOCTOR.whatsappFallback),
+    DOCTOR.whatsappFallback as string,
+  );
+  return { numero, link: buildWhatsAppLink(numero, DOCTOR.mensaje) };
 }
 
 /**

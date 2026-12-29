@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { Clinic, Service } from './types';
 import type { HorarioDelCentro } from './api';
 import { FAQS, LEGAL, SITE, SOCIAL } from './config';
+import { DOCTOR, RUTA_DOCTOR } from './doctor';
 
 /**
  * LO QUE LEEN LOS BUSCADORES (y las IA que buscan por ellos).
@@ -195,6 +196,18 @@ export function datosDeLasPreguntas() {
       name: faq.question,
       acceptedAnswer: { '@type': 'Answer', text: faq.answer },
     })),
+  };
+}
+
+/** El doctor, ligado a la clínica. Sin especialidad: la clínica no la ha confirmado. */
+export function datosDelDoctor(whatsapp: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: DOCTOR.nombre,
+    url: canonica(RUTA_DOCTOR),
+    telephone: `+${whatsapp}`,
+    worksFor: { '@id': ID_CLINICA() },
   };
 }
 

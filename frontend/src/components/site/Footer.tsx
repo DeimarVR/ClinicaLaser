@@ -3,6 +3,7 @@ import { Clock, MapPin, MessageCircle } from 'lucide-react';
 import { Logo } from './Logo';
 import { SocialLinks } from './SocialLinks';
 import { LEGAL, SITE, legalCompleto } from '@/lib/config';
+import { RUTA_DOCTOR } from '@/lib/doctor';
 import { formatPhone } from '@/lib/format';
 import { lineasDelHorario } from '@/lib/horario';
 import type { HorarioDelCentro } from '@/lib/api';
@@ -56,6 +57,11 @@ export function Footer({ clinic, services, horario }: FooterProps) {
               El centro
             </h2>
             <ul className="mt-5 space-y-3 text-sm">
+              <li>
+                <Link href={RUTA_DOCTOR} className={enlace}>
+                  Medicina estética
+                </Link>
+              </li>
               <li>
                 <Link href="/resultados" className={enlace}>
                   Antes y después

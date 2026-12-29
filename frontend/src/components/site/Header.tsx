@@ -7,10 +7,13 @@ import { Logo } from './Logo';
 import { ScrollProgress } from './ScrollProgress';
 import { SocialLinks } from './SocialLinks';
 import { NAV_LINKS } from '@/lib/config';
+import { RUTA_DOCTOR } from '@/lib/doctor';
 import { hayCuidadosPublicados } from '@/lib/cuidados';
 
 interface HeaderProps {
   whatsappLink: string;
+  /** El WhatsApp del doctor: en su página, los botones de la cabecera van ahí. */
+  doctorLink: string;
 }
 
 /** Sin hojas de cuidados publicadas, el enlace llevaría a una página vacía. */
@@ -23,7 +26,7 @@ const ENLACES = NAV_LINKS.filter((enlace) => !enlace.soloConCuidados || hayCuida
  * blanca y el logo claro. Al bajar (o en cualquier otra página) pasa a fondo
  * claro con el logo normal, para que siempre se lea.
  */
-export function Header({ whatsappLink }: HeaderProps) {
+export function Header({ whatsappLink, doctorLink }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -46,6 +49,10 @@ export function Header({ whatsappLink }: HeaderProps) {
     };
   }, [menuOpen]);
 
+  /* En lo del doctor se pide por su WhatsApp: la agenda en línea es de la doctora. */
+  const enLoDelDoctor = pathname === RUTA_DOCTOR;
+  const enlaceAgendar = enLoDelDoctor ? doctorLink : '/reservar';
+
   const sobreLaFoto = pathname === '/' && !scrolled && !menuOpen;
 
   return (
@@ -65,7 +72,7 @@ export function Header({ whatsappLink }: HeaderProps) {
           <Logo priority height={56} variant={sobreLaFoto ? 'light' : 'dark'} />
         </Link>
 
-        <nav className="hidden items-center gap-8 lg:flex" aria-label="Navegación principal">
+        <nav className="hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-8" aria-label="Navegación principal">
           {ENLACES.map((link) => (
             <Link
               key={link.href}
@@ -77,14 +84,14 @@ export function Header({ whatsappLink }: HeaderProps) {
               {link.label}
             </Link>
           ))}
-          <Link href="/reservar" className={sobreLaFoto ? 'btn-on-dark px-5 py-2.5' : 'btn-primary px-5 py-2.5'}>
+          <Link href={enlaceAgendar} className={sobreLaFoto ? 'btn-on-dark px-5 py-2.5' : 'btn-primary px-5 py-2.5'}>
             Agendar valoración
           </Link>
         </nav>
 
         <div className="flex items-center gap-2 lg:hidden">
           <Link
-            href="/reservar"
+            href={enlaceAgendar}
             className={sobreLaFoto ? 'btn-on-dark px-4 py-2.5 text-sm' : 'btn-primary px-4 py-2.5 text-sm'}
           >
             Agendar
@@ -116,11 +123,11 @@ export function Header({ whatsappLink }: HeaderProps) {
             </Link>
           ))}
           <div className="mt-8 flex flex-col gap-3">
-            <Link href="/reservar" className="btn-primary w-full py-3.5">
+            <Link href={enlaceAgendar} className="btn-primary w-full py-3.5">
               Agendar valoración
             </Link>
             <a
-              href={whatsappLink}
+              href={enLoDelDoctor ? doctorLink : whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-outline w-full py-3.5"

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Hero } from '@/components/sections/Hero';
 import { Treatments } from '@/components/sections/Treatments';
+import { Doctor } from '@/components/sections/Doctor';
 import { About } from '@/components/sections/About';
 import { Presentacion } from '@/components/sections/Presentacion';
 import { Visitanos } from '@/components/sections/Visitanos';
@@ -23,6 +24,7 @@ import {
 } from '@/lib/seo';
 import {
   getClinic,
+  getDoctorWhatsapp,
   getHorario,
   getImagenesDelSitio,
   getInstagramFeed,
@@ -46,13 +48,14 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [clinic, services, feed, testimonials, imagenes, horario] = await Promise.all([
+  const [clinic, services, feed, testimonials, imagenes, horario, doctor] = await Promise.all([
     getClinic(),
     getServices(),
     getInstagramFeed(8),
     getTestimonials(),
     getImagenesDelSitio(),
     getHorario(),
+    getDoctorWhatsapp(),
   ]);
 
   // Lo que leen Google, Bing y las IA que buscan por ellos: ver `lib/seo.ts`.
@@ -75,6 +78,7 @@ export default async function HomePage() {
       />
       <Presentacion />
       <Treatments services={services} whatsappLink={clinic.whatsappLink} />
+      <Doctor whatsappLink={doctor.link} />
       <Process imageUrl={imagenes.nosotros ?? undefined} />
       {hayEspecialista && <About imageUrl={imagenes.nosotros ?? undefined} />}
       {FUNCIONES.seguimientoPaciente && <TrackingTeaser />}

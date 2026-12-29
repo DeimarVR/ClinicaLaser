@@ -12,7 +12,7 @@ export function Presentacion() {
       <Reveal>
         <span aria-hidden className="mb-8 block h-0.5 w-16 rounded-full bg-accent-500" />
         <p className="max-w-[24em] font-display text-[1.7rem] font-normal leading-[1.28] tracking-[-0.02em] sm:text-[2.1rem] lg:text-[2.5rem]">
-          Clinilaser es un centro de salud capilar en Pasto.{' '}
+          Clinilaser es un centro de salud capilar y medicina estética en Pasto.{' '}
           <span className="text-muted">
             Todo empieza con una valoración: el especialista revisa tu caso y te explica qué te
             conviene.

@@ -1,9 +1,13 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { RUTA_DOCTOR } from '@/lib/doctor';
 
 interface WhatsAppFabProps {
   href: string;
+  /** En la página del doctor el botón abre su WhatsApp, no el de la doctora. */
+  doctorLink: string;
 }
 
 /**
@@ -20,7 +24,8 @@ interface WhatsAppFabProps {
  * fuera. Si compartieran elemento, la animación pisaría el `transform` de la
  * transición y el botón entraría a saltos.
  */
-export function WhatsAppFab({ href }: WhatsAppFabProps) {
+export function WhatsAppFab({ href, doctorLink }: WhatsAppFabProps) {
+  const enLoDelDoctor = usePathname() === RUTA_DOCTOR;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export function WhatsAppFab({ href }: WhatsAppFabProps) {
       }`}
     >
       <a
-        href={href}
+        href={enLoDelDoctor ? doctorLink : href}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Escríbenos por WhatsApp"
