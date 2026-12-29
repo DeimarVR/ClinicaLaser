@@ -890,6 +890,12 @@ async function horasLibres(
  * nada cuando el día está casi vacío. Así cada propuesta cubre las dos mitades
  * de la jornada.
  */
+/** Las horas libres del día que no se ofrecen de entrada. */
+function lasDemas(horas: string[]): string[] {
+  const ofrecidas = new Set(unasCuantas(horas));
+  return horas.filter((h) => !ofrecidas.has(h));
+}
+
 function unasCuantas(horas: string[], cuantas = CUANTAS_OFRECER): string[] {
   if (horas.length <= cuantas) return horas;
   const manana = horas.filter((h) => Number(h.slice(0, 2)) < 12);
@@ -1787,6 +1793,10 @@ export async function esSuPrimeraCita(
   return otras === 0;
 }
 
+/** Se le recuerda a quien agenda una valoración con el doctor: puede no haber preguntado el precio. */
+const VALOR_DE_LA_VALORACION =
+  'Recuerde que la valoración vale $100.000, y ese valor se le descuenta del tratamiento que se realice.';
+
 /** Cómo entrar a la clínica, con las palabras de ella (29/12). Va detrás de las citas del doctor. */
 const COMO_INGRESAR =
   'Indicaciones para ingresar: al llegar a la clínica, por favor timbre en el videoportero ubicado al lado ' +
@@ -2052,7 +2062,16 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           `Horas libres el ${enPalabras(dia.fecha)} (${dia.fecha})${desdeHora ? ` desde las ${horaEnDoceHoras(desdeHora, dia.fecha)}` : ''}${hastaHora ? (hastaHora <= '12:00' ? ' en la mañana' : ` antes de las ${horaEnDoceHoras(hastaHora, dia.fecha)}`) : ''}: ` +
           `${horasEnDoceHoras(unasCuantas(dia.horas), dia.fecha)}. ` +
           `La cita sería de ${servicio?.nombre ?? 'valoración'} y dura ${minutos} minutos. ` +
-          'Ofrécele estas horas y pregúntale cuál le sirve. No ofrezcas ninguna que no esté en esta lista. ' +
+          'Ofrécele estas horas y pregúntale cuál le sirve. ' +
+          /*
+           * LAS DEMÁS TAMBIÉN (29/12): solo se le daban tres, y a quien pedía las
+           * 11 le decía «a esa hora no hay espacio» con las 11 libre.
+           */
+          (lasDemas(dia.horas).length
+            ? `Ese día TAMBIÉN están libres: ${horasEnDoceHoras(lasDemas(dia.horas), dia.fecha)}. Si pide una de ` +
+              'esas, dásela; no se las leas todas. '
+            : '') +
+          'Una hora que no esté en ninguna de estas listas no está libre. ' +
           'Escríbeselas tal como están aquí, en reloj de 12 horas con «a. m.» o «p. m.».',
       };
     },
@@ -2433,7 +2452,11 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
             : avisoDePago
               ? { mensajesDelCentro: [avisoDePago] }
               : ctx.canal === 'whatsapp' && ctx.conocimiento.linea && !ctx.conocimiento.linea.esDeLaDoctora
-                ? { mensajesDelCentro: [COMO_INGRESAR] }
+                ? {
+                    mensajesDelCentro: [
+                      /valoraci/i.test(servicio.nombre) ? `${VALOR_DE_LA_VALORACION}\n\n${COMO_INGRESAR}` : COMO_INGRESAR,
+                    ],
+                  }
                 : {}),
           paraElModelo:
             /*
@@ -3465,7 +3488,8 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
       return {
         paraElModelo:
           'Ya se lo pregunté a la doctora. Dile en una frase que se la pasaste a la doctora y que ' +
-          'en cuanto conteste le escribes por aquí. NO inventes la respuesta ni le ofrezcas una valoración.',
+          'en cuanto conteste le escribes por aquí. NO inventes la respuesta, ni le ofrezcas una valoración, ' +
+          'ni le preguntes nada más en este mensaje.',
         escalar: { motivo: 'pedido', detalle: `Pregunta que el bot no sabe: ${String(args.pregunta)}` },
         /* Al equipo y a la doctora (ver `numerosParaAvisar`): le contesta quien sepa. */
         pedirAyuda: { motivo: 'El bot no sabe responder', pregunta: String(args.pregunta) },

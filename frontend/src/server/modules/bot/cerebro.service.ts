@@ -39,6 +39,8 @@ import {
   respuestaDe,
   respuestaPermitida,
   RESPUESTA_DE_PRECIO_DEL_DOCTOR,
+  INSISTE_EN_EL_PRECIO_DEL_DOCTOR,
+  PRECIO_DE_LA_VALORACION_DEL_DOCTOR,
   VALORACION_VIRTUAL_DEL_DOCTOR,
   type Motivo,
 } from './politica';
@@ -576,7 +578,7 @@ function instrucciones(
      */
     ...(esLaLineaDelDoctor(c)
       ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.',
-          'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
+          'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 p. m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
           'Si solo puede después de las 12: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
           'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
         ]
@@ -704,6 +706,48 @@ function instrucciones(
   ]
     .filter((linea) => linea !== '')
     .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
+}
+
+/**
+ * LO QUE LA CLÍNICA ESCRIBIÓ PARA LA LIPO Y LOS LÁSERES, tal cual (29/12).
+ *
+ * Con el modelo decidiendo, a «quiero otra lipo, ya me operé» le pedía el nombre
+ * sin mandarle el mensaje de segunda intervención, y «¿qué láser tienen para
+ * manchas?» se la pasaba al doctor teniendo la respuesta escrita. Los textos
+ * salen de Configuración › Preguntas: si allá se borran, contesta el modelo.
+ */
+export function respuestaEscritaDelDoctor(
+  texto: string,
+  historial: Array<{ de: 'persona' | 'bot'; texto: string }>,
+  preguntas: Array<{ pregunta: string; respuesta: string }>,
+): string | null {
+  const t = normalizar(texto);
+  if (pideMoverOCancelar(texto)) return null;
+  const escrita = (que: RegExp) => preguntas.find((p) => que.test(normalizar(p.pregunta)))?.respuesta ?? null;
+  const yaDicha = (r: string | null) => (r && !historial.some((h) => h.de === 'bot' && h.texto.includes(r.slice(0, 60))) ? r : null);
+  const pregunta = escrita(/hacen lipo/);
+  const primera = escrita(/^lipo.*primera/);
+  const segunda = escrita(/^lipo.*ya me/);
+
+  const ultimo = [...historial].reverse().find((h) => h.de === 'bot')?.texto ?? '';
+  const contestaCual = Boolean(pregunta) && ultimo.includes(pregunta!.slice(0, 60));
+  const hablaDeLipo = /\b(lipo\w*|lipectomia)\b/.test(t) && !/\b(papada|enzima\w*|lipolitic\w*|sin cirugia)\b/.test(t);
+  if (hablaDeLipo || contestaCual) {
+    const esPrimera = /\b(primera|nunca|ninguna|no me (he|la he) (hecho|operado|realizado))\b/.test(t) || (contestaCual && /^no\b/.test(t));
+    const yaSeOpero =
+      !esPrimera &&
+      (/\b(otra (lipo\w*|vez)|segunda|de nuevo|nuevamente|retoque|ya (me )?(la |lo )?(hice|opere|realice|he hecho|tengo|tuve)|me (hice|opere|operaron|hicieron|realice|realizaron)|cesarea|abdominoplastia)\b/.test(t) ||
+        (contestaCual && /^(si|ya)\b/.test(t)));
+    if (yaSeOpero) return yaDicha(segunda);
+    if (esPrimera) return yaDicha(primera);
+    /* Solo nombra la lipo: se le pregunta cuál sería. Si ya escogió día u hora, sigue el modelo con la cita. */
+    if (hablaDeLipo && !/\d/.test(t)) return yaDicha(pregunta);
+    return null;
+  }
+  if (/\blaser(es)?\b/.test(t) && /\b(que|cual|cuales|tienen|tiene|manejan|hacen|usan|equipos?|tecnologias?|maquinas?)\b/.test(t) && !/\d/.test(t)) {
+    return yaDicha(escrita(/que laser/));
+  }
+  return null;
 }
 
 /** ¿Se está hablando por el número del doctor? Con un solo número, no. */
@@ -1128,7 +1172,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     const suyosAntes = (entrada.historial ?? []).filter((x) => x.de === 'persona').map((x) => x.texto);
     const clave = entrada.claveDeLaConversacion ?? entrada.telefono;
     const abierta = await avisoAbiertoDe(clave);
-    const esperando = abierta?.motivo === MOTIVO_CONSULTA_A_LA_DOCTORA ? abierta : null;
+    const esperando = abierta && [MOTIVO_CONSULTA_A_LA_DOCTORA, paraLaLinea(MOTIVO_CONSULTA_A_LA_DOCTORA)].includes(abierta.motivo) ? abierta : null;
     const seguimiento = esperando && !esSoloUnaCortesia(texto) ? esSeguimientoDeLaConsulta(texto) : null;
     if (esperando && seguimiento) {
       log.info('sigue la duda que espera a la doctora', { canal: entrada.canal, agrega: seguimiento.agrega });
@@ -1188,6 +1232,14 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     const costoDeLaCita = /\b(reagend\w*|re\s*program\w*|reprogram\w*|cambi\w*\s+(de\s+)?(la\s+)?(fecha|hora|cita)|mover\w*|cancel\w*|multa|penalidad|no\s+(pude|puedo)\s+asistir)\b/.test(normalizar(texto));
     const yaSeLoDijo = ultimoDelBot.startsWith(RESPUESTA_DE_PRECIO) || ultimoDelBot.includes(RESPUESTA_DE_PRECIO_DEL_DOCTOR.slice(0, 40));
     if (bloqueo.motivo === 'diagnostico' || (bloqueo.motivo === 'precio' && (costoDeLaCita || yaSeLoDijo))) {
+      /* El doctor sí dice lo que vale su valoración: a quien insiste en el precio se le repite, no se le hace esperar (29/12). */
+      if (bloqueo.motivo === 'precio' && !costoDeLaCita && esLaLineaDelDoctor(await conocimiento().catch(() => null))) {
+        return {
+          respuesta: /\bvaloraci/.test(normalizar(texto)) ? PRECIO_DE_LA_VALORACION_DEL_DOCTOR : INSISTE_EN_EL_PRECIO_DEL_DOCTOR,
+          escalar: false,
+          origen: 'politica',
+        };
+      }
       log.info('duda que el bot no contesta: a la doctora', { motivo: bloqueo.motivo });
       return aLaDoctora(preguntaConLoQueConto(texto, suyosAntes));
     }
@@ -1799,6 +1851,12 @@ export async function responder(entrada: Entrada): Promise<Salida> {
         };
       }
     }
+  }
+
+  /* La lipo y los láseres del doctor: lo que la clínica escribió, sin pasar por el modelo (29/12). */
+  if (entrada.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
+    const escrita = respuestaEscritaDelDoctor(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
+    if (escrita) return { respuesta: escrita, escalar: false, origen: 'politica' };
   }
 
   /*
@@ -2579,6 +2637,20 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       log.warn('el bot desvió una duda del paciente: se le pasa a la doctora', { canal: ctx.canal });
       textoFinal = RESPUESTA_CONSULTA_A_LA_DOCTORA;
       pedirAyuda = { motivo: MOTIVO_CONSULTA_A_LA_DOCTORA, pregunta: texto.slice(0, 300), cadaPreguntaCuenta: true };
+    }
+
+    /*
+     * SE PASÓ AL EQUIPO Y NO SE LO DIJO (29/12, probando el bot del doctor): a
+     * «el jueves a las 6» para su valoración virtual contestó «Con mucho gusto,
+     * Laura.» y nada más. Si se le pasó, se le dice.
+     */
+    if (
+      ctx.canal === 'whatsapp' &&
+      pedirAyuda &&
+      textoFinal.trim() &&
+      !/\b(equipo|doctora?|consult|pas[eéo]|pasad|escrib|respuesta|confirm|comunic|avis)/i.test(textoFinal)
+    ) {
+      textoFinal = `${textoFinal.trim()} ${YA_SE_LE_PASO}`;
     }
 
     const limpia = revisar(textoFinal, ctx, {

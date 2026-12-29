@@ -392,7 +392,10 @@ ctxWa = await contextoDe('whatsapp', '3001112233', 'Dorado');
   const t = r.paraElModelo;
   const horas = ofrecidas(t);
   ok(horas.length > 0, `un día laborable (${LAB}) devuelve horas reales`, t);
-  ok(horas.length <= 3, '  y no más de 3 (CUANTAS_OFRECER)', JSON.stringify(horas));
+  /* Se ofrecen 3; las demás libres van aparte, para no negar una que sí está (29/12). */
+  const [ofrece, tambien = ''] = t.split('TAMBIÉN están libres');
+  ok(ofrecidas(ofrece).length <= 3, '  y no ofrece más de 3 (CUANTAS_OFRECER)', JSON.stringify(ofrecidas(ofrece)));
+  ok(ofrecidas(tambien).length > 0, '  pero sabe cuáles más están libres', JSON.stringify(ofrecidas(tambien)));
   ok(horas.every((h) => !enAlmuerzo(h)), '  ninguna hora OFRECIDA cae en el almuerzo 12:00-14:00', JSON.stringify(horas));
   ok(horas.every((h) => h >= '08:00' && h <= '17:30'), '  ninguna fuera del horario 08:00-18:00', JSON.stringify(horas));
   ok(horas.some((h) => h < '12:00'), '  hay al menos una de la mañana', JSON.stringify(horas));

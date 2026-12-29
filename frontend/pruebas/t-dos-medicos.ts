@@ -11,6 +11,7 @@ import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
+import { respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
 import { registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
 
@@ -191,6 +192,32 @@ async function main() {
   let porElPanel = 'libre';
   await assertSlotIsFree(enBogota(martes, '16:00'), enBogota(martes, '16:30'), { desdeElPanel: true, servicio: valDoctor.name }).catch((e: Error) => { porElPanel = e.message; });
   ok(porElPanel === 'libre', 'el equipo sí puede agendar la excepción de la tarde', porElPanel);
+
+  /* ── La lipo y los láseres del doctor, con el texto de la clínica (29/12) ── */
+  const escritas = [
+    { pregunta: '¿Hacen liposucción?', respuesta: 'Sí, manejamos liposucción asistida por ultrasonido. ¿Sería su primera?' },
+    { pregunta: 'Lipo: sería mi primera vez', respuesta: 'PRIMERA' },
+    { pregunta: 'Lipo: ya me operé antes', respuesta: 'SEGUNDA' },
+    { pregunta: '¿Qué láser tienen para la piel?', respuesta: 'LASERES' },
+  ];
+  const trasPreguntar = [{ de: 'bot' as const, texto: escritas[0].respuesta }];
+  const casos: Array<[string, typeof trasPreguntar, string | null]> = [
+    ['Hola, hacen lipo?', [], escritas[0].respuesta],
+    ['quiero hacerme otra lipo, ya me operé hace 3 años', [], 'SEGUNDA'],
+    ['me interesa una liposucción, nunca me he operado', [], 'PRIMERA'],
+    ['sería la primera vez', trasPreguntar, 'PRIMERA'],
+    ['No, ninguna', trasPreguntar, 'PRIMERA'],
+    ['ya me hice una hace años', trasPreguntar, 'SEGUNDA'],
+    ['sí, tuve una cesárea', trasPreguntar, 'SEGUNDA'],
+    ['¿qué láser tienen para manchas?', [], 'LASERES'],
+    ['quiero cancelar mi cita de lipo', [], null],
+    ['quiero botox', [], null],
+    ['valoración para lipo el lunes a las 10', [], null],
+  ];
+  for (const [dicho, antes, debe] of casos) {
+    const sale = respuestaEscritaDelDoctor(dicho, antes, escritas);
+    ok(sale === debe, `lipo y láser: «${dicho}»`, String(sale));
+  }
 
   /* ── El ensayo del bot (29/12): agenda, mueve y cancela sin dejar nada en la base ── */
   const antesDelEnsayo = await prisma.appointment.count();

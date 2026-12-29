@@ -973,7 +973,7 @@ async function atenderEntrantesDeLaLinea(
               .filter(Boolean)
               .join(' / ') ||
               '(mandó un archivo o un audio)'),
-          motivo: salida.pedirAyuda.motivo,
+          motivo: paraLaLinea(salida.pedirAyuda.motivo),
           cadaPreguntaCuenta: salida.pedirAyuda.cadaPreguntaCuenta,
           /*
            * 24/10: a la doctora ya no se le reenvían pacientes (se les da el

@@ -1386,6 +1386,15 @@ export const RESPUESTA_DE_PRECIO_DEL_DOCTOR =
   'realice. El precio del tratamiento se lo da él en la valoración, porque es personalizado para ' +
   'cada paciente. ¿Le agendo la valoración?';
 
+/** «¿Y la valoración cuánto vale?», después de haberle dado ya el precio. */
+export const PRECIO_DE_LA_VALORACION_DEL_DOCTOR =
+  'La valoración vale $100.000, y ese valor se le descuenta del tratamiento que se realice. ¿Le busco una cita?';
+
+/** Insiste en lo que vale el tratamiento. */
+export const INSISTE_EN_EL_PRECIO_DEL_DOCTOR =
+  'Le entiendo. No tenemos un precio fijo por tratamiento, porque cada caso es distinto: el valor exacto se lo da el ' +
+  'doctor en la valoración, que vale $100.000 y se le descuenta de lo que se realice. ¿Le busco una cita?';
+
 /** Su valoración virtual (29/12): la hora la escoge el paciente, y se paga por adelantado. */
 export const VALORACION_VIRTUAL_DEL_DOCTOR =
   'Sí, el doctor hace valoración virtual 💻, el día y a la hora que usted prefiera. Vale $100.000, se paga por ' +

@@ -69,6 +69,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
       return {
         ...s,
         respuesta: s.origen === 'ia' ? s.respuesta : paraLaLinea(s.respuesta),
+        pedirAyuda: s.pedirAyuda && { ...s.pedirAyuda, motivo: paraLaLinea(s.pedirAyuda.motivo) },
       };
     }),
   );
@@ -77,10 +78,9 @@ export const POST = route<Ctx>(async (req, { params }) => {
     respuestas: [salida.respuesta, ...(salida.mensajesDelCentro ?? [])].filter(Boolean),
     archivos: (salida.adjuntos ?? []).map((a) => a.nombre),
     avisaAlEquipo: salida.pedirAyuda
-      ? { motivo: paraLaLinea(salida.pedirAyuda.motivo), pregunta: salida.pedirAyuda.pregunta ?? datos.texto }
+      ? { motivo: salida.pedirAyuda.motivo, pregunta: salida.pedirAyuda.pregunta ?? datos.texto }
       : null,
     origen: salida.origen,
-    nota: salida.motivoEscalado ? paraLaLinea(salida.motivoEscalado) : null,
     citas,
   };
 });
