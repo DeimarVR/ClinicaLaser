@@ -1,7 +1,9 @@
 import { AppointmentStatus, Role } from '@prisma/client';
 import { z } from 'zod';
 import { body, LIMITES, limitar, requireRole, route } from '@/server/http';
+import { HttpError } from '@/server/lib/httpError';
 import { prisma } from '@/server/lib/prisma';
+import { comoVaElGasto } from '@/server/modules/asistente/gasto';
 import { exigirQueSeaSuMedico } from '@/server/modules/medicos/medicos.service';
 import { responder } from '@/server/modules/bot/cerebro.service';
 import { enEnsayo, type CitaDeEnsayo } from '@/server/modules/bot/ensayo';
@@ -15,6 +17,9 @@ type Ctx = { params: { id: string } };
 
 /** Un número que no es de nadie: así no aparece la cita ni la ficha de ningún paciente. */
 const TELEFONO_DE_ENSAYO = '573000000000';
+
+/** Respuestas del día que los ensayos no tocan. */
+const RESERVA_PARA_PACIENTES = 80;
 
 const pedido = z.object({
   /** El ensayo en curso: lo que el bot anota mientras espera un «sí» va con él. */
@@ -46,6 +51,11 @@ export const POST = route<Ctx>(async (req, { params }) => {
   await exigirQueSeaSuMedico(requireRole(req, Role.ADMIN), params.id);
   limitar(req, 'ensayo', LIMITES.asistente);
   const datos = await body(req, pedido);
+  /* Probar no puede dejar sin respuestas a los pacientes de verdad: el tope diario de la IA es de todos. */
+  const { dia } = await comoVaElGasto();
+  if (dia.tope > 0 && dia.usado >= dia.tope - RESERVA_PARA_PACIENTES) {
+    throw HttpError.conflict('Hoy ya se hicieron muchas pruebas. Lo que queda del día se deja para contestarles a los pacientes.');
+  }
   const clave = `ensayo-${datos.ensayo}`;
   const citas: CitaDeEnsayo[] = datos.citas;
   const linea = await lineaDelMedico(params.id);
@@ -81,6 +91,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
       ? { motivo: salida.pedirAyuda.motivo, pregunta: salida.pedirAyuda.pregunta ?? datos.texto }
       : null,
     origen: salida.origen,
+    gasto: dia,
     citas,
   };
 });

@@ -756,9 +756,9 @@ async function atenderEntrantesDeLaLinea(
            * cita se quedaba sin confirmar. Si lo último del chat es el
            * recordatorio de una cita por confirmar, se le pregunta si viene.
            */
-          const respuesta = deVerdad.length
-            ? await acuseDeArchivos(telefono, deVerdad.map((x) => x.a))
-            : await alStickerDelRecordatorio(telefono);
+          const respuesta = paraLaLinea(
+            deVerdad.length ? await acuseDeArchivos(telefono, deVerdad.map((x) => x.a)) : await alStickerDelRecordatorio(telefono),
+          );
           if (respuesta) {
             const envio = await sendText({ telefono: telefonoReal, userId: bsuid }, respuesta);
             if (envio.sent) resultado.enviados += 1;

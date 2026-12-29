@@ -1864,6 +1864,11 @@ export async function responder(entrada: Entrada): Promise<Salida> {
 
   /* La lipo y los láseres del doctor: lo que la clínica escribió, sin pasar por el modelo (29/12). */
   if (entrada.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
+    /* «¿Y la valoración?», justo después de haberle hablado de precios. */
+    const loDeAntes = [...(entrada.historial ?? [])].reverse().find((x) => x.de === 'bot')?.texto ?? '';
+    if (/\$\s?100\.000/.test(loDeAntes) && /[?¿]/.test(texto) && /^(y )?(la |una |esa )?valoracion$/.test(normalizar(texto).replace(/[^a-z ]/g, '').trim())) {
+      return { respuesta: PRECIO_DE_LA_VALORACION_DEL_DOCTOR, escalar: false, origen: 'politica' };
+    }
     const escrita = respuestaEscritaDelDoctor(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
     if (escrita) return { respuesta: escrita, escalar: false, origen: 'politica' };
     /* Lo capilar es de la doctora: se le da su número, no se le pregunta al doctor (29/12). */
@@ -2658,6 +2663,16 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       pedirAyuda = { motivo: MOTIVO_CONSULTA_A_LA_DOCTORA, pregunta: texto.slice(0, 300), cadaPreguntaCuenta: true };
     }
 
+    if (ctx.canal === 'whatsapp' && pedirAyuda && esLaLineaDelDoctor(ctx.conocimiento)) {
+      /* Ya la pasó con el día y la hora, y encima se los volvía a preguntar (29/12). */
+      const sinVolverAPreguntar = textoFinal.replace(/\s*¿[^¿?]*\b(d[ií]a|hora|fecha)\b[^¿?]*\?\s*$/i, '').trim();
+      /* Si lo que queda está a medias («Para dejarlo listo en la agenda,»), sale la frase fija. */
+      if (sinVolverAPreguntar !== textoFinal.trim()) textoFinal = /[.!)\p{Extended_Pictographic}]$/u.test(sinVolverAPreguntar) ? sinVolverAPreguntar : YA_SE_LE_PASO;
+      /* La tarde y la virtual no son una duda: son una cita que cuadra el equipo, con el pago. */
+      if (/\b(virtual|adelantad[oa]|por la tarde|en la tarde)\b/i.test(pedirAyuda.pregunta ?? '')) {
+        pedirAyuda = { ...pedirAyuda, motivo: 'Pide una cita que cuadra el equipo, con pago por adelantado' };
+      }
+    }
     /*
      * SE PASÓ AL EQUIPO Y NO SE LO DIJO (29/12, probando el bot del doctor): a
      * «el jueves a las 6» para su valoración virtual contestó «Con mucho gusto,
@@ -2670,15 +2685,6 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       !/\b(equipo|doctora?|consult|pas[eéo]|pasad|escrib|respuesta|confirm|comunic|avis)/i.test(textoFinal)
     ) {
       textoFinal = `${textoFinal.trim()} ${YA_SE_LE_PASO}`;
-    }
-    if (ctx.canal === 'whatsapp' && pedirAyuda && esLaLineaDelDoctor(ctx.conocimiento)) {
-      /* Ya la pasó con el día y la hora, y encima se los volvía a preguntar (29/12). */
-      const sinVolverAPreguntar = textoFinal.replace(/\s*¿[^¿?]*\b(d[ií]a|hora|fecha)\b[^¿?]*\?\s*$/i, '').trim();
-      if (sinVolverAPreguntar) textoFinal = sinVolverAPreguntar;
-      /* La tarde y la virtual no son una duda: son una cita que cuadra el equipo, con el pago. */
-      if (/\b(virtual|adelantad[oa]|por la tarde|en la tarde)\b/i.test(pedirAyuda.pregunta ?? '')) {
-        pedirAyuda = { ...pedirAyuda, motivo: 'Pide una cita que cuadra el equipo, con pago por adelantado' };
-      }
     }
 
     const limpia = revisar(textoFinal, ctx, {
