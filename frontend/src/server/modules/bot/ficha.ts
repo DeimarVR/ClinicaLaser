@@ -546,7 +546,7 @@ export async function registrarFicha(datos: ParaRegistrar): Promise<Registro> {
    * devolver un error, porque es un dato OPCIONAL y hacer que el bot vuelva a
    * preguntarlo convertiría lo opcional en obligatorio.
    */
-  const documentId = cedula.length >= 4 && cedula.length <= 20 ? cedula : null;
+  const documentId = cedula.length >= 5 && cedula.length <= 20 ? cedula : null;
 
   const leido = datos.correo ? correoValido.safeParse(datos.correo) : null;
   const email = leido?.success ? leido.data : null;

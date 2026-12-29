@@ -577,7 +577,7 @@ function instrucciones(
      * la auxiliar: eso se puede decir.
      */
     ...(esLaLineaDelDoctor(c)
-      ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.',
+      ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra: si preguntan cuánto vale, escribe «la valoración con el doctor tiene un costo» y el sistema le pone el valor.',
           'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 p. m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
           'Si solo puede después de las 12: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
           'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
@@ -708,6 +708,43 @@ function instrucciones(
     .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
 }
 
+/** «¿Eres un robot?», «¿hablo con una persona o con una máquina?». Lo corto y solo eso. */
+export function preguntaSiEsUnRobot(texto: string): boolean {
+  const t = normalizar(texto);
+  if (t.split(/\s+/).length > 12 || /\bno (quiero|deseo)\b/.test(t)) return false;
+  return /\b(eres|es usted|sos|es|esto es|hablo con|estoy hablando con)\s+(un|una|el|la)?\s*(robot|bot|ia|inteligencia artificial|maquina|contestador\w*)\b/.test(t);
+}
+
+/** «cuanto bale la balorasion», «cuanto es q cobran x una lipo», «q presio tiene». */
+export function preguntaPrecioConFaltas(texto: string): boolean {
+  const t = normalizar(texto);
+  if (/\b(cuanto (tiempo|dura|se demora)|bale la pena|vale la pena|vale gracias)\b/.test(t)) return false;
+  return (
+    /\b(cuanto|cuant|kuanto|cuantp|qanto|cto|q|que|k)\b.{0,25}\b(cobra\w*|bale\w*|vale\w*|cuest\w*|kuest\w*|questa\w*|sale|costo|costaria|presi\w*|preci\w*|valor)\b/.test(t) ||
+    /\b(presios?|precios?|tarifas?|cotizacion)\b/.test(t)
+  );
+}
+
+/**
+ * «¿CUÁNTO CUESTA Y DÓNDE QUEDAN Y QUÉ HORARIO TIENEN?» (29/12): salía solo el
+ * precio. Lo demás que preguntó en el mismo mensaje va detrás.
+ */
+export function conLoDemasQuePregunto(precio: string, texto: string, c: Pick<Conocimiento, 'direccion'> | null): string {
+  const t = normalizar(texto);
+  const mas = [
+    c?.direccion && /\b(don?de (quedan?|estan?|es|se ubican?|atienden)|direccion|ubicacion|ubicados?|como llego)\b/.test(t)
+      ? `Estamos en ${/^(carrera|calle|avenida)\b/i.test(c.direccion) ? 'la ' : ''}${c.direccion}.`
+      : '',
+    /\b(horarios?|a que horas?|que dias (atienden|trabajan)|cuando atienden)\b/.test(t)
+      ? 'El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m.'
+      : '',
+  ].filter(Boolean);
+  if (!mas.length) return precio;
+  /* La pregunta con la que cierra se queda al final. */
+  const corte = precio.lastIndexOf('¿');
+  return `${precio.slice(0, corte).trim()} ${mas.join(' ')} ${precio.slice(corte)}`;
+}
+
 /** «¿Hacen implante de cabello?», «se me cae el pelo»: lo que atiende la doctora. La depilación no. */
 export function preguntaPorLoCapilar(texto: string): boolean {
   return /\b(capilar(es)?|alopecia|calvicie|cuero cabelludo|(implante|trasplante|injerto)s? (de |del )?(cabello|pelo|cejas?|barba)|caida (de |del )?(cabello|pelo)|(cae|cayendo|cayo) (mucho )?(el |mi )?(cabello|pelo))\b/.test(
@@ -732,6 +769,8 @@ export function respuestaEscritaDelDoctor(
   if (pideMoverOCancelar(texto)) return null;
   /* Una duda concreta («¿cuánto dura la recuperación?», «¿duele?») no se contesta con el mensaje de bienvenida. */
   if (/\b(recupera\w*|incapacidad|duele|dolor\w*|dolio|riesgos?|anestesia|faja|cicatri\w*|cuanto (tiempo|dura|se demora)|puedo|embaraz\w*|sesiones)\b/.test(t)) return null;
+  /* «Me dejó mal la lipo» no es alguien que quiere una lipo (29/12, probando). */
+  if (/\b(mal|mala|peor|devuel\w*|devolu\w*|plata|queja\w*|reclam\w*|demand\w*|problemas?|complica\w*|infec\w*|hinchad\w*|inflamad\w*|sangr\w*|fiebre|pus|morad\w*)\b/.test(t)) return null;
   const escrita = (que: RegExp) => preguntas.find((p) => que.test(normalizar(p.pregunta)))?.respuesta ?? null;
   const yaDicha = (r: string | null) => (r && !historial.some((h) => h.de === 'bot' && h.texto.includes(r.slice(0, 60))) ? r : null);
   const pregunta = escrita(/hacen lipo/);
@@ -1226,6 +1265,20 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     };
   }
 
+  /* «¿Eres un robot?», al doctor: se dice la verdad (29/12). */
+  if (
+    entrada.canal === 'whatsapp' &&
+    preguntaSiEsUnRobot(texto) &&
+    esLaLineaDelDoctor(await conocimiento().catch(() => null))
+  ) {
+    return {
+      respuesta:
+        'Soy el asistente automático de la consulta del doctor. Le ayudo con citas, horarios y tratamientos, y si prefiere hablar con alguien del equipo, dígame y le paso su mensaje. ¿En qué le puedo colaborar?',
+      escalar: false,
+      origen: 'politica',
+    };
+  }
+
   const bloqueo = entrada.canal === 'panel' ? null : fueraDeAlcance(texto);
   /*
    * LA DUDA CLÍNICA Y EL COSTO QUE NO SABE, A LA DOCTORA (23/11, el dueño:
@@ -1244,7 +1297,11 @@ export async function responder(entrada: Entrada): Promise<Salida> {
       /* El doctor sí dice lo que vale su valoración: a quien insiste en el precio se le repite, no se le hace esperar (29/12). */
       if (bloqueo.motivo === 'precio' && !costoDeLaCita && esLaLineaDelDoctor(await conocimiento().catch(() => null))) {
         return {
-          respuesta: /\bvaloraci/.test(normalizar(texto)) ? PRECIO_DE_LA_VALORACION_DEL_DOCTOR : INSISTE_EN_EL_PRECIO_DEL_DOCTOR,
+          respuesta: conLoDemasQuePregunto(
+            /\bvaloraci/.test(normalizar(texto)) ? PRECIO_DE_LA_VALORACION_DEL_DOCTOR : INSISTE_EN_EL_PRECIO_DEL_DOCTOR,
+            texto,
+            await conocimiento().catch(() => null),
+          ),
           escalar: false,
           origen: 'politica',
         };
@@ -1262,7 +1319,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
         ? respuestaDePrecioConPromociones(texto, await promocionesVigentes(), hoyEnLaClinica(), loDelCentro?.tratamientos ?? [])
         : null;
     /* En la línea del doctor, lo que vale su valoración (29/12). */
-    const delDoctor = bloqueo.motivo === 'precio' && esLaLineaDelDoctor(loDelCentro) ? RESPUESTA_DE_PRECIO_DEL_DOCTOR : null;
+    const delDoctor = bloqueo.motivo === 'precio' && esLaLineaDelDoctor(loDelCentro) ? conLoDemasQuePregunto(RESPUESTA_DE_PRECIO_DEL_DOCTOR, texto, loDelCentro) : null;
     return {
       respuesta: conPromociones ?? delDoctor ?? bloqueo.respuesta,
       escalar: bloqueo.escalar,
@@ -1862,12 +1919,16 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     }
   }
 
-  /* La lipo y los láseres del doctor: lo que la clínica escribió, sin pasar por el modelo (29/12). */
-  if (entrada.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
+  /* La lipo y los láseres del doctor: lo que la clínica escribió, sin pasar por el modelo (29/12). Una queja no: esa sigue su camino. */
+  if (entrada.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento) && !esGrave([texto])) {
     /* «¿Y la valoración?», justo después de haberle hablado de precios. */
     const loDeAntes = [...(entrada.historial ?? [])].reverse().find((x) => x.de === 'bot')?.texto ?? '';
     if (/\$\s?100\.000/.test(loDeAntes) && /[?¿]/.test(texto) && /^(y )?(la |una |esa )?valoracion$/.test(normalizar(texto).replace(/[^a-z ]/g, '').trim())) {
       return { respuesta: PRECIO_DE_LA_VALORACION_DEL_DOCTOR, escalar: false, origen: 'politica' };
+    }
+    /* El precio con faltas («cuanto bale la balorasion», «q cobran x una lipo») se le escapa al filtro de arriba. */
+    if (preguntaPrecioConFaltas(texto) && !pideMoverOCancelar(texto)) {
+      return { respuesta: conLoDemasQuePregunto(RESPUESTA_DE_PRECIO_DEL_DOCTOR, texto, ctx.conocimiento), escalar: false, origen: 'politica' };
     }
     const escrita = respuestaEscritaDelDoctor(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
     if (escrita) return { respuesta: escrita, escalar: false, origen: 'politica' };
@@ -2583,6 +2644,17 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
     }
 
     /*
+     * «DÉJEME CONSULTARLO EN EL SISTEMA» COMO ÚLTIMA PALABRA (29/12, probando):
+     * salía del rescate de arriba y el paciente se quedaba esperando. Se pide
+     * una pregunta concreta, y si insiste, sale la frase fija.
+     */
+    if (ctx.canal !== 'panel' && !hechoDeVerdad && !pedirAyuda && !escalar && anunciaSinHacer(textoFinal)) {
+      log.warn('el bot iba a cerrar anunciando algo que no hizo: se reescribe', { canal: ctx.canal });
+      textoFinal = await rescatarTexto(mensajes, AVISO_NO_ANUNCIES);
+      if (!textoFinal.trim() || anunciaSinHacer(textoFinal) || frasesQueDanPorHecho(textoFinal).length) textoFinal = PARA_DEJARLA_LISTA;
+    }
+
+    /*
      * NI EL RESCATE ESCRIBIÓ NADA (1/12). Antes salía «no alcancé a responderle,
      * ya lo consulté con el equipo». Si en este mensaje se hizo algo de verdad,
      * se le dice qué (la confirmación fija); si se le pasó la pregunta a la
@@ -2705,6 +2777,10 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
      * Si ni el rescate escribió nada, al paciente se le dijo que se consultó
      * con el equipo (ver `NO_ALCANCE`): entonces hay que consultarlo de verdad.
      */
+    /* El modelo no escribe cifras: el valor de la valoración del doctor lo pone el sistema (29/12). */
+    if (ctx.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
+      limpia.respuesta = limpia.respuesta.replace(/(valoraci[oó]n(?: con el doctor| virtual)?) (?:s[ií] )?tiene (?:un )?(?:costo|valor)\b/gi, '$1 vale $$100.000');
+    }
     const sinRespuesta = limpia.respuesta === NO_ALCANCE;
     return {
       respuesta: limpia.respuesta,
@@ -3131,6 +3207,13 @@ function sinEstasFrases(texto: string, quitar: string[]): string {
     .trim();
   return /[a-záéíóúñ]{3}/i.test(resto) && !esSoloUnSaludo(resto) ? resto : '';
 }
+
+/** Ver «DÉJEME CONSULTARLO» en `cerrar`. */
+const AVISO_NO_ANUNCIES =
+  '(Nota del sistema, no la escribió la persona: todavía NO se ha hecho nada con la cita y después de este ' +
+  'mensaje no vas a poder escribir otro. No digas que vas a consultar ni a revisar. Hazle UNA pregunta con lo ' +
+  'que ya sabes: si ya dio el tratamiento, el día y la hora, repíteselos y pregunta si se la agenda así; si ' +
+  'falta algo, pregunta eso. Una sola frase, de usted.)';
 
 /** Cuando lo único que decía era lo que no se hizo. */
 const PARA_DEJARLA_LISTA =
