@@ -924,6 +924,18 @@ async function atenderEntrantesDeLaLinea(
           motivoEscalado: salida.motivoEscalado && paraLaLinea(salida.motivoEscalado),
         };
       }
+
+      /*
+       * ALGUIEN CONTESTÓ MIENTRAS EL BOT PENSABA (29/12, coexistencia). Se miraba
+       * solo antes de pensar; si en esos segundos escribían desde el celular o el
+       * panel, le llegaban las dos respuestas. Si el bot ya dejó una cita hecha,
+       * sí se le dice: callarlo sería peor.
+       */
+      if (!salida.citaId && (await hayAlguienAtendiendo(telefono))) {
+        await marcar(mensajes, { respuesta: saludo, escalar: true, motivoEscalado: MOTIVO_ALGUIEN_ATIENDE, origen: 'respaldo' });
+        resultado.cedidos += 1;
+        continue;
+      }
       resultado.contestados += 1;
 
       /*

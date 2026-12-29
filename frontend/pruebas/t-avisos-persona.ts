@@ -36,11 +36,14 @@ e.BOT_NUMERO_DE_LA_DOCTORA = CASILDA;
 e.BOT_ESPERA_ANTES_DE_CONTESTAR_MS = 0;
 ponerWhatsappConfigurado(true);
 
+/** Lo que pasa mientras el bot piensa (una persona que contesta en ese rato). */
+let mientrasPiensa: (() => Promise<unknown>) | null = null;
 const envios: Array<{ to: string; body: string }> = [];
 let n = 0;
 globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) => {
   const url = String(entrada);
   if (url.includes('api.groq.com')) {
+    await mientrasPiensa?.();
     return new Response(
       JSON.stringify({ choices: [{ message: { content: 'Claro, ya le aviso al equipo del centro para que le escriban por aquí.' } }] }),
       { status: 200 },
@@ -121,6 +124,32 @@ console.log('\n4) Si el aviso no sale, queda anotado en la fila');
   ok(Boolean(f?.needsHumanReason?.includes('aviso al equipo NO salió')), 'sin números a quién avisar, la fila lo dice', String(f?.needsHumanReason));
   e.BOT_NUMEROS_DEL_EQUIPO = EQUIPO.join(',');
   e.BOT_NUMERO_DE_LA_DOCTORA = CASILDA;
+}
+
+console.log('\n5) Si una persona contesta mientras el bot piensa, el bot se calla');
+{
+  const tel = '573008880077';
+  const escribe = async (cuerpo: string) => {
+    const m: MensajeEntrante = { wamid: `wamid.cruce.${Date.now()}`, toPhoneId: '1344313322100989', fromPhone: tel, kind: 'text', body: cuerpo, profileName: 'X', sentAt: new Date(), raw: {} as never };
+    await prisma.whatsappMessage.create({ data: m });
+    envios.length = 0;
+    await atenderEntrantes([m]);
+    return prisma.whatsappMessage.findUnique({ where: { wamid: m.wamid } });
+  };
+  await prisma.whatsappMessage.deleteMany({ where: { fromPhone: tel } });
+  await escribe('mi prima me recomendó el centro por lo de la piel');
+  ok(envios.some((x) => x.to === tel), 'sin nadie atendiendo, contesta el bot');
+  await prisma.whatsappMessage.deleteMany({ where: { fromPhone: tel } });
+  let veces = 0;
+  mientrasPiensa = async () => {
+    if (veces++) return;
+    envios.length = 0;
+    await prisma.whatsappMessage.create({ data: { wamid: `wamid.persona.cruce.${Date.now()}`, toPhoneId: '1344313322100989', fromPhone: tel, kind: 'panel', replyText: 'Hola, le ayudo yo', sentAt: new Date(), raw: { origen: 'celular' } } });
+  };
+  const f = await escribe('mi prima me recomendó el centro por lo de la piel');
+  mientrasPiensa = null;
+  ok(veces > 0 && !envios.some((x) => x.to === tel), 'contestó desde el celular en ese rato: el bot no manda nada', JSON.stringify(envios));
+  ok(Boolean(f?.needsHuman) && /atendiendo alguien/.test(f?.needsHumanReason ?? ''), 'y el chat queda para esa persona', String(f?.needsHumanReason));
 }
 
 console.log(`\n══ ${total - malos}/${total} aserciones`);
