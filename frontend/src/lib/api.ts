@@ -120,12 +120,20 @@ export type HorarioDelCentro = Record<
   { open: string; close: string; breakStart?: string; breakEnd?: string } | undefined
 >;
 
+/**
+ * Un tratamiento con texto de prueba («test plasma») no se muestra en la web.
+ * Sigue en el panel y en la agenda, y vuelve a salir al corregirle el texto.
+ */
+const esDePrueba = (service: { shortDesc: string | null }) => /\btest\b/i.test(service.shortDesc ?? '');
+
 export async function getServices(): Promise<Service[]> {
-  return seguro(() => consultas.listServices(), []);
+  const services = await seguro<Service[]>(() => consultas.listServices(), []);
+  return services.filter((service) => !esDePrueba(service));
 }
 
 export async function getService(slug: string): Promise<Service | null> {
-  return seguro(() => consultas.getServiceBySlug(slug), null);
+  const service = await seguro<Service | null>(() => consultas.getServiceBySlug(slug), null);
+  return service && !esDePrueba(service) ? service : null;
 }
 
 export async function getInstagramFeed(take = 8): Promise<InstagramFeed> {
