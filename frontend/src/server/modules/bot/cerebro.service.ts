@@ -39,6 +39,7 @@ import {
   respuestaDe,
   respuestaPermitida,
   RESPUESTA_DE_PRECIO_DEL_DOCTOR,
+  VALORACION_VIRTUAL_DEL_DOCTOR,
   type Motivo,
 } from './politica';
 import {
@@ -573,7 +574,11 @@ function instrucciones(
      * la auxiliar: eso se puede decir.
      */
     ...(esLaLineaDelDoctor(c)
-      ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.']
+      ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.',
+          'Horario del doctor, de lunes a sábado: valoraciones de 9:00 a. m. a 12:00 m. y servicios de 9:00 a. m. a 2:00 p. m. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
+          'Si solo puede en la tarde: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
+          'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
+        ]
       : []),
     `Tratamientos que existen en el centro: ${
       c.tratamientos.map((t) => t.nombre + quienLoRealiza(t.nombre)).join(', ') || '(ninguno configurado)'
@@ -1799,6 +1804,10 @@ export async function responder(entrada: Entrada): Promise<Salida> {
    * instrucciones de las fotos, en un mensaje aparte, y el WhatsApp de la doctora.
    */
   if (entrada.canal !== 'panel' && pideValoracionVirtual(texto)) {
+    /* La del doctor (29/12): a la hora que el paciente quiera, pagada por adelantado. Sus fotos no son las capilares. */
+    if (esLaLineaDelDoctor(ctx.conocimiento)) {
+      return { respuesta: VALORACION_VIRTUAL_DEL_DOCTOR, escalar: false, origen: 'politica' };
+    }
     const numero = ctx.conocimiento.whatsapp ? formatPhone(ctx.conocimiento.whatsapp) : '';
     return {
       respuesta: numero

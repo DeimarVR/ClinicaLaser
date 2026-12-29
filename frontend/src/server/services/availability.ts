@@ -305,6 +305,25 @@ export async function getHoursByDay(): Promise<
 }
 
 /**
+ * LAS HORAS DEL DOCTOR (29/12, el dueño): llega a las 9; valoraciones hasta las
+ * 12 y servicios hasta las 2, de lunes a sábado. La tarde es una excepción que
+ * se paga por adelantado y la agenda el equipo desde el panel, donde esto no
+ * aplica. La última cita termina antes de esas horas.
+ */
+export const DOCTOR_DESDE = '09:00';
+export const DOCTOR_VALORACION_HASTA = '12:00';
+
+function conLasHorasDelDoctor(medico: Medico | null, h: HorarioDelDia, servicio?: string): HorarioDelDia {
+  if (!medico || medico.isDefault) return h;
+  const open = timeToMinutes(h.open) < timeToMinutes(DOCTOR_DESDE) ? DOCTOR_DESDE : h.open;
+  const hasta = h.webUntil ?? h.close;
+  const esValoracion = Boolean(servicio) && /valoraci/i.test(servicio ?? '');
+  const webUntil =
+    esValoracion && timeToMinutes(hasta) > timeToMinutes(DOCTOR_VALORACION_HASTA) ? DOCTOR_VALORACION_HASTA : hasta;
+  return { ...h, open, webUntil };
+}
+
+/**
  * El horario de un médico: el suyo si lo tiene, si no el del centro. Para la
  * web y el bot (`publico`), el día termina donde dice `webUntil`: el resto de
  * la tarde se agenda solo desde el panel (el doctor, con pago anticipado).
@@ -312,12 +331,14 @@ export async function getHoursByDay(): Promise<
 export async function horarioDe(
   medico: Medico | null,
   publico: boolean,
+  servicio?: string,
 ): Promise<Record<number, HorarioDelDia | undefined>> {
   const base: Record<number, HorarioDelDia | undefined> = medico?.horario ?? (await getHoursByDay());
   if (!publico) return base;
   const recortado: Record<number, HorarioDelDia | undefined> = {};
-  for (const [dia, h] of Object.entries(base)) {
-    if (!h) continue;
+  for (const [dia, original] of Object.entries(base)) {
+    if (!original) continue;
+    const h = conLasHorasDelDoctor(medico, original, servicio);
     if (!h.webUntil || timeToMinutes(h.webUntil) >= timeToMinutes(h.close)) {
       recortado[Number(dia)] = h;
       continue;
@@ -445,7 +466,7 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
   const { paso, cupos } = pasoYCupos(medico);
   const [busy, hoursByDay, cerradosParaLaDoctora, conTrasplante] = await Promise.all([
     collectBusyRanges(rangeStart, rangeEnd, medico),
-    horarioDe(medico, !query.desdeElPanel),
+    horarioDe(medico, !query.desdeElPanel, query.servicio),
     cerradosPara(query, query.fromDate, toZonedDateKey(addDays(rangeStart, days - 1), timeZone)),
     diasConTrasplante(rangeStart, rangeEnd).catch(() => new Map<string, string>()),
   ]);
@@ -724,7 +745,7 @@ export async function assertSlotIsFree(
     ? await medicoDelServicio({ name: opciones.servicio }).catch(() => null)
     : ((await medicoDeLaLinea()) ?? (await medicoDelServicio(null).catch(() => null)));
   const { cupos } = pasoYCupos(medico);
-  const hoursByDay = await horarioDe(medico, publico);
+  const hoursByDay = await horarioDe(medico, publico, opciones.servicio);
   const hours = hoursByDay[dayOfWeek];
 
   if (!hours) {

@@ -168,6 +168,23 @@ async function main() {
     webDoctor.slots.map((s) => s.time).join(' '),
   );
 
+  /* ── Las horas del doctor (29/12): servicios de 9 a 2, valoraciones de 9 a 12 ── */
+  ok(webDoctor.slots[0]?.time === '09:00', 'el doctor llega a las 9', webDoctor.slots[0]?.time);
+  const valDoctor = await prisma.service.upsert({
+    where: { slug: 'prueba-valoracion-doctor' },
+    update: { professionalId: 'prof_doctor', durationMin: 30, active: true },
+    create: { slug: 'prueba-valoracion-doctor', name: 'Valoración con el doctor de prueba', shortDesc: 'x', description: 'x', durationMin: 30, priceCop: 100000, professionalId: 'prof_doctor' },
+  });
+  const [valWeb] = await getAvailability({ fromDate: martes, days: 1, durationMin: 30, servicio: valDoctor.name });
+  ok(valWeb.slots[0]?.time === '09:00' && valWeb.slots.at(-1)?.time === '11:30', 'su valoración va de 9:00 a 11:30 (termina a las 12)', valWeb.slots.map((s) => s.time).join(' '));
+  let aLaUna = '';
+  await assertSlotIsFree(enBogota(martes, '13:00'), enBogota(martes, '13:30'), { servicio: valDoctor.name }).catch((e: Error) => { aLaUna = e.message; });
+  ok(aLaUna !== '', 'el paciente no puede agendar una valoración a la 1', aLaUna);
+  let porElPanel = 'libre';
+  await assertSlotIsFree(enBogota(martes, '16:00'), enBogota(martes, '16:30'), { desdeElPanel: true, servicio: valDoctor.name }).catch((e: Error) => { porElPanel = e.message; });
+  ok(porElPanel === 'libre', 'el equipo sí puede agendar la excepción de la tarde', porElPanel);
+  await prisma.service.delete({ where: { id: valDoctor.id } });
+
   /* ── El selector del panel: el encabezado X-Medico filtra ── */
   const recepcion = await prisma.user.upsert({
     where: { email: 'recepcion-prueba@clinilaser.test' },

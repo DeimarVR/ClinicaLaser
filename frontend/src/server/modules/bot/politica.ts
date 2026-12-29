@@ -1384,7 +1384,13 @@ export function respuestaPermitida(
 export const RESPUESTA_DE_PRECIO_DEL_DOCTOR =
   'La valoración con el doctor vale $100.000, y ese valor se le descuenta del tratamiento que se ' +
   'realice. El precio del tratamiento se lo da él en la valoración, porque es personalizado para ' +
-  'cada paciente. ¿Le agendo la valoración? ¿Le queda mejor en la mañana o en la tarde?';
+  'cada paciente. ¿Le agendo la valoración?';
+
+/** Su valoración virtual (29/12): la hora la escoge el paciente, y se paga por adelantado. */
+export const VALORACION_VIRTUAL_DEL_DOCTOR =
+  'Sí, el doctor hace valoración virtual 💻, el día y a la hora que usted prefiera. Vale $100.000, se paga por ' +
+  'adelantado y ese valor se le descuenta del tratamiento. ¿Me dice su nombre y qué día y hora le sirven? Con eso ' +
+  'se lo paso al equipo para confirmar el pago y la cita.';
 
 /** La frase fija de un motivo, para cuando hay que repetirla desde fuera. */
 export function respuestaDe(motivo: Motivo): string {

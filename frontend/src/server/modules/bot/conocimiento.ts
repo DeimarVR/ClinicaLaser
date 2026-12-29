@@ -1,6 +1,7 @@
 import { env } from '@/server/config/env';
 import { dondeServicioDe, listarMedicos, medicoPorDefecto, medicoPorId } from '@/server/modules/medicos/medicos.service';
 import { hayVariasLineas, leerWhatsappDelCentro, lineaActual, lineas } from '@/server/modules/whatsapp/lineas';
+import { DOCTOR_VALORACION_HASTA, horarioDe } from '@/server/services/availability';
 import { esValoracionVirtual } from '@/lib/valoracionVirtual';
 import { prisma } from '@/server/lib/prisma';
 import { DIAS, hoyEnLaClinica } from '../asistente/lenguaje';
@@ -236,8 +237,11 @@ export async function conocimiento(): Promise<Conocimiento> {
    * Sin horario propio, el de «Horarios» del panel, como siempre.
    */
   const deLaDoctora = deLaLinea ?? porDefecto;
-  const horasDelBot = deLaDoctora?.horario
-    ? Object.entries(deLaDoctora.horario)
+  /* El del doctor, como se le ofrece al paciente: de 9 a 2, sin la tarde (29/12). */
+  const horarioSuyo =
+    deLaDoctora?.horario && !deLaDoctora.isDefault ? await horarioDe(deLaDoctora, true) : deLaDoctora?.horario;
+  const horasDelBot = horarioSuyo
+    ? Object.entries(horarioSuyo)
         .filter(([, h]) => Boolean(h))
         .map(([dia, h]) => ({
           dayOfWeek: Number(dia),
@@ -264,7 +268,8 @@ export async function conocimiento(): Promise<Conocimiento> {
       const soloTrasplantes = h.dayOfWeek === 0 && !deLaDoctora?.horario ? ' (solo trasplantes, nada más)' : '';
       /* Con la doctora, una cita por hora en punto: la última empieza una hora antes del cierre. */
       const ultima = deLaDoctora?.horario && deLaDoctora.slotStepMin >= 60 ? ` (última cita a las ${ultimaCita(h.closeTime, deLaDoctora.slotStepMin)})` : '';
-      return `${DIAS[h.dayOfWeek]}: ${h.openTime} a ${h.closeTime}${pausa}${ultima}${soloTrasplantes}`;
+      const valoraciones = deLaLinea && !deLaLinea.isDefault ? ` (valoraciones solo hasta las ${DOCTOR_VALORACION_HASTA})` : '';
+      return `${DIAS[h.dayOfWeek]}: ${h.openTime} a ${h.closeTime}${pausa}${ultima}${valoraciones}${soloTrasplantes}`;
     }),
     /* La valoración virtual no la agenda el bot: la cuadra la doctora (13/11, ver `lib/valoracionVirtual.ts`). */
     tratamientos: servicios.filter((s) => !esValoracionVirtual(s.name)).map((s) => ({

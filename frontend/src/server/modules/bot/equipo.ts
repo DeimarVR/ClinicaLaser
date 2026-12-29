@@ -142,7 +142,10 @@ export function numeroDeLaDoctora(): string | null {
   const crudo = (linea && !linea.esDeLaDoctora ? linea.avisos ?? '' : env.BOT_NUMERO_DE_LA_DOCTORA ?? '').trim();
   if (!crudo) return null;
   try {
-    return normalizePhone(crudo);
+    const numero = normalizePhone(crudo);
+    /* Si puso el mismo número de su línea (29/12), el bot se escribiría a sí mismo: va al equipo. */
+    if (linea?.numero && numero === normalizePhone(linea.numero)) return null;
+    return numero;
   } catch {
     return null;
   }

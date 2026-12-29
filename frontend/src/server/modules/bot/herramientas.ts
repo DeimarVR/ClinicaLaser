@@ -1784,6 +1784,12 @@ export async function esSuPrimeraCita(
   return otras === 0;
 }
 
+/** Cómo entrar a la clínica, con las palabras de ella (29/12). Va detrás de las citas del doctor. */
+const COMO_INGRESAR =
+  'Indicaciones para ingresar: al llegar a la clínica, por favor timbre en el videoportero ubicado al lado ' +
+  'derecho de la puerta. Desde recepción le atenderemos y habilitaremos el ingreso automático. Una vez abierta ' +
+  'la puerta, puede subir directamente al tercer piso, donde le estaremos esperando.\n\n¡Será un gusto atenderle! 💙';
+
 export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
   {
     name: 'ver_horarios_libres',
@@ -2423,7 +2429,9 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
             ? { mensajesDelCentro: [avisoValoracionPrimeraVez()] }
             : avisoDePago
               ? { mensajesDelCentro: [avisoDePago] }
-              : {}),
+              : ctx.canal === 'whatsapp' && ctx.conocimiento.linea && !ctx.conocimiento.linea.esDeLaDoctora
+                ? { mensajesDelCentro: [COMO_INGRESAR] }
+                : {}),
           paraElModelo:
             /*
              * Antes esto terminaba en «… 6:00 p. m. a las 18:00»: `enPalabras`

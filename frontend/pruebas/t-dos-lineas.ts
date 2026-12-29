@@ -23,6 +23,7 @@ import { GET as unaConversacion, POST as escribirle } from '../src/app/api/whats
 import { POST as importar } from '../src/app/api/whatsapp/importar/route.ts';
 import { leerChatExportado, contactoDelArchivo } from '../src/lib/chatExportado.ts';
 import { leerChatsDeWeb } from '../src/lib/chatsDeWhatsappWeb.ts';
+import { numeroDeLaDoctora } from '../src/server/modules/bot/equipo.ts';
 import { sendText } from '../src/server/services/whatsapp.ts';
 
 /**
@@ -206,6 +207,19 @@ async function main() {
     if (linea === 'PHONE_DOCTOR') ok(/valoración con el doctor vale \$100\.000/.test(dicho) && /se le descuenta/.test(dicho), 'por el del doctor: $100.000 la valoración, que se descuenta', dicho);
     else ok(/Los valores se los dan en el centro/.test(dicho) && !/100\.000/.test(dicho), 'por el de la doctora: sin precios, como antes', dicho);
   }
+
+  {
+    aMeta.length = 0;
+    await prisma.whatsappMessage.deleteMany({ where: { toPhoneId: 'PHONE_DOCTOR' } });
+    const m = entrante('wamid.VIRTUAL_D', 'PHONE_DOCTOR', '¿Hacen valoración virtual?');
+    await prisma.whatsappMessage.create({ data: m });
+    await atenderEntrantes([m]);
+    const dicho = JSON.stringify(aMeta.map((e) => e.cuerpo.text));
+    ok(/el día y a la hora que usted prefiera/.test(dicho) && /adelantado/.test(dicho) && !/cabello|capilar/i.test(dicho), 'la virtual del doctor: a la hora que quiera y pagada por adelantado', dicho);
+  }
+  await conLinea({ ...delDoctor, avisos: delDoctor.numero }, async () => {
+    ok(numeroDeLaDoctora() === null, 'si su WhatsApp personal es el mismo de la línea, el bot no se escribe a sí mismo');
+  });
 
   console.log('\n— El recordatorio de una cita del doctor');
   const manana = new Date(Date.now() + 24 * 3_600_000);
