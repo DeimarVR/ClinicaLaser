@@ -20,6 +20,7 @@ import {
   filtroDeLaLinea,
   filtroDeLinea,
   hayVariasLineas,
+  lineaDeEsteNumero,
   lineaDelPhoneId,
   numeroAnteriorDeLaDoctora,
   paraLaLinea,
@@ -29,6 +30,7 @@ import { esSoloUnaCortesia, esUnAcuseDelAviso, responder, type Salida } from './
 import {
   atenderAlEquipo,
   avisarAlEquipo,
+  citaUnAviso,
   conSuNumeroSiEsDelEquipo,
   esRespuestaDelEquipo,
   numeroDeLaDoctora,
@@ -461,7 +463,8 @@ async function pasarArchivosAlEquipo(
     numeros,
   });
   const quien = `${nombre?.trim() || 'un paciente'}${telefonoReal ? ` (+${telefonoReal})` : ''}`;
-  await reenviarAlEquipo(numeros, guardados, quien);
+  /* En la línea del doctor las fotos ya están en su celular, en ese mismo chat. */
+  if (!esLineaDeOtroMedico()) await reenviarAlEquipo(numeros, guardados, quien);
 }
 
 export async function atenderEntrantes(
@@ -472,7 +475,7 @@ export async function atenderEntrantes(
    */
   opciones: { retomando?: boolean } = {},
 ): Promise<Atencion> {
-  const entrantes = await sinLosDeBotApagado(llegados);
+  const entrantes = await sinLosDeBotApagado(await sinLosNuestros(llegados));
   if (!entrantes.length) return { contestados: 0, escalados: 0, enviados: 0, cedidos: 0 };
   /*
    * LAS DOS LÍNEAS (26/12). Con un solo número, todo como siempre. Con dos,
@@ -495,6 +498,29 @@ export async function atenderEntrantes(
     total.cedidos += r.cedidos;
   }
   return total;
+}
+
+/**
+ * LO QUE UN NÚMERO DEL CENTRO LE ESCRIBE AL OTRO (29/12). Los avisos del doctor
+ * salen por el número de la doctora y le entran a su celular: si su bot los
+ * contestara, los dos bots se quedarían hablando. Se marca atendido. Solo sigue
+ * lo que responde (deslizando) a un aviso, que es para el paciente.
+ */
+async function sinLosNuestros(llegados: MensajeEntrante[]): Promise<MensajeEntrante[]> {
+  const siguen: MensajeEntrante[] = [];
+  for (const m of llegados) {
+    const nuestra = await lineaDeEsteNumero(m.fromPhone).catch(() => null);
+    if (!nuestra) {
+      siguen.push(m);
+    } else if (await citaUnAviso(m).catch(() => false)) {
+      await atenderAlEquipo(m);
+    } else {
+      await prisma.whatsappMessage
+        .updateMany({ where: { wamid: m.wamid }, data: { handledAt: new Date(), needsHuman: false } })
+        .catch(() => {});
+    }
+  }
+  return siguen;
 }
 
 /**

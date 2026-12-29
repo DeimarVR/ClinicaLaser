@@ -23,7 +23,7 @@ import { GET as unaConversacion, POST as escribirle } from '../src/app/api/whats
 import { POST as importar } from '../src/app/api/whatsapp/importar/route.ts';
 import { leerChatExportado, contactoDelArchivo } from '../src/lib/chatExportado.ts';
 import { leerChatsDeWeb } from '../src/lib/chatsDeWhatsappWeb.ts';
-import { numeroDeLaDoctora } from '../src/server/modules/bot/equipo.ts';
+import { avisarAlEquipo, numeroDeLaDoctora } from '../src/server/modules/bot/equipo.ts';
 import { sendText } from '../src/server/services/whatsapp.ts';
 
 /**
@@ -64,6 +64,7 @@ let salidas = 0;
 const fetchDeVerdad = globalThis.fetch;
 globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) => {
   const url = String(entrada);
+  if (url.includes('fields=display_phone_number')) return new Response(JSON.stringify({ display_phone_number: '+57 314 510 5949' }), { status: 200 });
   if (url.includes('graph.facebook.com')) {
     aMeta.push({ url, cuerpo: JSON.parse(String(opciones?.body ?? '{}')) });
     salidas += 1;
@@ -226,6 +227,31 @@ async function main() {
   await conLinea({ ...delDoctor, avisos: delDoctor.numero }, async () => {
     ok(numeroDeLaDoctora() === null, 'si su WhatsApp personal es el mismo de la línea, el bot no se escribe a sí mismo');
   });
+
+  console.log('\n— Los avisos del doctor, a su mismo celular');
+  aMeta.length = 0;
+  const desdeAntes = salidas;
+  await conLinea(delDoctor, () => avisarAlEquipo({ clave: PACIENTE, bsuid: null, telefono: PACIENTE, nombre: 'Juan', pregunta: 'quiero que me llamen', motivo: 'Pide hablar con una persona' }));
+  ok(aMeta.length === 1 && aMeta[0].url.includes('/PHONE_DOCTORA/') && /573248558688/.test(JSON.stringify(aMeta[0].cuerpo)), 'el aviso sale por el otro número y le llega al 324', JSON.stringify(aMeta));
+  ok(new RegExp(`wa.me/${PACIENTE}`).test(JSON.stringify(aMeta[0]?.cuerpo)), 'con el enlace al chat del paciente');
+  const aviso = `wamid.SALIDA${desdeAntes + 1}`;
+  aMeta.length = 0;
+  const propio = async (wamid: string, from: string, to: string, texto: string, cita?: string) => {
+    const m = { ...entrante(wamid, to, texto), fromPhone: from, raw: { type: 'text', text: { body: texto }, ...(cita ? { context: { id: cita } } : {}) } };
+    await prisma.whatsappMessage.create({ data: m });
+    await atenderEntrantes([m]);
+  };
+  await propio('wamid.PROPIO1', '573145105949', 'PHONE_DOCTOR', 'Clinilaser · un paciente necesita que le contesten');
+  await propio('wamid.PROPIO2', '573248558688', 'PHONE_DOCTORA', 'ok ya lo llamo');
+  ok(aMeta.length === 0, 'ningún bot contesta lo que un número del centro le manda al otro', JSON.stringify(aMeta));
+  const quieto = await prisma.whatsappMessage.findUnique({ where: { wamid: 'wamid.PROPIO1' } });
+  ok(Boolean(quieto?.handledAt) && !quieto?.needsHuman, 'y no queda esperando a nadie');
+  await propio('wamid.PROPIO3', '573248558688', 'PHONE_DOCTORA', 'Mañana lo llamamos a las 9', aviso);
+  const alPaciente = aMeta.filter((e) => JSON.stringify(e.cuerpo).includes(PACIENTE));
+  ok(alPaciente.length === 1 && alPaciente[0].url.includes('/PHONE_DOCTOR/'), 'si responde al aviso, al paciente le llega por el número del doctor', JSON.stringify(aMeta));
+  ok(aMeta.filter((e) => JSON.stringify(e.cuerpo).includes('573248558688')).every((e) => e.url.includes('/PHONE_DOCTORA/')), 'y a él se le confirma por el otro número');
+  await prisma.setting.deleteMany({ where: { key: { startsWith: 'equipo:' } } });
+  await prisma.whatsappMessage.deleteMany({ where: { OR: [{ wamid: { startsWith: 'wamid.PROPIO' } }, { fromPhone: { in: ['573248558688', '573145105949'] } }] } });
 
   console.log('\n— El recordatorio de una cita del doctor');
   const manana = new Date(Date.now() + 24 * 3_600_000);

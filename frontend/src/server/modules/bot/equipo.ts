@@ -1,4 +1,4 @@
-import { esLineaDeOtroMedico, filtroDeLinea, lineaActual, phoneIdActual } from '@/server/modules/whatsapp/lineas';
+import { conLinea, esLineaDeOtroMedico, filtroDeLinea, lineaActual, lineaDeEsteNumero, lineaDelPhoneId, phoneIdActual } from '@/server/modules/whatsapp/lineas';
 import { env } from '@/server/config/env';
 import { createLogger } from '@/server/lib/logger';
 import { normalizePhone } from '@/server/lib/phone';
@@ -522,12 +522,54 @@ export async function reenviarAvisoConPlantilla(wamid: string): Promise<void> {
 }
 
 /**
+ * LOS AVISOS DEL DOCTOR LE LLEGAN A SU MISMO CELULAR (29/12, el dueño: «a ese
+ * mismo»). Por su línea no se puede —WhatsApp no deja escribirse a uno mismo—,
+ * así que salen por el otro número del centro. Nulo si no aplica: la línea de la
+ * doctora, o un doctor que puso aparte su WhatsApp personal.
+ */
+function suMismoCelular(): string | null {
+  const linea = lineaActual();
+  if (!linea || linea.esDeLaDoctora || !linea.numero || numeroDeLaDoctora()) return null;
+  try {
+    return normalizePhone(linea.numero);
+  } catch {
+    return null;
+  }
+}
+
+/** El aviso al celular del médico, por el otro número del centro. */
+async function avisarASuCelular(numero: string, caso: CasoParaElEquipo, guardado: AvisoGuardado): Promise<boolean> {
+  const porCual = await lineaDelPhoneId('');
+  if (!porCual.phoneId || porCual.phoneId === phoneIdActual()) return false;
+  const resumen = resumenDelAviso(caso);
+  const texto =
+    `Clinilaser · un paciente necesita que le contesten\n\n${quienEs(caso)}\nMotivo: ${caso.motivo}\n` +
+    `Escribió: «${enUnaLinea(caso.pregunta, 300)}»\n\n` +
+    (caso.telefono ? `Contéstele en su chat: https://wa.me/${caso.telefono.replace(/\D/g, '')}` : 'Contéstele en su chat, desde este celular.');
+  return conLinea(porCual, async () => {
+    const plantilla = env.WHATSAPP_TEMPLATE_AVISO_EQUIPO;
+    const conVentana = !plantilla || (await tieneLaVentanaAbierta(numero));
+    let envio = conVentana ? await sendText(numero, texto) : await sendTemplate(numero, plantilla, [resumen]);
+    if (!envio.sent && conVentana && plantilla) envio = await sendTemplate(numero, plantilla, [resumen]);
+    if (!envio.sent) {
+      log.warn('no salió el aviso al celular del médico', { razon: envio.reason.slice(0, 120) });
+      return false;
+    }
+    if (envio.messageId) await guardar(`${PREFIJO_AVISO}${envio.messageId}`, guardado);
+    await anotarElAviso(numero, envio.messageId ?? null, texto);
+    return true;
+  });
+}
+
+/**
  * Avisa al equipo. Nunca lanza: si no sale, el caso igual queda marcado en
  * el panel por el escalado de siempre.
  */
 export async function avisarAlEquipo(caso: CasoParaElEquipo): Promise<boolean> {
   try {
-    const numeros = caso.numeros?.length ? caso.numeros : numerosParaAvisar();
+    const suCelular = suMismoCelular();
+    const delEquipo = caso.numeros?.length ? caso.numeros : numerosParaAvisar();
+    const numeros = suCelular ? [suCelular] : delEquipo;
     if (!numeros.length) return false;
 
     const ahora = Date.now();
@@ -565,8 +607,9 @@ export async function avisarAlEquipo(caso: CasoParaElEquipo): Promise<boolean> {
     const resumen = resumenDelAviso(caso);
 
     const guardado: AvisoGuardado = { ...caso, numeros, creado: ahora };
-    let alguno = false;
-    for (const numero of numeros) {
+    let alguno = suCelular ? await avisarASuCelular(suCelular, caso, guardado) : false;
+    /* Si a su celular no le salió, que no se pierda: al equipo, como antes. */
+    for (const numero of alguno ? [] : delEquipo) {
       /*
        * Fuera de la ventana de 24 h WhatsApp no deja mandar texto libre a quien
        * no nos ha escrito: ahí solo sale una plantilla aprobada.
@@ -680,7 +723,18 @@ const ES_SOLO_UN_SALUDO =
 const ES_UN_GRACIAS = /^(ok\s*,?\s*)?(muchas\s+|mil\s+)?gracias\b|^(ok|listo|perfecto|vale|dale|entendido)\W*$/;
 
 export async function atenderAlEquipo(m: MensajeEntrante): Promise<void> {
+  /* Contestó desde el celular del doctor: al paciente se le escribe por la línea del doctor (29/12). */
+  const suya = await lineaDeEsteNumero(m.fromPhone).catch(() => null);
+  if (suya && !suya.esDeLaDoctora && lineaActual()?.phoneId !== suya.phoneId) {
+    return conLinea(suya, () => atenderAlEquipo(m));
+  }
   const responderAlEquipo = async (texto: string) => {
+    /* A él se le responde por donde escribió: por su propia línea no se puede. */
+    if (suya) {
+      const envio = await conLinea(await lineaDelPhoneId(m.toPhoneId), () => sendText(m.fromPhone, texto)).catch(() => null);
+      if (envio?.sent) await anotarLoQueSeLeContesto(m.wamid, texto);
+      return envio;
+    }
     const envio = await sendText(
       {
         telefono: esNumeroDelEquipo(m.fromPhone) || esDeLaDoctora(m.fromPhone) ? m.fromPhone : undefined,

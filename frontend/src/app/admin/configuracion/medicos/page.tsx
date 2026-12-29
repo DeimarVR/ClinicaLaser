@@ -301,7 +301,7 @@ function TarjetaDelMedico({
               Su WhatsApp personal (opcional)
             </label>
             <p className="mb-2 text-xs text-muted">
-              A ese número el bot le pasa las dudas médicas que le escriban. Sin él, le llegan al equipo.
+              A ese número el bot le pasa las dudas médicas que le escriban. Sin él, le llegan a su mismo número, desde el otro WhatsApp del centro.
             </p>
             <div className="flex flex-wrap gap-2">
               <input

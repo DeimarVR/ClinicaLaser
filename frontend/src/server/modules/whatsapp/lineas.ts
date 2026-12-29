@@ -202,6 +202,29 @@ export async function numerosDeLosMedicos(): Promise<Array<{ id: string; etiquet
   });
 }
 
+/**
+ * La línea de cuyo número escribe `telefono`, o nulo si no es de los nuestros.
+ * Lo que un número del centro le manda al otro (los avisos del doctor salen por
+ * el de la doctora hacia el 324, 29/12) no es un paciente: ningún bot lo contesta.
+ */
+export async function lineaDeEsteNumero(telefono: string | null | undefined): Promise<Linea | null> {
+  const digitos = (n: string | null | undefined) => (n ?? '').replace(/\D/g, '').slice(-10);
+  const suyo = digitos(telefono);
+  if (suyo.length < 10) return null;
+  const todas = (await lineas()).filter((l) => l.phoneId);
+  if (todas.length < 2) return null;
+  const deOtro = todas.find((l) => !l.esDeLaDoctora && digitos(l.numero) === suyo);
+  if (deOtro) return deOtro;
+  const doctora = todas.find((l) => l.esDeLaDoctora);
+  if (!doctora) return null;
+  /* El de Vercel se pregunta a Meta: `CLINIC_WHATSAPP` puede decir otro. */
+  const real =
+    doctora.phoneId === env.WHATSAPP_PHONE_NUMBER_ID
+      ? await numeroDelCentroEnMeta().catch(() => null)
+      : doctora.numero;
+  return digitos(real) === suyo ? doctora : null;
+}
+
 /** El médico de una cita: el del tratamiento, y si no tiene, la doctora. */
 export async function medicoDeLaCita(citaId: string | null | undefined): Promise<string | null> {
   if (!citaId) return null;
