@@ -711,6 +711,12 @@ function instrucciones(
     .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
 }
 
+/** «Quiero que me llame el doctor», «me pueden llamar?», «llámenme». */
+export function pideQueLoLlamen(texto: string): boolean {
+  const t = normalizar(texto);
+  return /\bllamen?me\b|\bque me (llame|llamen|marque|marquen)\b|\bme (puede|pueden|podria|podrian) (llamar|marcar)\b/.test(t) && !/\bno (quiero|necesito)\b/.test(t);
+}
+
 /** «¿Eres un robot?», «¿hablo con una persona o con una máquina?». Lo corto y solo eso. */
 export function preguntaSiEsUnRobot(texto: string): boolean {
   const t = normalizar(texto);
@@ -875,6 +881,14 @@ const EMOJIS_DE_CORTESIA = /^(?:👍|👌|🙏|✅|😊|🙂|☺|🤗|❤|💙|�
  * que, con la cita ya cancelada y el bot despidiéndose, escribió «Si», y la IA
  * no supo qué hacer: salió la respuesta de respaldo y se avisó al equipo.
  */
+/**
+ * «Antes de agendársela, por favor confírmeme si es usted» (29/12, probando):
+ * pregunta sin signo, y a su «sí» le salía «Que tenga un buen día», sin cita.
+ */
+export function pideUnaRespuesta(texto: string): boolean {
+  return /\b(conf[ií]rmeme|ind[ií]queme|ind[ií]quenos|conf[ií]rmenos|d[ií]game|d[ií]ganos|cu[eé]nteme|me\s+(confirma|indica|dice|regala|comparte)|quedo\s+atent[oa]\s+a\s+su\s+confirmaci[oó]n)(?![a-záéíóú])/i.test(texto);
+}
+
 export function esUnSiONoSuelto(texto: string): boolean {
   return /^\s*(s[ií]+|sip|no|nop|nel)\s*[.!👍🙏]*\s*$/iu.test(texto);
 }
@@ -1266,6 +1280,11 @@ export async function responder(entrada: Entrada): Promise<Salida> {
       escalar: false,
       origen: 'politica',
     };
+  }
+
+  /* «Quiero que me llame el doctor»: el bot no puede, el equipo sí. Se inventaba que el doctor no llama (29/12). */
+  if (entrada.canal === 'whatsapp' && esLineaDeOtroMedico() && pideQueLoLlamen(texto)) {
+    return alAsistenteClinico(null, 'Pide que lo llamen.');
   }
 
   /* «¿Eres un robot?», al doctor: se dice la verdad (29/12). */
@@ -2138,6 +2157,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     const preguntaba =
       !(noEsNadaMas && (PREGUNTA_DE_ALGO_MAS.test(normalizar(ultimoDelBot)) || NADA_MAS_DE_VERDAD.test(normalizar(texto)))) &&
       (/[?¿]/.test(ultimoDelBot) ||
+        pideUnaRespuesta(ultimoDelBot) ||
         /\bsi\s+(quiere|gusta|desea|le\s+parece)\b|\ble\s+agendo\b|\bse\s+la\s+agendo\b|\ble\s+separo\b/i.test(ultimoDelBot));
     const movidaDeAntes = ultimoDelBot
       ? await citaPorMoverDe(ctx.telefono, ctx.claveDeLaConversacion).catch(() => null)
@@ -2764,6 +2784,8 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       /* La tarde y la virtual no son una duda: son una cita que cuadra el equipo, con el pago. */
       if (/\b(virtual|adelantad[oa]|por la tarde|en la tarde)\b/i.test(pedirAyuda.pregunta ?? '')) {
         pedirAyuda = { ...pedirAyuda, motivo: 'Pide una cita que cuadra el equipo, con pago por adelantado' };
+        /* Lo que escribía el modelo salía recortado: «En cuanto me conteste, le escribo por aquí». */
+        textoFinal = CITA_QUE_CUADRA_EL_EQUIPO;
       }
     }
     /*
@@ -3253,6 +3275,10 @@ const AVISO_NO_ANUNCIES =
 /** Cuando lo único que decía era lo que no se hizo. */
 const PARA_DEJARLA_LISTA =
   'Para dejarlo listo en la agenda, ¿me confirma por favor el día y la hora que quiere?';
+
+/** La tarde y la valoración virtual del doctor. */
+const CITA_QUE_CUADRA_EL_EQUIPO =
+  'Listo, ya le pasé su pedido al equipo para cuadrar la hora y el pago por adelantado. En cuanto nos respondan, le escribimos por aquí.';
 
 /** Cuando el modelo no escribió nada pero la pregunta sí se le pasó al equipo. */
 const YA_SE_LE_PASO =

@@ -38,7 +38,7 @@ import {
   nombreParaHablar,
   registrarFicha,
 } from './ficha';
-import { telefonoONada, terminacionDeLaCedula } from '../patients/busqueda.service';
+import { telefonoONada, terminacionDeLaCedula, elNombreEncaja } from '../patients/busqueda.service';
 import {
   conocimiento,
   esSoloValoracion,
@@ -2661,6 +2661,26 @@ export const HERRAMIENTAS_DEL_BOT: HerramientaDelBot[] = [
           paraElModelo:
             `Esa ficha es de ${corto}, y YA te dijo que NO es ${corto}: no le vuelvas a preguntar si es ${corto} ` +
             'ni lo llames así. Si para lo que pide hace falta su ficha, pídele su cédula y vuelve a buscar con ella.',
+        };
+      }
+
+      /*
+       * ESCRIBE DESDE SU NÚMERO Y DIO SU NOMBRE COMPLETO (29/12): preguntarle «¿es
+       * usted el Carlos que ya tenemos?», recién registrado, solo lo enreda.
+       */
+      if (
+        desenlace.tipo === 'una' &&
+        desdeSuNumero &&
+        ctx.conocimiento.linea &&
+        !ctx.conocimiento.linea.esDeLaDoctora &&
+        buscable.split(/\s+/).length >= 2 &&
+        elNombreEncaja(buscable, desenlace.ficha.fullName)
+      ) {
+        return {
+          paraElModelo:
+            `Ya está en el centro y es ${nombreParaHablar(desenlace.ficha.fullName)}: NO le preguntes si es él ni ` +
+            'si ya está registrado, ni le pidas la cédula. Sigue con la cita: si ya dijo el día y la hora, ' +
+            '«agendar» ahora; si dijo «el primero que haya», la primera hora libre; si no, pregunta solo eso.',
         };
       }
 

@@ -797,6 +797,7 @@ console.log('\nC8) Lo GRAVE: lo único que se pasa a una persona');
     'el doctor me dejo mal la lipo quiero que me devuelvan la plata',
     'devuélvanme la plata',
     'quedé peor de como estaba',
+    'esto es una porqueria nadie contesta',
   ];
   for (const t of queja) ok(esGrave([t]) === 'queja', `queja grave: «${t}»`, String(esGrave([t])));
   const normal = [

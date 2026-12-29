@@ -218,10 +218,11 @@ export function sinMuletillaDeApertura(texto: string): string {
    * como si fuera una frase (se vio en producción). Si lo que sigue es una
    * sola palabra con punto, es el vocativo: se une a la frase con una coma.
    */
-  const vocativo = sinElla.match(/^([\p{Lu}][\p{Ll}]+)[.!]\s+(\p{L})/u);
+  const vocativo = sinElla.match(/^((?:(?:[Dd]on|[Dd]oña)\s+)?[\p{Lu}][\p{Ll}]+)[.!]\s+(¿?\p{L})/u);
   if (vocativo && !NO_ES_UN_NOMBRE.has(vocativo[1].toLowerCase())) {
-    const resto = sinElla.slice(vocativo[0].length - 1);
-    return `${vocativo[1]}, ${resto.charAt(0).toLocaleLowerCase('es-CO')}${resto.slice(1)}`;
+    const resto = sinElla.slice(vocativo[0].length - vocativo[2].length);
+    const nombre = vocativo[1].charAt(0).toLocaleUpperCase('es-CO') + vocativo[1].slice(1);
+    return `${nombre}, ${vocativo[2].toLocaleLowerCase('es-CO')}${resto.slice(vocativo[2].length)}`;
   }
 
   /* La primera letra vuelve a ser mayúscula: antes la llevaba la muletilla. */
