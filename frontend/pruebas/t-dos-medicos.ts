@@ -177,6 +177,11 @@ async function main() {
   });
   const [valWeb] = await getAvailability({ fromDate: martes, days: 1, durationMin: 30, servicio: valDoctor.name });
   ok(valWeb.slots[0]?.time === '09:00' && valWeb.slots.at(-1)?.time === '11:30', 'su valoración va de 9:00 a 11:30 (termina a las 12)', valWeb.slots.map((s) => s.time).join(' '));
+  await prisma.setting.create({ data: { key: `agenda:cerrado-doctora:${martes}`, value: JSON.stringify({ motivo: 'prueba', creado: 1 }) } });
+  const [cerradoElla] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: valoracion.name });
+  const [abiertoEl] = await getAvailability({ fromDate: martes, days: 1, durationMin: 30, servicio: valDoctor.name });
+  await prisma.setting.delete({ where: { key: `agenda:cerrado-doctora:${martes}` } });
+  ok(!cerradoElla.open && abiertoEl.open, 'un día que cierra la doctora no le cierra la agenda al doctor');
   let aLaUna = '';
   await assertSlotIsFree(enBogota(martes, '13:00'), enBogota(martes, '13:30'), { servicio: valDoctor.name }).catch((e: Error) => { aLaUna = e.message; });
   ok(aLaUna !== '', 'el paciente no puede agendar una valoración a la 1', aLaUna);

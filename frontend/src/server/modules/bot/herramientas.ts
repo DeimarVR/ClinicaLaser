@@ -666,6 +666,8 @@ async function aclararElPlasma(
   ctx: Contexto,
 ): Promise<{ elegido: Conocimiento['tratamientos'][number] | null } | { pregunta: Resultado }> {
   if (ctx.canal === 'panel') return { elegido };
+  /* En la línea del doctor no hay plasma capilar que distinguir (29/12). */
+  if (ctx.conocimiento.linea && !ctx.conocimiento.linea.esDeLaDoctora) return { elegido };
   const plano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   // Lo RECIENTE: un «plasma facial» de hace una semana no decide la mesoterapia de hoy.
   const dicho = plano((ctx.loQueDijoLaPersona ?? []).join(' '));

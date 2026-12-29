@@ -195,13 +195,14 @@ export async function conocimiento(): Promise<Conocimiento> {
        */
       where: { active: true, ...deSuMedico },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, shortDesc: true, durationMin: true },
+      select: { id: true, name: true, shortDesc: true, durationMin: true, category: true },
       /*
        * 40 y no 20: con 20, al publicar el catálogo entero (siete sueroterapias,
        * tres trasplantes…) se quedaban fuera tratamientos de verdad, y el bot
        * agendaba un diagnóstico cuando pedían uno de esos.
        */
-      take: 40,
+      /* 80 (29/12): el doctor solo ya trae más de 50. */
+      take: 80,
     }),
     /*
      * El `answer: { not: '' }` va en el WHERE y no en un filtro de JavaScript
@@ -277,7 +278,9 @@ export async function conocimiento(): Promise<Conocimiento> {
       nombre: s.name,
       resumen: s.shortDesc,
       minutos: s.durationMin,
-      soloValoracion: esSoloValoracion(s.name),
+      /* Las cirugías del doctor no se agendan por el chat: primero, su valoración (29/12). */
+      soloValoracion:
+        esSoloValoracion(s.name) || Boolean(deLaLinea && !deLaLinea.isDefault && /^cirug/i.test(plano(s.category))),
     })),
     preguntas: preguntas.map((p, indice) => ({
       numero: indice + 1,

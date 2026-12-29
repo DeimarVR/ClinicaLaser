@@ -394,6 +394,8 @@ async function citasDelDia(dia: string): Promise<CitaDelDia[]> {
     where: {
       startsAt: { gte: desde, lt: addDays(desde, 1) },
       status: { in: [AppointmentStatus.PENDIENTE, AppointmentStatus.CONFIRMADA] },
+      /* Solo las suyas: las del doctor no se mueven porque ella cierre su día (29/12). */
+      service: { OR: [{ professionalId: null }, { professional: { isDefault: true } }] },
     },
     orderBy: { startsAt: 'asc' },
     select: {

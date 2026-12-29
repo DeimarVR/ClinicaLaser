@@ -467,7 +467,10 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
   const [busy, hoursByDay, cerradosParaLaDoctora, conTrasplante] = await Promise.all([
     collectBusyRanges(rangeStart, rangeEnd, medico),
     horarioDe(medico, !query.desdeElPanel, query.servicio),
-    cerradosPara(query, query.fromDate, toZonedDateKey(addDays(rangeStart, days - 1), timeZone)),
+    /* Lo que cierra la doctora no le cierra la agenda al doctor (29/12). */
+    medico && !medico.isDefault
+      ? new Set<string>()
+      : cerradosPara(query, query.fromDate, toZonedDateKey(addDays(rangeStart, days - 1), timeZone)),
     diasConTrasplante(rangeStart, rangeEnd).catch(() => new Map<string, string>()),
   ]);
 
@@ -680,7 +683,11 @@ export async function assertSlotIsFree(
    * La doctora cerró ese día: lo que solo hace ella no entra, tampoco desde el
    * panel. Si hace falta atender ese día, ella lo vuelve a abrir.
    */
-  if (opciones.servicio && soloLaDoctora(opciones.servicio)) {
+  const medico = opciones.servicio
+    ? await medicoDelServicio({ name: opciones.servicio }).catch(() => null)
+    : ((await medicoDeLaLinea()) ?? (await medicoDelServicio(null).catch(() => null)));
+  /* Y lo del doctor no: tiene su agenda aparte (29/12). */
+  if (opciones.servicio && (!medico || medico.isDefault) && soloLaDoctora(opciones.servicio)) {
     /*
      * TODOS los días que ocupa, no solo el primero: un procedimiento de dos
      * días que empieza el martes no puede comerse el miércoles cerrado.
@@ -741,9 +748,6 @@ export async function assertSlotIsFree(
     }
   }
 
-  const medico = opciones.servicio
-    ? await medicoDelServicio({ name: opciones.servicio }).catch(() => null)
-    : ((await medicoDeLaLinea()) ?? (await medicoDelServicio(null).catch(() => null)));
   const { cupos } = pasoYCupos(medico);
   const hoursByDay = await horarioDe(medico, publico, opciones.servicio);
   const hours = hoursByDay[dayOfWeek];

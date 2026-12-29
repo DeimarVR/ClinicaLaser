@@ -581,7 +581,9 @@ function instrucciones(
         ]
       : []),
     `Tratamientos que existen en el centro: ${
-      c.tratamientos.map((t) => t.nombre + quienLoRealiza(t.nombre)).join(', ') || '(ninguno configurado)'
+      c.tratamientos
+        .map((t) => t.nombre + (esLaLineaDelDoctor(c) ? (t.soloValoracion ? ' (primero, valoración)' : '') : quienLoRealiza(t.nombre)))
+        .join(', ') || '(ninguno configurado)'
     }.`,
     'Si preguntan por uno que no está en esa lista, di que no lo tienes claro y ofrece la valoración.',
     'Sin paréntesis, lo hace la doctora. Si preguntan quién los atiende, dilo sin rodeos.',

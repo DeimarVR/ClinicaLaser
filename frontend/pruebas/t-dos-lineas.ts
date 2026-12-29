@@ -147,7 +147,7 @@ async function main() {
   ok((await lineaDelMedico('prof_doctor')).phoneId === 'PHONE_DOCTORA', 'lo del doctor sale por el número de la doctora');
 
   console.log('\n— Se conecta el número del doctor');
-  await prisma.professional.update({ where: { id: 'prof_doctor' }, data: { whatsappPhoneId: 'PHONE_DOCTOR', whatsappNumber: '573248558688' } });
+  await prisma.professional.update({ where: { id: 'prof_doctor' }, data: { whatsappPhoneId: 'PHONE_DOCTOR', whatsappNumber: '573248558688', hours: { '1': { open: '08:00', close: '18:00', webUntil: '14:00' }, '2': { open: '08:00', close: '18:00', webUntil: '14:00' }, '3': { open: '08:00', close: '18:00', webUntil: '14:00' }, '4': { open: '08:00', close: '18:00', webUntil: '14:00' }, '5': { open: '08:00', close: '18:00', webUntil: '14:00' }, '6': { open: '08:00', close: '14:00' } } } });
   olvidarMedicos();
   olvidar();
   ok(await hayVariasLineas(), 'ahora hay dos líneas');
@@ -164,6 +164,12 @@ async function main() {
     const c = await conocimiento();
     ok(c.tratamientos.length === 1 && c.tratamientos[0].id === servDoctor.id, 'el bot del doctor solo conoce los tratamientos del doctor', JSON.stringify(c.tratamientos.map((t) => t.nombre)));
     ok(c.whatsapp === '573248558688', 'su número de contacto es el del doctor');
+    ok(c.horario.some((h) => /lunes: 09:00 a 14:00 \(valoraciones solo hasta las 12:00\)/i.test(h)), 'dice su horario de 9 a 2, sin la tarde', c.horario.join(' | '));
+    await prisma.service.update({ where: { id: servDoctor.id }, data: { category: 'Cirugía estética' } });
+    olvidar();
+    ok((await conocimiento()).tratamientos[0].soloValoracion, 'una cirugía del doctor no se agenda por el chat: primero, valoración');
+    await prisma.service.update({ where: { id: servDoctor.id }, data: { category: 'Estética' } });
+    olvidar();
     ok(Boolean(c.linea && c.linea.etiqueta === 'Doctor' && c.linea.otros.some((o) => o.etiqueta === 'Doctora' && o.whatsapp === '573145105949')), 'sabe a qué número mandar lo de la doctora');
   });
   await conLinea(await lineaDelPhoneId('PHONE_DOCTORA'), async () => {
