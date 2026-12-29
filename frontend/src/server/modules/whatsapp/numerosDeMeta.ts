@@ -36,6 +36,15 @@ async function pedir<T>(url: string, init: RequestInit = {}): Promise<T> {
   return JSON.parse(texto) as T;
 }
 
+/**
+ * La cuenta de WhatsApp de Clinilaser Capilar en Meta, la del 314. No es secreta.
+ *
+ * El token del centro llega a todas las cuentas de su negocio, y entonces Meta
+ * no dice cuáles: al conectar al doctor (29/12) las plantillas no se copiaron
+ * por eso. Solo se usa cuando ni la configuración ni el token la dicen.
+ */
+const CUENTA_DEL_CENTRO = '1176124464827077';
+
 /** Las cuentas de WhatsApp a las que llega el token. */
 export async function cuentas(): Promise<string[]> {
   const propias = (env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '')
@@ -53,7 +62,7 @@ export async function cuentas(): Promise<string[]> {
       for (const id of g.target_ids ?? []) ids.add(id);
     }
   }
-  return [...ids];
+  return ids.size ? [...ids] : [CUENTA_DEL_CENTRO];
 }
 
 export interface NumeroDeMeta {

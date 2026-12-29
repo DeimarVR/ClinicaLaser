@@ -9,6 +9,7 @@ import { olvidarConexiones } from '../src/server/modules/whatsapp/conexiones.ts'
 import { cifrar, descifrar } from '../src/server/lib/cifrado.ts';
 import { atenderEntrantes } from '../src/server/modules/bot/whatsapp.ts';
 import { sendTemplate, sendText } from '../src/server/services/whatsapp.ts';
+import { cuentas } from '../src/server/modules/whatsapp/numerosDeMeta.ts';
 import { GET as estadoCoexistencia } from '../src/app/api/medicos/whatsapp/coexistencia/route.ts';
 import { POST as conectar, PATCH as reintentar } from '../src/app/api/medicos/[id]/whatsapp/coexistencia/route.ts';
 import { DELETE as quitarLinea } from '../src/app/api/medicos/[id]/whatsapp/route.ts';
@@ -84,6 +85,7 @@ globalThis.fetch = (async (entrada: RequestInfo | URL, opciones?: RequestInit) =
         : json({ error: { message: 'Invalid verification code format.' } }, 400);
     }
     if (url.includes('/debug_token')) {
+      if (url.includes('TOKEN_DEL_CENTRO')) return json({ data: { granular_scopes: [{ scope: 'whatsapp_business_management' }] } });
       return json({ data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: [WABA_DOCTOR, '900900900900'] }, { scope: 'whatsapp_business_messaging', target_ids: [WABA_DOCTOR] }] } });
     }
     if (url.includes('/900900900900/phone_numbers')) {
@@ -439,6 +441,10 @@ async function main() {
   aMeta.length = 0;
   const otraVez = await reintentar(pedido('/api/medicos/prof_doctor/whatsapp/coexistencia', { metodo: 'PATCH', cuerpo: { que: 'plantillas' } }), { params: { id: 'prof_doctor' } });
   ok(otraVez.status === 200 && aMeta.some((l) => l.url.includes(`/${WABA_DOCTOR}/message_templates`)), 'se pueden volver a copiar las plantillas');
+  const cuentaPuesta = env.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  (env as { WHATSAPP_BUSINESS_ACCOUNT_ID?: string }).WHATSAPP_BUSINESS_ACCOUNT_ID = undefined;
+  ok((await cuentas()).join() === '1176124464827077', 'si el token del centro no dice su cuenta, se usa la del centro (29/12)');
+  (env as { WHATSAPP_BUSINESS_ACCOUNT_ID?: string }).WHATSAPP_BUSINESS_ACCOUNT_ID = cuentaPuesta;
   aMeta.length = 0;
   const quitada = await quitarLinea(pedido('/api/medicos/prof_doctor/whatsapp', { metodo: 'DELETE' }), { params: { id: 'prof_doctor' } });
   ok(quitada.status === 200, 'se quita');
