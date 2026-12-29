@@ -11,7 +11,7 @@ import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
-import { anunciaSinHacer, horaNegadaQueEstaLibre, pideQueLoLlamen, pideUnaRespuesta, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
+import { anunciaSinHacer, horaNegadaQueEstaLibre, pideQueLoLlamen, pideUnaRespuesta, conLoDemasQuePregunto, preguntaPorLoCapilar, preguntaSiEsUnRobot, sinColaCortada, preguntaPrecioConFaltas, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
 import { buscarLaFicha, registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { sinMuletillaDeApertura } from '../src/server/modules/bot/tono.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
@@ -233,6 +233,7 @@ async function main() {
   ok(horaNegadaQueEstaLibre('Don Pablo, ya quedó registrado. No tenemos disponibilidad a las 10:00 a. m. ¿Otra hora?', libres) === '10:00 a. m.', 'no se niega una hora que está libre');
   ok(horaNegadaQueEstaLibre('A las 9:30 a. m. no hay, pero a las 10:00 a. m. sí.', libres) === null && horaNegadaQueEstaLibre('A las 10:00 a. m. está libre.', libres) === null, 'y no salta cuando la negada sí está ocupada');
   ok(['quiero que me llame el doctor', 'me pueden llamar?', 'llámeme por favor'].every(pideQueLoLlamen) && !pideQueLoLlamen('me llamo Ana'), 'a quien pide que lo llamen se le pasa al equipo');
+  ok(sinColaCortada('Con gusto le ayudo a agendar su cita. Y por favor,') === 'Con gusto le ayudo a agendar su cita.' && sinColaCortada('Listo, Ana.') === 'Listo, Ana.', 'no sale una frase a medias');
   ok(pideUnaRespuesta('Antes de agendársela, por favor confírmeme si usted es el paciente Carlos.') && !pideUnaRespuesta('Su cita quedó agendada. Con gusto, le esperamos.'), 'un «confírmeme» espera respuesta: su «sí» no es una despedida');
   ok(sinMuletillaDeApertura('Perfecto, doña Lina. Las citas duran 30 minutos.') === 'Doña Lina, las citas duran 30 minutos.', 'el nombre no queda suelto', sinMuletillaDeApertura('Perfecto, doña Lina. Las citas duran 30 minutos.'));
   ok(anunciaSinHacer('Déjame consultarlo en el sistema del centro.'), '«déjame consultarlo» y nada más no puede ser la última palabra');

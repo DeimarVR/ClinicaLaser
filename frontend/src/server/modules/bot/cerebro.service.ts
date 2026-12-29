@@ -2824,6 +2824,7 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
     if (ctx.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
       limpia.respuesta = limpia.respuesta.replace(/(valoraci[oó]n(?: con el doctor| virtual)?) (?:s[ií] )?tiene (?:un )?(?:costo|valor)\b/gi, '$1 vale $$100.000');
     }
+    if (ctx.canal !== 'panel') limpia.respuesta = sinColaCortada(limpia.respuesta);
     const sinRespuesta = limpia.respuesta === NO_ALCANCE;
     return {
       respuesta: limpia.respuesta,
@@ -3279,6 +3280,14 @@ const PARA_DEJARLA_LISTA =
 /** La tarde y la valoración virtual del doctor. */
 const CITA_QUE_CUADRA_EL_EQUIPO =
   'Listo, ya le pasé su pedido al equipo para cuadrar la hora y el pago por adelantado. En cuanto nos respondan, le escribimos por aquí.';
+
+/** «Con gusto le ayudo a agendar su cita. Y por favor,» (29/12): la frase a medias del final no sale. */
+export function sinColaCortada(texto: string): string {
+  const t = texto.trim();
+  if (!/,$/.test(t)) return texto;
+  const entera = /^[\s\S]*[.!?](?=\s)/.exec(t)?.[0].trim();
+  return entera && entera.length >= 12 ? entera : texto;
+}
 
 /** Cuando el modelo no escribió nada pero la pregunta sí se le pasó al equipo. */
 const YA_SE_LE_PASO =
