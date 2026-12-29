@@ -1372,6 +1372,20 @@ export function respuestaPermitida(
   return { permitida: true };
 }
 
+/**
+ * LO QUE VALE LA VALORACIÓN DEL DOCTOR (29/12, el dueño): es el ÚNICO precio que
+ * se da. Los tratamientos son personalizados y su valor lo da él en consulta;
+ * lo pagado por la valoración se descuenta del tratamiento. Solo en su línea:
+ * la de la doctora sigue sin decir precios.
+ *
+ * Es una frase fija y no un permiso para el modelo: si el modelo escribe una
+ * cifra, el portero la cambia por esta.
+ */
+export const RESPUESTA_DE_PRECIO_DEL_DOCTOR =
+  'La valoración con el doctor vale $100.000, y ese valor se le descuenta del tratamiento que se ' +
+  'realice. El precio del tratamiento se lo da él en la valoración, porque es personalizado para ' +
+  'cada paciente. ¿Le agendo la valoración? ¿Le queda mejor en la mañana o en la tarde?';
+
 /** La frase fija de un motivo, para cuando hay que repetirla desde fuera. */
 export function respuestaDe(motivo: Motivo): string {
   return RESPUESTAS[motivo];

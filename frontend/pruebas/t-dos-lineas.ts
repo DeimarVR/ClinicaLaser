@@ -195,6 +195,18 @@ async function main() {
   await atenderEntrantes([entrante('wamid.LINEA2', 'PHONE_DOCTORA', 'Hola doctora')]);
   ok(aMeta.length > 0 && aMeta.every((e) => e.url.includes('/PHONE_DOCTORA/')), 'le contesta por el número de la doctora', JSON.stringify(aMeta.map((e) => e.url)));
 
+  console.log('\n— Cuánto vale (29/12): el doctor solo dice la valoración; la doctora, nada');
+  for (const [linea, pregunta] of [['PHONE_DOCTOR', '¿Cuánto vale el botox?'], ['PHONE_DOCTORA', '¿Cuánto vale la mesoterapia?']] as const) {
+    aMeta.length = 0;
+    await prisma.whatsappMessage.deleteMany({ where: { toPhoneId: linea } });
+    const m = entrante(`wamid.PRECIO_${linea}`, linea, pregunta);
+    await prisma.whatsappMessage.create({ data: m });
+    await atenderEntrantes([m]);
+    const dicho = JSON.stringify(aMeta.map((e) => e.cuerpo.text));
+    if (linea === 'PHONE_DOCTOR') ok(/valoración con el doctor vale \$100\.000/.test(dicho) && /se le descuenta/.test(dicho), 'por el del doctor: $100.000 la valoración, que se descuenta', dicho);
+    else ok(/Los valores se los dan en el centro/.test(dicho) && !/100\.000/.test(dicho), 'por el de la doctora: sin precios, como antes', dicho);
+  }
+
   console.log('\n— El recordatorio de una cita del doctor');
   const manana = new Date(Date.now() + 24 * 3_600_000);
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(manana);

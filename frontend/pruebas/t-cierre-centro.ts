@@ -33,7 +33,7 @@ await prisma.blackout.create({
 });
 const PARCIAL = dia(25);
 await prisma.blackout.create({
-  data: { id: 'prueba-parcial', startsAt: parseZonedDateTime(PARCIAL, '07:00', ZONA), endsAt: parseZonedDateTime(PARCIAL, '12:00', ZONA), reason: 'procedimiento' },
+  data: { id: 'prueba-parcial', startsAt: parseZonedDateTime(PARCIAL, '07:00', ZONA), endsAt: parseZonedDateTime(PARCIAL, '10:00', ZONA), reason: 'procedimiento' },
 });
 
 console.log('\n1) Qué días cierra el centro');

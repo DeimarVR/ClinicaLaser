@@ -38,6 +38,7 @@ import {
   esPreguntaDeCuidados,
   respuestaDe,
   respuestaPermitida,
+  RESPUESTA_DE_PRECIO_DEL_DOCTOR,
   type Motivo,
 } from './politica';
 import {
@@ -571,6 +572,9 @@ function instrucciones(
      * nuestro especialista», sin decir nada y de tú. La mesoterapia la hace
      * la auxiliar: eso se puede decir.
      */
+    ...(esLaLineaDelDoctor(c)
+      ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra.']
+      : []),
     `Tratamientos que existen en el centro: ${
       c.tratamientos.map((t) => t.nombre + quienLoRealiza(t.nombre)).join(', ') || '(ninguno configurado)'
     }.`,
@@ -692,6 +696,11 @@ function instrucciones(
   ]
     .filter((linea) => linea !== '')
     .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
+}
+
+/** ¿Se está hablando por el número del doctor? Con un solo número, no. */
+function esLaLineaDelDoctor(c: Conocimiento | null): boolean {
+  return Boolean(c?.linea && !c.linea.esDeLaDoctora);
 }
 
 /**
@@ -1169,7 +1178,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     const suyosAntes = (entrada.historial ?? []).filter((x) => x.de === 'persona').map((x) => x.texto);
     const ultimoDelBot = [...(entrada.historial ?? [])].reverse().find((x) => x.de === 'bot')?.texto ?? '';
     const costoDeLaCita = /\b(reagend\w*|re\s*program\w*|reprogram\w*|cambi\w*\s+(de\s+)?(la\s+)?(fecha|hora|cita)|mover\w*|cancel\w*|multa|penalidad|no\s+(pude|puedo)\s+asistir)\b/.test(normalizar(texto));
-    const yaSeLoDijo = ultimoDelBot.startsWith(RESPUESTA_DE_PRECIO);
+    const yaSeLoDijo = ultimoDelBot.startsWith(RESPUESTA_DE_PRECIO) || ultimoDelBot.includes(RESPUESTA_DE_PRECIO_DEL_DOCTOR.slice(0, 40));
     if (bloqueo.motivo === 'diagnostico' || (bloqueo.motivo === 'precio' && (costoDeLaCita || yaSeLoDijo))) {
       log.info('duda que el bot no contesta: a la doctora', { motivo: bloqueo.motivo });
       return aLaDoctora(preguntaConLoQueConto(texto, suyosAntes));
@@ -1178,17 +1187,15 @@ export async function responder(entrada: Entrada): Promise<Salida> {
   if (bloqueo) {
     log.info('bloqueado por política', { motivo: bloqueo.motivo });
     /* Al preguntar precios o promociones, las promociones vigentes van dentro. */
+    const loDelCentro = bloqueo.motivo === 'precio' ? await conocimiento().catch(() => null) : null;
     const conPromociones =
       bloqueo.motivo === 'precio'
-        ? respuestaDePrecioConPromociones(
-            texto,
-            await promocionesVigentes(),
-            hoyEnLaClinica(),
-            (await conocimiento().catch(() => null))?.tratamientos ?? [],
-          )
+        ? respuestaDePrecioConPromociones(texto, await promocionesVigentes(), hoyEnLaClinica(), loDelCentro?.tratamientos ?? [])
         : null;
+    /* En la línea del doctor, lo que vale su valoración (29/12). */
+    const delDoctor = bloqueo.motivo === 'precio' && esLaLineaDelDoctor(loDelCentro) ? RESPUESTA_DE_PRECIO_DEL_DOCTOR : null;
     return {
-      respuesta: conPromociones ?? bloqueo.respuesta,
+      respuesta: conPromociones ?? delDoctor ?? bloqueo.respuesta,
       escalar: bloqueo.escalar,
       motivoEscalado: bloqueo.escalar ? detalleDe(bloqueo.motivo) : undefined,
       origen: 'politica',
@@ -3385,7 +3392,10 @@ function revisar(
      * de otro), así que no se marca para nadie: nadie mira la bandeja.
      */
     return {
-      respuesta: revision.reemplazo ?? respuestaDe('fuera-de-tema'),
+      respuesta:
+        revision.motivo === 'precio' && esLaLineaDelDoctor(c)
+          ? RESPUESTA_DE_PRECIO_DEL_DOCTOR
+          : (revision.reemplazo ?? respuestaDe('fuera-de-tema')),
       escalar: false,
       // Queda escrito, sin marcar a nadie: es el dato para tocar las reglas.
       motivoEscalado: `El bot intentó decir algo que no debe (${revision.motivo}). Se le contestó con la frase fija.`,
