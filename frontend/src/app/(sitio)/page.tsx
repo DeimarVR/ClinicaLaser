@@ -27,7 +27,6 @@ import {
   getDoctorWhatsapp,
   getHorario,
   getImagenesDelSitio,
-  getInstagramFeed,
   getServices,
   getTestimonials,
 } from '@/lib/api';
@@ -44,14 +43,13 @@ export const metadata: Metadata = {
   }),
 };
 
-/** La landing se regenera cada 5 minutos; el feed de Instagram tiene su propio ciclo. */
+/** La landing se regenera cada 5 minutos. */
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const [clinic, services, feed, testimonials, imagenes, horario, doctor] = await Promise.all([
+  const [clinic, services, testimonials, imagenes, horario, doctor] = await Promise.all([
     getClinic(),
     getServices(),
-    getInstagramFeed(8),
     getTestimonials(),
     getImagenesDelSitio(),
     getHorario(),
@@ -84,7 +82,7 @@ export default async function HomePage() {
       {FUNCIONES.seguimientoPaciente && <TrackingTeaser />}
       {/* Sin casos autorizados todavía, la portada no muestra una galería vacía. */}
       {RESULTADOS.length > 0 && <Results cases={RESULTADOS} limit={2} />}
-      <InstagramFeed feed={feed} />
+      <InstagramFeed />
       <Testimonials testimonials={testimonials} />
 
       {FAQS.length > 0 && (

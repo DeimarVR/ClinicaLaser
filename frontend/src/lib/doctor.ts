@@ -7,12 +7,12 @@
  * WhatsApp y empieza siempre por la valoración.
  *
  * Sin precios por tratamiento (son personalizados): el único es el de la
- * valoración. No se escribe formación ni registro médico hasta que la clínica
- * los mande.
+ * valoración. Sin formación ni registro médico: juan decidió (29/12) que diga
+ * solo «Dr.» y su nombre.
  */
 export const RUTA_DOCTOR = '/medicina-estetica';
 
-/** La doctora. Falta su foto y su formación: hasta que las mande, solo nombre y área. */
+/** La doctora. Falta su foto: mientras tanto va el logo. */
 export const DOCTORA = {
   nombre: 'Dra. María Fernanda Eraso',
   area: 'Salud capilar',

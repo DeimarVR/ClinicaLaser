@@ -1,7 +1,6 @@
 import type {
   AvailabilityResponse,
   Clinic,
-  InstagramFeed,
   ManagedAppointment,
   PatientProgress,
   Service,
@@ -134,14 +133,6 @@ export async function getServices(): Promise<Service[]> {
 export async function getService(slug: string): Promise<Service | null> {
   const service = await seguro<Service | null>(() => consultas.getServiceBySlug(slug), null);
   return service && !esDePrueba(service) ? service : null;
-}
-
-export async function getInstagramFeed(take = 8): Promise<InstagramFeed> {
-  return seguro<InstagramFeed>(() => consultas.instagramFeed(take), {
-    username: SITE.instagram,
-    profileUrl: SITE.instagramUrl,
-    items: [],
-  });
 }
 
 export async function getTestimonials(): Promise<Testimonial[]> {
