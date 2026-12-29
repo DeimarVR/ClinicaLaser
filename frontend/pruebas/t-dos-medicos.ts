@@ -11,7 +11,7 @@ import { GET as listaDeMedicos } from '../src/app/api/medicos/route.ts';
 import { ubicarPorMedico } from '../src/lib/semanaDeCitas.ts';
 import { enEnsayo, type CitaDeEnsayo } from '../src/server/modules/bot/ensayo.ts';
 import { citasProximasDe } from '../src/server/modules/bot/citasDelPaciente.ts';
-import { respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
+import { preguntaPorLoCapilar, respuestaEscritaDelDoctor } from '../src/server/modules/bot/cerebro.service.ts';
 import { registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
 
@@ -212,12 +212,16 @@ async function main() {
     ['¿qué láser tienen para manchas?', [], 'LASERES'],
     ['quiero cancelar mi cita de lipo', [], null],
     ['quiero botox', [], null],
+    ['¿cuánto dura la recuperación de una lipo?', [], null],
     ['valoración para lipo el lunes a las 10', [], null],
   ];
   for (const [dicho, antes, debe] of casos) {
     const sale = respuestaEscritaDelDoctor(dicho, antes, escritas);
     ok(sale === debe, `lipo y láser: «${dicho}»`, String(sale));
   }
+
+  ok(['hacen implante de cabello?', 'se me cae mucho el pelo', 'valoración capilar'].every(preguntaPorLoCapilar), 'reconoce lo capilar, que es de la doctora');
+  ok(!['depilación láser', 'quiero botox', 'hacen lipo?'].some(preguntaPorLoCapilar), 'y no confunde lo del doctor');
 
   /* ── El ensayo del bot (29/12): agenda, mueve y cancela sin dejar nada en la base ── */
   const antesDelEnsayo = await prisma.appointment.count();

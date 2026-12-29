@@ -81,7 +81,7 @@ import { cancelByToken, confirmByToken, reschedule } from '../appointments/appoi
 import { formatPhone } from '@/lib/format';
 import { esControlDeTrasplante, quienAtiende, ultimoDiaDelControlDeLaAuxiliar } from '@/lib/quienAtiende';
 import { avisoAbiertoDe, numeroDeLaDoctora } from './equipo';
-import { paraLaLinea } from '../whatsapp/lineas';
+import { esLineaDeOtroMedico, paraLaLinea } from '../whatsapp/lineas';
 import { ensayo } from './ensayo';
 import {
   MOTIVO_CONSULTA_A_LA_DOCTORA,
@@ -708,6 +708,13 @@ function instrucciones(
     .join('\n')) + (otros.length ? `\n${otros.join('\n')}` : '');
 }
 
+/** «¿Hacen implante de cabello?», «se me cae el pelo»: lo que atiende la doctora. La depilación no. */
+export function preguntaPorLoCapilar(texto: string): boolean {
+  return /\b(capilar(es)?|alopecia|calvicie|cuero cabelludo|(implante|trasplante|injerto)s? (de |del )?(cabello|pelo|cejas?|barba)|caida (de |del )?(cabello|pelo)|(cae|cayendo|cayo) (mucho )?(el |mi )?(cabello|pelo))\b/.test(
+    normalizar(texto),
+  );
+}
+
 /**
  * LO QUE LA CLÍNICA ESCRIBIÓ PARA LA LIPO Y LOS LÁSERES, tal cual (29/12).
  *
@@ -723,6 +730,8 @@ export function respuestaEscritaDelDoctor(
 ): string | null {
   const t = normalizar(texto);
   if (pideMoverOCancelar(texto)) return null;
+  /* Una duda concreta («¿cuánto dura la recuperación?», «¿duele?») no se contesta con el mensaje de bienvenida. */
+  if (/\b(recupera\w*|incapacidad|duele|dolor\w*|dolio|riesgos?|anestesia|faja|cicatri\w*|cuanto (tiempo|dura|se demora)|puedo|embaraz\w*|sesiones)\b/.test(t)) return null;
   const escrita = (que: RegExp) => preguntas.find((p) => que.test(normalizar(p.pregunta)))?.respuesta ?? null;
   const yaDicha = (r: string | null) => (r && !historial.some((h) => h.de === 'bot' && h.texto.includes(r.slice(0, 60))) ? r : null);
   const pregunta = escrita(/hacen lipo/);
@@ -1230,7 +1239,7 @@ export async function responder(entrada: Entrada): Promise<Salida> {
     const suyosAntes = (entrada.historial ?? []).filter((x) => x.de === 'persona').map((x) => x.texto);
     const ultimoDelBot = [...(entrada.historial ?? [])].reverse().find((x) => x.de === 'bot')?.texto ?? '';
     const costoDeLaCita = /\b(reagend\w*|re\s*program\w*|reprogram\w*|cambi\w*\s+(de\s+)?(la\s+)?(fecha|hora|cita)|mover\w*|cancel\w*|multa|penalidad|no\s+(pude|puedo)\s+asistir)\b/.test(normalizar(texto));
-    const yaSeLoDijo = ultimoDelBot.startsWith(RESPUESTA_DE_PRECIO) || ultimoDelBot.includes(RESPUESTA_DE_PRECIO_DEL_DOCTOR.slice(0, 40));
+    const yaSeLoDijo = ultimoDelBot.startsWith(RESPUESTA_DE_PRECIO) || [RESPUESTA_DE_PRECIO_DEL_DOCTOR, PRECIO_DE_LA_VALORACION_DEL_DOCTOR].some((r) => ultimoDelBot.includes(r.slice(0, 40)));
     if (bloqueo.motivo === 'diagnostico' || (bloqueo.motivo === 'precio' && (costoDeLaCita || yaSeLoDijo))) {
       /* El doctor sí dice lo que vale su valoración: a quien insiste en el precio se le repite, no se le hace esperar (29/12). */
       if (bloqueo.motivo === 'precio' && !costoDeLaCita && esLaLineaDelDoctor(await conocimiento().catch(() => null))) {
@@ -1857,6 +1866,16 @@ export async function responder(entrada: Entrada): Promise<Salida> {
   if (entrada.canal !== 'panel' && esLaLineaDelDoctor(ctx.conocimiento)) {
     const escrita = respuestaEscritaDelDoctor(texto, entrada.historial ?? [], ctx.conocimiento.preguntas);
     if (escrita) return { respuesta: escrita, escalar: false, origen: 'politica' };
+    /* Lo capilar es de la doctora: se le da su número, no se le pregunta al doctor (29/12). */
+    const deElla = (ctx.conocimiento.linea?.otros ?? []).find((o) => /capilar/i.test(o.especialidad) && o.whatsapp);
+    if (deElla?.whatsapp && preguntaPorLoCapilar(texto) && !pideMoverOCancelar(texto)) {
+      return {
+        /* Sin decir «la doctora»: lo que se dice en esta línea se pasa a «el doctor» (ver `paraLaLinea`). */
+        respuesta: `Los tratamientos capilares los atiende nuestra especialista capilar en el WhatsApp ${formatPhone(deElla.whatsapp)}. Escríbale por ahí y con gusto le ayudan. Si necesita algo del doctor, dígame y le ayudo por aquí.`,
+        escalar: false,
+        origen: 'politica',
+      };
+    }
   }
 
   /*
@@ -2651,6 +2670,15 @@ async function conversar(texto: string, ctx: Contexto, entrada: Entrada): Promis
       !/\b(equipo|doctora?|consult|pas[eéo]|pasad|escrib|respuesta|confirm|comunic|avis)/i.test(textoFinal)
     ) {
       textoFinal = `${textoFinal.trim()} ${YA_SE_LE_PASO}`;
+    }
+    if (ctx.canal === 'whatsapp' && pedirAyuda && esLaLineaDelDoctor(ctx.conocimiento)) {
+      /* Ya la pasó con el día y la hora, y encima se los volvía a preguntar (29/12). */
+      const sinVolverAPreguntar = textoFinal.replace(/\s*¿[^¿?]*\b(d[ií]a|hora|fecha)\b[^¿?]*\?\s*$/i, '').trim();
+      if (sinVolverAPreguntar) textoFinal = sinVolverAPreguntar;
+      /* La tarde y la virtual no son una duda: son una cita que cuadra el equipo, con el pago. */
+      if (/\b(virtual|adelantad[oa]|por la tarde|en la tarde)\b/i.test(pedirAyuda.pregunta ?? '')) {
+        pedirAyuda = { ...pedirAyuda, motivo: 'Pide una cita que cuadra el equipo, con pago por adelantado' };
+      }
     }
 
     const limpia = revisar(textoFinal, ctx, {
@@ -3594,6 +3622,20 @@ async function suUltimoTratamiento(
 }
 
 function alAsistenteClinico(numeroDelCentro: string | null | undefined, porQue: string): Salida {
+  /*
+   * En la línea del doctor el número que se daba era EL MISMO al que estaba
+   * escribiendo (29/12): a «quiero hablar con una persona» le decía que
+   * escribiera ahí mismo. Se le pasa al equipo, que contesta en este chat.
+   */
+  if (esLineaDeOtroMedico()) {
+    return {
+      respuesta: 'Con gusto. Ya le paso su mensaje al equipo y le escriben por este mismo chat.',
+      escalar: true,
+      motivoEscalado: `Pide hablar con una persona del centro. ${porQue}`,
+      origen: 'politica',
+      pedirAyuda: { motivo: 'Pide hablar con una persona del centro', tambienLaDoctora: true },
+    };
+  }
   return {
     respuesta: respuestaDelAsistenteClinico(numeroDelCentro || numeroDeLaDoctora()),
     escalar: true,

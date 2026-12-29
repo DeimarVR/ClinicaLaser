@@ -7,7 +7,7 @@ import { olvidarMedicos } from '../src/server/modules/medicos/medicos.service.ts
 import { conLinea, lineaDelPhoneId } from '../src/server/modules/whatsapp/lineas.ts';
 import { olvidarConexiones } from '../src/server/modules/whatsapp/conexiones.ts';
 import { cifrar, descifrar } from '../src/server/lib/cifrado.ts';
-import { atenderEntrantes } from '../src/server/modules/bot/whatsapp.ts';
+import { atenderEntrantes, atenderPendientes, retomarLasQueEsperan } from '../src/server/modules/bot/whatsapp.ts';
 import { sendTemplate, sendText } from '../src/server/services/whatsapp.ts';
 import { cuentas } from '../src/server/modules/whatsapp/numerosDeMeta.ts';
 import { GET as estadoCoexistencia } from '../src/app/api/medicos/whatsapp/coexistencia/route.ts';
@@ -312,6 +312,12 @@ async function main() {
     { params: { id: 'prof_doctor' } } as never,
   );
   ok(encendido.status === 200, 'se enciende desde Configuración › Médicos', String(encendido.status));
+  /* Lo que llegó con el bot apagado, y el historial del celular, no se contesta de golpe al encenderlo (29/12). */
+  aMeta.length = 0;
+  await prisma.whatsappMessage.update({ where: { wamid: 'wamid.BOT_APAGADO' }, data: { sentAt: new Date(Date.now() - 6 * 3_600_000) } });
+  await atenderPendientes();
+  await retomarLasQueEsperan();
+  ok(!aMeta.some((l) => l.url.includes('/messages')), 'al encenderlo no les contesta a los chats de antes', JSON.stringify(aMeta.map((l) => l.url)));
 
   console.log('\n— Sin que el doctor haya contestado, el bot sí contesta (control)');
   aMeta.length = 0;
