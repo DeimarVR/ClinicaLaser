@@ -62,11 +62,42 @@ export const legalCompleto = Boolean(LEGAL.razonSocial && LEGAL.nit);
  */
 export const POLITICA_DATOS_VERSION = '2026-12-23';
 
-/** Cuándo abre la clínica (0 = domingo): lunes a sábado, de 8 a 12. No cambia la agenda. */
-export const HORARIO_PUBLICO = {
-  dias: [1, 2, 3, 4, 5, 6],
-  franja: { open: '08:00', close: '12:00' },
-} as const;
+const ENTRE_SEMANA = { open: '08:00', close: '18:00', breakStart: '12:00', breakEnd: '14:00' };
+
+/**
+ * Cuándo abre la clínica (0 = domingo; juan, 30/12): lunes a viernes de 8 a 12
+ * y de 2 a 6, sábado de 8 a 12. Domingos y festivos, no. Es el horario de la
+ * doctora; el doctor sigue de 9 a 12 (`DOCTOR.horario`). No cambia la agenda.
+ */
+export const HORARIO_PUBLICO: Record<
+  number,
+  { open: string; close: string; breakStart?: string; breakEnd?: string }
+> = {
+  1: ENTRE_SEMANA,
+  2: ENTRE_SEMANA,
+  3: ENTRE_SEMANA,
+  4: ENTRE_SEMANA,
+  5: ENTRE_SEMANA,
+  6: { open: '08:00', close: '12:00' },
+};
+
+/** Desde este día se agenda en línea también por la tarde; antes, solo hasta las 12. */
+const TARDES_EN_LINEA_DESDE = '2027-01-08';
+
+/** Hasta qué hora se agenda en línea ese día («2027-01-08», 0 = domingo). */
+export function cierreEnLinea(fecha: string, diaDeLaSemana: number): string {
+  if (fecha < TARDES_EN_LINEA_DESDE) return '12:00';
+  return HORARIO_PUBLICO[diaDeLaSemana]?.close ?? '12:00';
+}
+
+/**
+ * El cierre que se anuncia con el horario; pasado `hasta`, deja de salir solo.
+ * Es solo el aviso: lo que tapa la agenda es el bloqueo (`Blackout`) de la base.
+ */
+export const CIERRE_ANUNCIADO = {
+  hasta: '2027-01-07',
+  dias: 'Del 31 de diciembre al 7 de enero',
+};
 
 export const SITE = {
   name: 'Clinilaser',

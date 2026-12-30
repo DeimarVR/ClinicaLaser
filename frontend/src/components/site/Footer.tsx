@@ -5,7 +5,7 @@ import { SocialLinks } from './SocialLinks';
 import { LEGAL, SITE, legalCompleto } from '@/lib/config';
 import { RUTA_DOCTOR } from '@/lib/doctor';
 import { formatPhone } from '@/lib/format';
-import { lineasDelHorario } from '@/lib/horario';
+import { horarioDeLaWeb } from '@/lib/horario';
 import type { HorarioDelCentro } from '@/lib/api';
 import type { Clinic, Service } from '@/lib/types';
 import { hayCuidadosPublicados } from '@/lib/cuidados';
@@ -21,7 +21,7 @@ const enlace = 'text-on-deep-muted transition-colors hover:text-white';
 
 export function Footer({ clinic, services, horario }: FooterProps) {
   const year = new Date().getFullYear();
-  const lineas = lineasDelHorario(horario);
+  const lineas = horarioDeLaWeb(horario);
 
   return (
     <footer className="bg-brand-900 text-on-deep">

@@ -106,12 +106,10 @@ export async function getImagenesDelSitio(): Promise<{
 /**
  * El horario en que la clínica abre al público, para la web y para Google: día
  * (0 = domingo) → apertura y cierre. Es fijo (`HORARIO_PUBLICO`) y no sale de
- * la agenda: por la tarde hay citas, pero la puerta no está abierta (nota de
- * voz de la clínica, 29/12/2026). Las horas reservables siguen saliendo de la
- * tabla de horarios.
+ * la agenda: las horas reservables siguen saliendo del horario de cada médico.
  */
 export async function getHorario(): Promise<HorarioDelCentro | null> {
-  return Object.fromEntries(HORARIO_PUBLICO.dias.map((dia) => [dia, HORARIO_PUBLICO.franja]));
+  return HORARIO_PUBLICO;
 }
 
 export type HorarioDelCentro = Record<

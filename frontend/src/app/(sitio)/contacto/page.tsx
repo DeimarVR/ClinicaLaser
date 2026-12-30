@@ -6,8 +6,11 @@ import { SocialList } from '@/components/site/SocialLinks';
 import { ContactForm } from '@/components/site/ContactForm';
 import { getClinic, getHorario } from '@/lib/api';
 import { formatPhone } from '@/lib/format';
-import { lineasDelHorario } from '@/lib/horario';
+import { horarioDeLaWeb } from '@/lib/horario';
 import { enlaceAlMapa } from '@/components/sections/Visitanos';
+
+/* El aviso del cierre deja de salir solo. */
+export const revalidate = 3600;
 
 const TITULO = 'Contacto';
 const DESCRIPCION =
@@ -22,7 +25,7 @@ export const metadata: Metadata = {
 
 export default async function ContactoPage() {
   const [clinic, horario] = await Promise.all([getClinic(), getHorario()]);
-  const lineas = lineasDelHorario(horario);
+  const lineas = horarioDeLaWeb(horario);
 
   return (
     <div className="pb-24 pt-32 sm:pt-40">

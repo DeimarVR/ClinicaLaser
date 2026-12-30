@@ -16,6 +16,8 @@ import { anunciaSinHacer, horaNegadaQueEstaLibre, pideQueLoLlamen, pideUnaRespue
 import { buscarLaFicha, registrarFicha } from '../src/server/modules/bot/ficha.ts';
 import { sinMuletillaDeApertura } from '../src/server/modules/bot/tono.ts';
 import { pesos } from '../src/server/services/whatsapp.ts';
+import { cierreEnLinea, HORARIO_PUBLICO } from '../src/lib/config.ts';
+import { horarioDeLaWeb } from '../src/lib/horario.ts';
 
 /**
  * LOS DOS MÉDICOS EN UN SOLO SISTEMA (23/12).
@@ -174,21 +176,26 @@ async function main() {
     webDoctor.slots.map((s) => s.time).join(' '),
   );
 
-  /* ── La agenda en línea de la doctora (29/12): solo en la mañana; el bot y el panel no cambian ── */
+  /* ── La agenda en línea de la doctora (29/12): desde el 8/1/2027, también en la tarde ── */
   const [ellaWeb] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: valoracion.name, enLaWeb: true });
   const [ellaBot] = await getAvailability({ fromDate: martes, days: 1, durationMin: 60, servicio: valoracion.name });
-  ok(ellaWeb.slots.length > 0 && ellaWeb.slots.every((s) => s.time <= '11:00'), 'en línea, lo de la doctora termina a las 12', ellaWeb.slots.map((s) => s.time).join(' '));
+  const conTardes = martes >= '2027-01-08';
+  ok(ellaWeb.slots.length > 0 && ellaWeb.slots.some((s) => s.time >= '14:00') === conTardes, 'en línea, la doctora tiene tardes desde el 8 de enero', ellaWeb.slots.map((s) => s.time).join(' '));
+  ok(cierreEnLinea('2027-01-07', 4) === '12:00' && cierreEnLinea('2027-01-08', 5) === '18:00' && cierreEnLinea('2027-01-09', 6) === '12:00', 'el 7 hasta las 12, el 8 hasta las 6, el sábado hasta las 12');
+  const lineas = horarioDeLaWeb(HORARIO_PUBLICO, new Date('2027-01-08T15:00:00Z')).map((l) => `${l.dias}: ${l.horas}`);
+  ok(lineas[0] === 'Lunes a viernes: 8:00 a. m. a 12:00 m. y 2:00 p. m. a 6:00 p. m.' && /^Con el doctor: lunes a sábado, de 9/.test(lineas.at(-1)!), 'el horario de la web, con el del doctor aparte', lineas.join(' | '));
+  ok(/31 de diciembre/.test(horarioDeLaWeb(HORARIO_PUBLICO, new Date('2027-01-08T04:00:00Z'))[0].dias), 'el cierre se anuncia hasta el 7 de enero');
   ok(ellaBot.slots.some((s) => s.time >= '14:00'), 'fuera de la web la doctora sigue con sus tardes');
   const citasAntes = await prisma.appointment.count();
   const intento = await reservarEnLinea(
     new Request('http://localhost/api/public/bookings', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ serviceId: valoracion.id, contactName: 'Paciente De Prueba', contactPhone: '3001234567', startsAt: enBogota(martes, '15:00').toISOString(), acceptsPolicy: true }),
+      body: JSON.stringify({ serviceId: valoracion.id, contactName: 'Paciente De Prueba', contactPhone: '3001234567', startsAt: enBogota(martes, '18:00').toISOString(), acceptsPolicy: true }),
     }) as never,
     {} as never,
   );
-  ok(intento.status === 409 && (await prisma.appointment.count()) === citasAntes, 'una reserva en línea a las 3 se rechaza', String(intento.status));
+  ok(intento.status === 409 && (await prisma.appointment.count()) === citasAntes, 'una reserva en línea a las 6 se rechaza', String(intento.status));
 
   /* ── Las horas del doctor (29/12): todo de 9 a 12 ── */
   ok(webDoctor.slots[0]?.time === '09:00', 'el doctor llega a las 9', webDoctor.slots[0]?.time);

@@ -48,7 +48,7 @@ export async function GET() {
     `- Reservar cita en línea: ${canonica('/reservar')}`,
     `- Contacto y ubicación: ${canonica('/contacto')}`,
     ...SOCIAL.map((red) => `- ${red.label}: ${red.url}`),
-    ...(horas ? ['', '## Horario', '', horas] : []),
+    ...(horas ? ['', '## Horario', '', horas, '- Festivos: cerrado'] : []),
     '',
     '## Tratamientos',
     '',

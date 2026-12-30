@@ -1,4 +1,6 @@
 import type { HorarioDelCentro } from './api';
+import { CIERRE_ANUNCIADO } from './config';
+import { DOCTOR } from './doctor';
 
 /**
  * EL HORARIO DE ATENCIÓN EN PALABRAS, para el sitio público.
@@ -80,4 +82,21 @@ export function lineasDelHorario(horario: HorarioDelCentro | null): LineaDeHorar
   }
   cerrar();
   return lineas;
+}
+
+/**
+ * Lo que muestra la web: el horario, los días que no se atiende y las horas del
+ * doctor, que no son las de la clínica (juan, 30/12). El cierre anunciado va
+ * primero, y solo hasta que pasa.
+ */
+export function horarioDeLaWeb(horario: HorarioDelCentro | null, ahora = new Date()): LineaDeHorario[] {
+  const lineas = lineasDelHorario(horario);
+  if (!lineas.length) return [];
+  const hoy = ahora.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  return [
+    ...(hoy <= CIERRE_ANUNCIADO.hasta ? [{ dias: CIERRE_ANUNCIADO.dias, horas: 'cerrado' }] : []),
+    ...lineas,
+    { dias: 'Domingos y festivos', horas: 'cerrado' },
+    { dias: 'Con el doctor', horas: DOCTOR.horario.charAt(0).toLowerCase() + DOCTOR.horario.slice(1).replace(/\.$/, '') },
+  ];
 }

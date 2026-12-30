@@ -578,7 +578,7 @@ function instrucciones(
      */
     ...(esLaLineaDelDoctor(c)
       ? ['La valoración con el doctor se paga, y ese valor se descuenta del tratamiento que se realice. Los tratamientos son personalizados: su precio lo da él en la valoración. No escribas ninguna cifra: si preguntan cuánto vale, escribe «la valoración con el doctor tiene un costo» y el sistema le pone el valor.',
-          'La clínica abre de lunes a sábado de 8:00 a. m. a 12:00 p. m. y por la tarde no abre. El doctor atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
+          'La clínica abre de lunes a viernes de 8:00 a. m. a 12:00 p. m. y de 2:00 a 6:00 p. m., y el sábado de 8:00 a. m. a 12:00 p. m.; domingos y festivos no se atiende. En la tarde NO está el doctor: él atiende de lunes a sábado de 9:00 a. m. a 12:00 p. m., valoraciones y servicios. Quien llega sin cita se atiende por orden de llegada; tiene prioridad quien la agendó.',
           'Si solo puede después de las 12: el doctor puede venir exclusivamente a atenderlo, pagando la TOTALIDAD por adelantado para reservar esa venida. Explícaselo; si le sirve, NO la agendes: pregúntale su nombre, qué necesita y qué tarde puede, y pásalo con «consultar_al_equipo».',
           'La valoración virtual es el día y a la hora que el paciente quiera, y se paga por adelantado. Tampoco la agendes tú: cuando te diga su nombre, el día y la hora, pásalo con «consultar_al_equipo». Los medios de pago, solo si están en las preguntas respondidas.',
           ...(cuentasEscritas(c.preguntas)

@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react';
 import { Reveal } from '@/components/ui/Reveal';
 import { SITE } from '@/lib/config';
 import { formatPhone } from '@/lib/format';
-import { lineasDelHorario } from '@/lib/horario';
+import { horarioDeLaWeb } from '@/lib/horario';
 import type { HorarioDelCentro } from '@/lib/api';
 import type { Clinic } from '@/lib/types';
 
@@ -21,7 +21,7 @@ export function enlaceAlMapa(clinic: Clinic): string {
 
 /** Dirección, horario y contacto al final de la portada. */
 export function Visitanos({ clinic, horario }: VisitanosProps) {
-  const lineas = lineasDelHorario(horario);
+  const lineas = horarioDeLaWeb(horario);
   const mapa = enlaceAlMapa(clinic);
 
   const filas: Array<{ titulo: string; contenido: ReactNode }> = [
