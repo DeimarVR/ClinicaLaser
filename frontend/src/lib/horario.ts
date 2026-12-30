@@ -97,6 +97,6 @@ export function horarioDeLaWeb(horario: HorarioDelCentro | null, ahora = new Dat
     ...(hoy <= CIERRE_ANUNCIADO.hasta ? [{ dias: CIERRE_ANUNCIADO.dias, horas: 'cerrado' }] : []),
     ...lineas,
     { dias: 'Domingos y festivos', horas: 'cerrado' },
-    { dias: 'Con el doctor', horas: DOCTOR.horario.charAt(0).toLowerCase() + DOCTOR.horario.slice(1).replace(/\.$/, '') },
+    { dias: 'Con el doctor', horas: DOCTOR.horario.charAt(0).toLowerCase() + DOCTOR.horario.slice(1) },
   ];
 }
