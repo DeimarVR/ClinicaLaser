@@ -41,12 +41,13 @@ export interface PorMover {
   avisado?: boolean;
   /**
    * Por qué hay que moverla. Sin esto, porque la doctora cerró el día;
-   * «equipo», porque alguien del equipo le dijo al bot «reagenda» (1/11);
+   * «cierre», porque cayó en un bloqueo de la agenda (30/12, ver
+   * `citasEnBloqueo.ts`); «equipo», porque alguien del equipo le dijo al bot «reagenda» (1/11);
    * «paciente», porque contestó al recordatorio que no podrá ir y que escribe
    * después para reprogramarla (6/11, (nombre)). En ese caso `dia` es el de la
    * propia cita, no un día cerrado.
    */
-  motivo?: 'festivo' | 'equipo' | 'paciente';
+  motivo?: 'festivo' | 'equipo' | 'paciente' | 'cierre';
   /**
    * Cuándo se le mandó el SEGUNDO aviso porque no contestó el primero (3/11).
    * Uno solo: ver `agenda/segundoAviso.ts`.

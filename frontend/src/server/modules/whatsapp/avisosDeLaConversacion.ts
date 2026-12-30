@@ -64,7 +64,7 @@ export function tipoDeLaFila(fila: Pick<FilaNuestra, 'kind' | 'raw' | 'replyText
   if (origen === 'confirmacion') return 'confirmacion';
   if (origen === 'valoracion-virtual') return 'valoracion-virtual';
   if (origen === 'reenganche') return 'reenganche';
-  if (origen === 'cierre-doctora' || origen === 'festivo' || origen === 'reagendar-equipo' || origen === 'segundo-aviso') return 'por-mover';
+  if (origen === 'cierre-doctora' || origen === 'cierre-centro' || origen === 'festivo' || origen === 'reagendar-equipo' || origen === 'segundo-aviso') return 'por-mover';
   if (origen === 'confirmar-asistencia') return 'confirmar-asistencia';
   /*
    * Los reenganches viejos se guardaban como «recordatorio»: se reconocen por

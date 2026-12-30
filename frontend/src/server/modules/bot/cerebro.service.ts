@@ -433,7 +433,7 @@ function laCitaQueTiene(citas: CitaDelPaciente[]): string[] {
  * hacer y con la única explicación que puede dar: la general del aviso.
  */
 function laCitaPorMover(
-  cita: (CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null,
+  cita: (CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porCierre?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null,
 ): string[] {
   if (!cita) return [];
   /*
@@ -457,6 +457,16 @@ function laCitaPorMover(
         'se le pidió escoger otro día. Ayúdale a escoger: «ver_horarios_libres» de ese tratamiento y, cuando ' +
         'elija, «reagendar_cita» (no «agendar»: la cita ya existe). Si pregunta el motivo, no lo inventes: di ' +
         'que fue un ajuste del centro y discúlpate. Si puede otro día, no le ofrezcas cancelar.',
+      '',
+    ];
+  }
+  /* La clínica no atiende ese día (30/12). */
+  if (cita.porCierre) {
+    return [
+      `AVISO: a esta persona se le escribió que su cita —${comoSeDice(cita)}— debe pasarse a otro día porque la ` +
+        'clínica NO atiende ese día, y se le pidió escoger cuándo. Ayúdale a escoger: «ver_horarios_libres» ' +
+        'de ese tratamiento y, cuando elija, «reagendar_cita» (no «agendar»: la cita ya existe). Si pregunta ' +
+        'el motivo, di solo eso y discúlpate; no inventes detalles. Si puede otro día, no le ofrezcas cancelar.',
       '',
     ];
   }
@@ -500,7 +510,7 @@ function instrucciones(
   sabido: LoSabido = {},
   ultimoDelBot?: string,
   porConfirmar: (CitaDelPaciente & { yaPidioMoverla?: boolean }) | null = null,
-  porMover: (CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null = null,
+  porMover: (CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porCierre?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null = null,
   promociones: Promocion[] = [],
   suyas: CitaDelPaciente[] = [],
 ): string {

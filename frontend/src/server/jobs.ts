@@ -17,6 +17,7 @@ import { registrarRecordatorio } from './modules/whatsapp/salidaDelPanel';
 import { marcarAvisadas, paraReenganchar } from './modules/appointments/reenganche.service';
 import { horaFueraDeAtencion, importarSiSePuede } from './services/importarCalendario';
 import { avisarCitasEnFestivo } from './modules/agenda/festivos';
+import { avisarCitasEnBloqueo } from './modules/agenda/citasEnBloqueo';
 import { citasEnFestivoSinRecordatorio } from './modules/agenda/festivosMarcas';
 import { sobraElRecordatorio } from './modules/appointments/recordatorioDeMas';
 import { unirLasRepetidas } from './modules/patients/unir.service';
@@ -260,6 +261,8 @@ export async function runDailyJobs(): Promise<Record<string, string>> {
     ['importarCalendario', importarSiSePuede],
     // Antes de los recordatorios: una cita en festivo queda marcada por mover.
     ['festivos', () => avisarCitasEnFestivo()],
+    // Igual con las que quedaron dentro de un bloqueo de la agenda (30/12).
+    ['citasEnBloqueo', () => avisarCitasEnBloqueo()],
     ['recordatorios', runAppointmentReminders],
     /*
      * El reenganche va el ÚLTIMO de todos, y el orden importa: los

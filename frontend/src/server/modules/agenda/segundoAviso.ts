@@ -140,6 +140,7 @@ function porque(citas: CitaPorInsistir[]): string {
     const festivo = festivoDe(toZonedDateKey(c.startsAt, env.CLINIC_TIMEZONE));
     return festivo ? `cae en día festivo (${festivo.nombre}) y ese día el centro no atiende` : 'debe pasarse a otro día';
   }
+  if (c.marca.motivo === 'cierre') return 'debe pasarse a otro día porque ese día no hay atención en la clínica';
   if (c.marca.motivo === 'equipo') return 'necesita reprogramarse';
   if (c.marca.motivo === 'paciente') return 'quedó pendiente por reprogramar, como nos indicó';
   return 'debe pasarse a otro día por un ajuste en la agenda de la doctora';
@@ -178,7 +179,7 @@ async function escribirle(
     const propia =
       c.marca.motivo === 'festivo'
         ? env.WHATSAPP_TEMPLATE_CITA_FESTIVO
-        : c.marca.motivo === 'equipo' || c.marca.motivo === 'paciente'
+        : c.marca.motivo === 'equipo' || c.marca.motivo === 'paciente' || c.marca.motivo === 'cierre'
           ? undefined
           : env.WHATSAPP_TEMPLATE_CITA_POR_MOVER || 'cita_por_reprogramar';
     if (propia) {

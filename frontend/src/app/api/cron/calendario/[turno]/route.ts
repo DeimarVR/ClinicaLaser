@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { importarSiSePuede } from '@/server/services/importarCalendario';
 import { avisarCitasEnFestivo } from '@/server/modules/agenda/festivos';
+import { avisarCitasEnBloqueo } from '@/server/modules/agenda/citasEnBloqueo';
 import { mandarSegundosAvisos } from '@/server/modules/agenda/segundoAviso';
 import { createLogger } from '@/server/lib/logger';
 import { env } from '@/server/config/env';
@@ -60,6 +61,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     ? await avisarCitasEnFestivo().catch((fallo: unknown) => `error: ${String(fallo).slice(0, 120)}`)
     : 'fuera de horario: no se le escribe a nadie a esta hora';
   log.info('citas en festivo', { festivos });
+  /* Y las que quedaron dentro de un bloqueo de la agenda (30/12): ver `citasEnBloqueo.ts`. */
+  const enBloqueo = esHoraDeEscribirle(new Date())
+    ? await avisarCitasEnBloqueo().catch((fallo: unknown) => `error: ${String(fallo).slice(0, 120)}`)
+    : 'fuera de horario: no se le escribe a nadie a esta hora';
+  log.info('citas en días bloqueados', { enBloqueo });
   /*
    * Y el SEGUNDO aviso (3/11) a quien no contestó el de reprogramar: con la
    * pasada de cada hora sale en cuanto se cumple el plazo, y solo de día.
@@ -99,7 +105,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .then((r) => (r.unidas ? `unidas ${r.unidas}: ${r.detalle.slice(0, 10).join('; ')}` : 'ninguna repetida'))
     .catch((fallo: unknown) => `error: ${String(fallo).slice(0, 120)}`);
   log.info('fichas repetidas', { fichasUnidas });
-  return NextResponse.json({ ok: true, importarCalendario: resultado, confirmaciones, festivos, segundosAvisos, recordatorios, retomadas, fichasUnidas });
+  return NextResponse.json({ ok: true, importarCalendario: resultado, confirmaciones, festivos, enBloqueo, segundosAvisos, recordatorios, retomadas, fichasUnidas });
 }
 
 /**

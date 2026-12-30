@@ -639,7 +639,7 @@ export async function citaQueEsperaConfirmacion(
 export async function citaPorMoverDe(
   telefono: string | null | undefined,
   clave?: string | null,
-): Promise<(CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null> {
+): Promise<(CitaDelPaciente & { diaCerrado: string; porFestivo?: boolean; porCierre?: boolean; porElEquipo?: boolean; porElPaciente?: boolean }) | null> {
   const numero = (() => {
     if (!telefono) return null;
     try {
@@ -687,6 +687,7 @@ export async function citaPorMoverDe(
     telefonoDeLaCita: fila.contactPhone ?? null,
     diaCerrado: marcas.get(fila.id)!.dia,
     porFestivo: marcas.get(fila.id)!.motivo === 'festivo',
+    porCierre: marcas.get(fila.id)!.motivo === 'cierre',
     porElEquipo: marcas.get(fila.id)!.motivo === 'equipo',
     porElPaciente: marcas.get(fila.id)!.motivo === 'paciente',
   };

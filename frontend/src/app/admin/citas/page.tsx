@@ -409,7 +409,9 @@ function PacienteDeLaCita({ cita }: { cita: AppointmentListItem }) {
                 ? 'Lo pidió el equipo'
                 : cita.porReprogramar.motivo === 'paciente'
                   ? 'El paciente avisó que no puede'
-                  : 'Doctora cerró el día'}
+                  : cita.porReprogramar.motivo === 'cierre'
+                    ? 'La clínica no atiende ese día'
+                    : 'Doctora cerró el día'}
             {!cita.porReprogramar.avisado
               ? ' · no se le pudo escribir'
               : cita.porReprogramar.segundoAviso

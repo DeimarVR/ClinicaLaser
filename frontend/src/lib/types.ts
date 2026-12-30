@@ -292,7 +292,7 @@ export interface AppointmentListItem {
 
 export interface PorReprogramar {
   /** Por qué: la doctora cerró el día, festivo, o lo pidió el equipo. */
-  motivo: 'doctora' | 'festivo' | 'equipo' | 'paciente';
+  motivo: 'doctora' | 'festivo' | 'equipo' | 'paciente' | 'cierre';
   /** Si el primer aviso le llegó al paciente. */
   avisado: boolean;
   /** Cuándo se le escribió por segunda vez (ISO), si ya se hizo. */

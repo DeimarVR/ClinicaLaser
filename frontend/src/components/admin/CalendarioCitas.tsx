@@ -57,7 +57,9 @@ export function motivoDeReprogramar(cita: AppointmentListItem): string {
         ? 'lo pidió el equipo'
         : p.motivo === 'paciente'
           ? 'el paciente avisó que no puede ir'
-          : 'la doctora cerró el día';
+          : p.motivo === 'cierre'
+            ? 'la clínica no atiende ese día'
+            : 'la doctora cerró el día';
   const aviso = !p.avisado
     ? ' No se le pudo escribir: hay que llamarlo.'
     : p.segundoAviso
